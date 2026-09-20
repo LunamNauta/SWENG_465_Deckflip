@@ -56,6 +56,96 @@ app.post('/api/users', (req: Request, res: Response): void => {
   res.status(201).json(newUser);
 });
 
+// Definition for 'Draft' resource (draft of a card listing)
+interface Draft {
+  id: number;
+  title: string;
+  cardName: string;
+  description: string;
+  price: number;
+  TCGgame: string;
+  lastModified: string;
+};
+
+// Array in place of database, containing debug drafts
+let drafts: Draft[] = [
+  {
+    id: 1,
+    title: 'Near Mint Charizard',
+    cardName: 'Charizard',
+    description: 'Base set Charizard, lightly played edges.',
+    price: 250.0,
+    TCGgame: 'Pokemon',
+    lastModified: '2026-09-20T12:00:00.000Z'
+  },
+  {
+    id: 2,
+    title: 'Pikachu Promo Draft',
+    cardName: 'Pikachu',
+    description: 'Promo Pikachu listing draft — needs photos.',
+    price: 40.0,
+    TCGgame: 'Pokemon',
+    lastModified: '2026-09-20T15:30:00.000Z'
+  }
+];
+
+// GET /api/drafts
+// Retrieve all Draft resources
+app.get('/api/drafts', (_req: Request, res: Response) => {
+  res.status(200).json(drafts);
+});
+
+// POST /api/drafts
+// Create a new Draft resource
+app.post('/api/drafts', (req: Request, res: Response): void => {
+  const { title, cardName, description, price, TCGgame } = req.body;
+
+  // Validate that the request has a title, and that the title is a string
+  if (!title || typeof title !== 'string') {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid title.' });
+    return;
+  }
+
+  // Validate that the request has a cardName, and that the cardName is a string
+  if (!cardName || typeof cardName !== 'string') {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid cardName.' });
+    return;
+  }
+
+  // Validate that the request has a description, and that the description is a string
+  if (!description || typeof description !== 'string') {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid description.' });
+    return;
+  }
+
+  // Validate that the request has a price, and that the price is a number
+  if (price === undefined || typeof price !== 'number' || Number.isNaN(price)) {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid price.' });
+    return;
+  }
+
+  // Validate that the request has a TCGgame, and that the TCGgame is a string
+  if (!TCGgame || typeof TCGgame !== 'string') {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid TCGgame.' });
+    return;
+  }
+
+  // Create the new Draft
+  const newDraft: Draft = {
+    id: drafts.length > 0 ? drafts[drafts.length - 1]!.id + 1 : 1,
+    title,
+    cardName,
+    description,
+    price,
+    TCGgame,
+    lastModified: new Date().toISOString()
+  };
+  drafts.push(newDraft);
+
+  // Respond with 201 Created and the new Draft resource
+  res.status(201).json(newDraft);
+});
+
 // Start the server
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
