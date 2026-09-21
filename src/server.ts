@@ -1,6 +1,5 @@
 import express from 'express';
 import type { Request, Response } from 'express';
-import { error } from 'node:console';
 
 // Setup server
 const app = express();
@@ -16,7 +15,7 @@ interface User {
   email: string;
 };
 
-// Definition for 'Draft' resource (draft of a card listing)
+// Definition for 'Draft' resource
 interface Draft {
   id: number;
   title: string;
@@ -27,7 +26,7 @@ interface Draft {
   lastModified: string;
 };
 
-// Definition for listing resource (super basic for now)
+// Definition for 'Listing' resourc
 interface Listing {
   id: number;
   cardId: number;
@@ -35,13 +34,12 @@ interface Listing {
   price: number;
 };
 
-// Definition for inventory resource (collection of a user's listings)
+// Definition for 'Inventory' resource
 interface Inventory {
   id: number;
   userId: number;
   cards: Listing[];
 };
-
 
 // Array in place of database, containing debug users
 let users: User[] = [
@@ -71,13 +69,13 @@ let drafts: Draft[] = [
   }
 ];
 
-// Test listings
+// Array in place of database, containing debug listings
 let listings: Listing[] = [
   {id: 1, cardId: 100, userId:1, price: 100},
   {id: 2, cardId: 200, userId:2, price: 400}
 ];
 
-// Test inventories
+// Array in place of database, containing debug inventories
 let inventories: Inventory[] = [
   { id: 0, userId: 1, cards: [listings[0]!]},
   { id: 1, userId: 2, cards: [listings[1]!]}
@@ -95,13 +93,13 @@ app.post('/api/users', (req: Request, res: Response): void => {
   const { username, email } = req.body;
 
   // Validate that the request has a username, and that the username is a string
-  if (!username || typeof username !== 'string') {
+  if (username === undefined || typeof username !== 'string') {
     res.status(400).json({ error: 'Bad Request: Missing or invalid username.' });
     return;
   }
 
   // Validate that the request has an email, and that the email is a valid string
-  if (!email || typeof email !== 'string') {
+  if (email === undefined || typeof email !== 'string') { // Does not yet validate if the email is a valid email address
     res.status(400).json({ error: 'Bad Request: Missing or invalid email.' });
     return;
   }
@@ -130,19 +128,19 @@ app.post('/api/drafts', (req: Request, res: Response): void => {
   const { title, cardName, description, price, TCGgame } = req.body;
 
   // Validate that the request has a title, and that the title is a string
-  if (!title || typeof title !== 'string') {
+  if (title === undefined || typeof title !== 'string') {
     res.status(400).json({ error: 'Bad Request: Missing or invalid title.' });
     return;
   }
 
   // Validate that the request has a cardName, and that the cardName is a string
-  if (!cardName || typeof cardName !== 'string') {
+  if (cardName === undefined || typeof cardName !== 'string') {
     res.status(400).json({ error: 'Bad Request: Missing or invalid cardName.' });
     return;
   }
 
   // Validate that the request has a description, and that the description is a string
-  if (!description || typeof description !== 'string') {
+  if (description === undefined || typeof description !== 'string') {
     res.status(400).json({ error: 'Bad Request: Missing or invalid description.' });
     return;
   }
@@ -154,7 +152,7 @@ app.post('/api/drafts', (req: Request, res: Response): void => {
   }
 
   // Validate that the request has a TCGgame, and that the TCGgame is a string
-  if (!TCGgame || typeof TCGgame !== 'string') {
+  if (TCGgame === undefined || typeof TCGgame !== 'string') {
     res.status(400).json({ error: 'Bad Request: Missing or invalid TCGgame.' });
     return;
   }
@@ -174,63 +172,83 @@ app.post('/api/drafts', (req: Request, res: Response): void => {
   // Respond with 201 Created and the new Draft resource
   res.status(201).json(newDraft);
 });
+
 // GET /api/listings
-// Get all listings
-app.get('/api/listings', (req: Request, res: Response): void =>{
+// Retrieve all Listing resources
+app.get('/api/listings', (_req: Request, res: Response): void => {
   res.status(200).json(listings);
 });
 
 // POST /api/listings
-// Create a listing
+// Create a new Listing resource
 app.post('/api/listings', (req: Request, res: Response): void => {
-  const {cardId, userId, price} = req.body;
+  const { cardId, userId, price } = req.body;
 
-  // Basic validation
-  if(!cardId || !userId || !price){
-    res.status(400).json({error: 'Bad Request: Missing listing infomration'});
+  // Validate that the request has a cardId, and that the cardId is a number
+  if (cardId === undefined || typeof cardId !== 'number') {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid cardId.' });
+    return;
   }
 
-  // Create listing
-  const newListing: Listing = {
-    id: listings.length > 0 ? listings.length + 1 : 1,
-    cardId: cardId,
-    userId: userId,
-    price: price
-  };
+  // Validate that the request has a userId, and that the userId is number
+  if (userId === undefined || typeof userId !== 'number') {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid userId.' });
+    return;
+  }
 
+  // Validate that the request has a price, and that the price is a number
+  if (price === undefined || typeof price !== 'number' || Number.isNaN(price)) {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid price.' });
+    return;
+  }
+
+  // Create the new Listing
+  const newListing: Listing = {
+    id: listings.length > 0 ? listings[listings.length - 1]!.id + 1 : 1,
+    cardId,
+    userId,
+    price
+  };
   listings.push(newListing);
 
+  // Respond with 201 Created and the new Listing resource
   res.status(201).json(newListing);
 });
 
 // GET /api/inventory
-// Get all of an user's inventory
-app.get('/api/inventory', (req: Request, res: Response): void => {
+// Retrieve all Inventory resources
+app.get('/api/inventory', (_req: Request, res: Response): void => {
   res.status(200).json(inventories);
 });
 
 // POST /api/inventory
-// Create a new inventory
+// Create a new Inventory resource
 app.post('/api/inventory', (req: Request, res: Response): void => {
-  const {userId, cards} = req.body;
+  const { userId, cards } = req.body;
 
-  // Validation
-  if(!userId || !cards) {
-    res.status(400).json({error: 'Bad request: Missing inventory information'});
+  // Validate that the request has a userId, and that the userId is a number
+  if (userId === undefined || typeof userId !== 'number') {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid userId.' });
+    return;
   }
 
-  // Create new user inventory
-  const newInventory: Inventory = {
-    id: inventories.length > 0 ? inventories.length: 0,
-    userId: userId,
-    cards: cards
-  };
+  // Validate that the request has cards, and that cards is an array
+  if (cards === undefined || !Array.isArray(cards)) {
+    res.status(400).json({ error: 'Bad Request: Missing or invalid cards.' });
+    return;
+  }
 
+  // Create the new Inventory resource
+  const newInventory: Inventory = {
+    id: inventories.length > 0 ? inventories[inventories.length - 1]!.id + 1 : 1,
+    userId,
+    cards
+  };
   inventories.push(newInventory);
-  
+
+  // Respond with 201 Created and the new Inventory resource
   res.status(201).json(newInventory);
 });
-
 // Start the server
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
