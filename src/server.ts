@@ -160,6 +160,34 @@ app.post('/api/drafts', (req: Request, res: Response): void => {
   // Respond with 201 Created and the new Draft resource
   res.status(201).json(newDraft);
 });
+// GET /api/listings
+// Get all listings
+app.get('/api/listings', (req: Request, res: Response): void =>{
+  res.status(200).json(listings);
+});
+
+// POST /api/listings
+// Create a listing
+app.post('/api/listings', (req: Request, res: Response): void => {
+  const {cardId, userId, price} = req.body;
+
+  // Basic validation
+  if(!cardId || !userId || !price){
+    res.status(400).json({error: 'Bad Request: Missing listing infomration'});
+  }
+
+  // Create listing
+  const newListing: Listing = {
+    id: listings.length > 0 ? listings.length + 1 : 1,
+    cardId: cardId,
+    userId: userId,
+    price: price
+  };
+
+  listings.push(newListing);
+
+  res.status(201).json(newListing);
+})
 
 // Start the server
 app.listen(PORT, () => {
