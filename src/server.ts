@@ -16,13 +16,32 @@ interface User {
   email: string;
 };
 
+// Definition for 'Draft' resource (draft of a card listing)
+interface Draft {
+  id: number;
+  title: string;
+  cardName: string;
+  description: string;
+  price: number;
+  TCGgame: string;
+  lastModified: string;
+};
+
 // Definition for listing resource (super basic for now)
 interface Listing {
   id: number;
   cardId: number;
   userId: number;
   price: number;
-}
+};
+
+// Definition for inventory resource (collection of a user's listings)
+interface Inventory {
+  id: number;
+  userId: number;
+  cards: Listing[];
+};
+
 
 // Array in place of database, containing debug users
 let users: User[] = [
@@ -30,10 +49,38 @@ let users: User[] = [
   { id: 2, username: 'janedoe', email: 'janedoe@example.com' }
 ];
 
+// Array in place of database, containing debug drafts
+let drafts: Draft[] = [
+  {
+    id: 1,
+    title: 'Near Mint Charizard',
+    cardName: 'Charizard',
+    description: 'Base set Charizard, lightly played edges.',
+    price: 250.0,
+    TCGgame: 'Pokemon',
+    lastModified: '2026-09-20T12:00:00.000Z'
+  },
+  {
+    id: 2,
+    title: 'Pikachu Promo Draft',
+    cardName: 'Pikachu',
+    description: 'Promo Pikachu listing draft — needs photos.',
+    price: 40.0,
+    TCGgame: 'Pokemon',
+    lastModified: '2026-09-20T15:30:00.000Z'
+  }
+];
+
 // Test listings
 let listings: Listing[] = [
   {id: 1, cardId: 100, userId:1, price: 100},
   {id: 2, cardId: 200, userId:2, price: 400}
+];
+
+// Test inventories
+let inventories: Inventory[] = [
+  { id: 0, userId: 1, cards: [listings[0]!]},
+  { id: 1, userId: 2, cards: [listings[1]!]}
 ];
 
 // GET /api/users
@@ -70,39 +117,6 @@ app.post('/api/users', (req: Request, res: Response): void => {
   // Respond with 201 Created and the new User resource
   res.status(201).json(newUser);
 });
-
-// Definition for 'Draft' resource (draft of a card listing)
-interface Draft {
-  id: number;
-  title: string;
-  cardName: string;
-  description: string;
-  price: number;
-  TCGgame: string;
-  lastModified: string;
-};
-
-// Array in place of database, containing debug drafts
-let drafts: Draft[] = [
-  {
-    id: 1,
-    title: 'Near Mint Charizard',
-    cardName: 'Charizard',
-    description: 'Base set Charizard, lightly played edges.',
-    price: 250.0,
-    TCGgame: 'Pokemon',
-    lastModified: '2026-09-20T12:00:00.000Z'
-  },
-  {
-    id: 2,
-    title: 'Pikachu Promo Draft',
-    cardName: 'Pikachu',
-    description: 'Promo Pikachu listing draft — needs photos.',
-    price: 40.0,
-    TCGgame: 'Pokemon',
-    lastModified: '2026-09-20T15:30:00.000Z'
-  }
-];
 
 // GET /api/drafts
 // Retrieve all Draft resources
@@ -187,7 +201,35 @@ app.post('/api/listings', (req: Request, res: Response): void => {
   listings.push(newListing);
 
   res.status(201).json(newListing);
-})
+});
+
+// GET /api/inventory
+// Get all of an user's inventory
+app.get('/api/inventory', (req: Request, res: Response): void => {
+  res.status(200).json(inventories);
+});
+
+// POST /api/inventory
+// Create a new inventory
+app.post('/api/inventory', (req: Request, res: Response): void => {
+  const {userId, cards} = req.body;
+
+  // Validation
+  if(!userId || !cards) {
+    res.status(400).json({error: 'Bad request: Missing inventory information'});
+  }
+
+  // Create new user inventory
+  const newInventory: Inventory = {
+    id: inventories.length > 0 ? inventories.length: 0,
+    userId: userId,
+    cards: cards
+  };
+
+  inventories.push(newInventory);
+  
+  res.status(201).json(newInventory);
+});
 
 // Start the server
 app.listen(PORT, () => {
