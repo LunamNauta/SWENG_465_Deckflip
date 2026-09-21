@@ -71,7 +71,7 @@ interface Draft {
 let drafts: Draft[] = [
   {
     id: 1,
-    title: 'Near Mint Charizard',
+    title: 'Near Mint Charizard', 
     cardName: 'Charizard',
     description: 'Base set Charizard, lightly played edges.',
     price: 250.0,
