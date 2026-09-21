@@ -26,7 +26,7 @@ interface Draft {
   lastModified: string;
 };
 
-// Definition for 'Listing' resourc
+// Definition for 'Listing' resource
 interface Listing {
   id: number;
   cardId: number;
@@ -249,6 +249,7 @@ app.post('/api/inventory', (req: Request, res: Response): void => {
   // Respond with 201 Created and the new Inventory resource
   res.status(201).json(newInventory);
 });
+
 // Start the server
 app.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
