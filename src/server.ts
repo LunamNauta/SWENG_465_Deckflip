@@ -1,5 +1,6 @@
 import express from 'express';
 import type { Request, Response } from 'express';
+import { error } from 'node:console';
 
 // Setup server
 const app = express();
@@ -15,10 +16,24 @@ interface User {
   email: string;
 };
 
+// Definition for listing resource (super basic for now)
+interface Listing {
+  id: number;
+  cardId: number;
+  userId: number;
+  price: number;
+}
+
 // Array in place of database, containing debug users
 let users: User[] = [
   { id: 1, username: 'johndoe', email: 'johndoe@example.com' },
   { id: 2, username: 'janedoe', email: 'janedoe@example.com' }
+];
+
+// Test listings
+let listings: Listing[] = [
+  {id: 1, cardId: 100, userId:1, price: 100},
+  {id: 2, cardId: 200, userId:2, price: 400}
 ];
 
 // GET /api/users
@@ -71,7 +86,7 @@ interface Draft {
 let drafts: Draft[] = [
   {
     id: 1,
-    title: 'Near Mint Charizard', 
+    title: 'Near Mint Charizard',
     cardName: 'Charizard',
     description: 'Base set Charizard, lightly played edges.',
     price: 250.0,
