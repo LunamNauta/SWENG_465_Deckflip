@@ -38,7 +38,7 @@ interface Listing {
 interface Inventory {
   id: number;
   userId: number;
-  cards: Listing[];
+  cards: number[];
 };
 
 // Array in place of database, containing debug users
@@ -77,8 +77,8 @@ let listings: Listing[] = [
 
 // Array in place of database, containing debug inventories
 let inventories: Inventory[] = [
-  { id: 0, userId: 1, cards: [listings[0]!]},
-  { id: 1, userId: 2, cards: [listings[1]!]}
+  { id: 0, userId: 1, cards: [100, 300]},
+  { id: 1, userId: 2, cards: [200, 400]}
 ];
 
 // GET /api/users
