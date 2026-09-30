@@ -1,10 +1,12 @@
 import express from 'express';
 import type { Request, Response } from 'express';
+import { createServer } from 'node:http';
+import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // Setup server
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 // Middleware to handle requests
 app.use(express.json());
@@ -308,11 +310,34 @@ app.get('/api/orders', (_req: Request, res: Response) => {
   res.status(200).json(orders);
 });
 
-// Seller workspace UI
-const publicDir = fileURLToPath(new URL('../public', import.meta.url));
-app.use(express.static(publicDir));
+// Seller workspace UI. Development serves the React app through Vite.
+// Production serves the Vite build from frontend/dist.
+const server = createServer(app);
 
-// Start the server
-app.listen(PORT, () => {
+if (process.env.NODE_ENV === 'production') {
+  const clientDir = fileURLToPath(new URL('../../frontend/dist', import.meta.url));
+  app.use(express.static(clientDir));
+  app.use((req: Request, res: Response, next) => {
+    if (req.method !== 'GET' || req.path.startsWith('/api')) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(clientDir, 'index.html'));
+  });
+} else {
+  const frontendRoot = fileURLToPath(new URL('../../frontend', import.meta.url));
+  const { createServer: createViteServer } = await import('vite');
+  const vite = await createViteServer({
+    configFile: fileURLToPath(new URL('../../frontend/vite.config.ts', import.meta.url)),
+    root: frontendRoot,
+    appType: 'spa',
+    server: {
+      middlewareMode: { server },
+    },
+  });
+  app.use(vite.middlewares);
+}
+
+server.listen(PORT, () => {
   console.log(`Server is running on http://localhost:${PORT}`);
 });
