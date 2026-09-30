@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deck Flip — Seller Workspace</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">
+          <div class="brand-logo">
+            <img src="/assets/logo.png" alt="The DeckFlip website logo" width="18" height="16">
+          </div>
+        </div>
+        <div class="brand-copy">
+          <p class="brand-name">DECK FLIP</p>
+          <p class="brand-sub">SELLER WORKSPACE</p>
+        </div>
+      </div>
+      <nav class="nav" aria-label="Workspace">
+        <button class="nav-item is-active" type="button" data-nav="overview"><img src="/assets/icon-overview.svg" alt="" width="18" height="18"><span>Overview</span></button>
+        <button class="nav-item" type="button" data-nav="integrations"><img src="/assets/icon-integrations.svg" alt="" width="18" height="18"><span>Integrations</span></button>
+        <button class="nav-item" type="button" data-nav="analytics"><img src="/assets/icon-analytics.svg" alt="" width="18" height="18"><span>Analytics</span></button>
+        <button class="nav-item" type="button" data-nav="inventory"><img src="/assets/icon-inventory.svg" alt="" width="18" height="18"><span>Inventory</span></button>
+        <button class="nav-item" type="button" data-nav="drafts"><img src="/assets/icon-drafts.svg" alt="" width="18" height="18"><span>Drafts</span></button>
+        <button class="nav-item" type="button" data-nav="scanner"><img src="/assets/icon-scanner.svg" alt="" width="18" height="18"><span>Scanner</span></button>
+      </nav>
+      <div class="account">
+        <img class="avatar" src="/assets/avatar.svg" alt="" width="34" height="34">
+        <div>
+          <p class="account-name">Alex Morgan</p>
+          <p class="account-plan">Pro seller</p>
+        </div>
+        <img class="more" src="/assets/more.svg" alt="" width="16" height="16">
+      </div>
+    </aside>
+
+    <main class="main">
+      <section class="view is-active" id="overview" data-nav="overview" data-title="Orders Feed">
+        <header class="page-header">
+          <div>
+            <h1>Orders Feed</h1>
+            <p>Track live order fulfillment requests from eBay, TCGplayer, CardMarket, and Depop.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="kpi-row">
+          <article class="card kpi">
+            <div class="kpi-label">Active Orders <img class="kpi-dot" src="/assets/dot-active.svg" alt="" width="8" height="8"></div>
+            <strong>4 Pending</strong>
+            <span>Across 4 storefronts</span>
+          </article>
+          <article class="card kpi">
+            <div class="kpi-label">Gross Sales Value <img class="kpi-dot" src="/assets/dot-sales.svg" alt="" width="8" height="8"></div>
+            <strong>$25,791.00</strong>
+            <span>+$4,821 today</span>
+          </article>
+          <article class="card kpi">
+            <div class="kpi-label">Net Payouts Queued <img class="kpi-dot" src="/assets/dot-payouts.svg" alt="" width="8" height="8"></div>
+            <strong>$22,140.00</strong>
+            <span>Last verified Fridays</span>
+          </article>
+        </div>
+        <section class="card table-card">
+          <div class="table-toolbar"><span style="color:var(--text);font-size:14px;font-weight:700">Active orders queued</span><span>Press Enter to open full order parameters</span></div>
+          <div class="table-head orders-grid">
+            <span>CARD / ORDER ID</span><span>BUYER INFO</span><span>SOLD MARKETPLACE</span><span class="right">PRICE</span><span>ORDER STATUS</span><span class="right">NET PAYOUT</span><span class="right">ACTIONS</span>
+          </div>
+          <div class="table-row orders-grid" tabindex="0" data-open="fulfillment">
+            <div><p class="cell-title">Monkey D. Luffy Manga</p><p class="cell-sub">#39204-TCG</p></div>
+            <div><p class="cell-title" style="font-weight:400">Sarah Connor</p><p class="cell-sub">Verified Collector</p></div>
+            <span style="color:var(--muted);font-size:13px">TCGplayer Direct</span>
+            <span></span>
+            <span><span class="pill pill-green">Paid</span></span>
+            <span class="money">$3,180.00</span>
+            <span class="end"><button class="btn" type="button" data-open="fulfillment">Fulfill order</button></span>
+          </div>
+          <div class="table-row orders-grid" tabindex="0" data-open="fulfillment">
+            <div><p class="cell-title">Black Lotus (BGS 8.5)</p><p class="cell-sub">#10924-EB</p></div>
+            <div><p class="cell-title" style="font-weight:400">Marcus Vance</p><p class="cell-sub">Verified Collector</p></div>
+            <span style="color:var(--muted);font-size:13px">eBay Store</span>
+            <span></span>
+            <span><span class="pill pill-amber">Awaiting Shipment</span></span>
+            <span class="money">$22,400.00</span>
+            <span class="end"><button class="btn" type="button" data-open="fulfillment">Fulfill order</button></span>
+          </div>
+          <div class="table-row orders-grid" tabindex="0" data-open="fulfillment">
+            <div><p class="cell-title">Charizard ex 199/165</p><p class="cell-sub">#29402-CM</p></div>
+            <div><p class="cell-title" style="font-weight:400">Nils Probst</p><p class="cell-sub">Verified Collector</p></div>
+            <span style="color:var(--muted);font-size:13px">CardMarket EU</span>
+            <span></span>
+            <span><span class="pill pill-amber">Awaiting Verification</span></span>
+            <span class="money">$184.00</span>
+            <span class="end"><button class="btn" type="button" data-open="fulfillment">Fulfill order</button></span>
+          </div>
+          <div class="table-row orders-grid" tabindex="0" data-open="fulfillment">
+            <div><p class="cell-title">Arceus XY Promo</p><p class="cell-sub">#49201-DP</p></div>
+            <div><p class="cell-title" style="font-weight:400">Jessica Alba</p><p class="cell-sub">Verified Collector</p></div>
+            <span style="color:var(--muted);font-size:13px">Depop Social</span>
+            <span></span>
+            <span><span class="pill pill-rose">Cancelled</span></span>
+            <span class="money">$0.00</span>
+            <span class="end"><button class="btn" type="button" data-open="fulfillment">Fulfill order</button></span>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="integrations" data-nav="integrations" data-title="Marketplace integrations">
+        <header class="page-header">
+          <div>
+            <h1>Marketplace integrations</h1>
+            <p>Connect storefronts and manage payout routing from one place.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="card-grid">
+          <article class="card platform" data-platform="CardMarket">
+            <div class="platform-top"><div class="mark"><img src="/assets/cardmarket.png" alt=""></div><span class="pill" data-status><img src="/assets/dot-muted.svg" alt="" width="6" height="6">Not connected</span></div>
+            <div><h2>CardMarket</h2><p>Expand listings across Europe</p></div>
+            <button class="btn connect" type="button">Connect platform</button>
+          </article>
+          <article class="card platform" data-platform="eBay">
+            <div class="platform-top"><div class="mark ebay"><img src="/assets/ebay.png" alt=""></div><span class="pill pill-green" data-status><img src="/assets/dot-green.svg" alt="" width="6" height="6">Connected</span></div>
+            <div><h2>eBay</h2><p>Sync auctions and Buy It Now listings</p></div>
+            <button class="btn connect" type="button" data-state="manage">Manage connection</button>
+          </article>
+          <article class="card platform" data-platform="TCGplayer">
+            <div class="platform-top"><div class="mark tcg"><img src="/assets/tcgplayer.png" alt=""></div><span class="pill pill-green" data-status><img src="/assets/dot-green.svg" alt="" width="6" height="6">Connected</span></div>
+            <div><h2>TCGplayer</h2><p>Reach the largest TCG buyer network</p></div>
+            <button class="btn connect" type="button" data-state="manage">Manage connection</button>
+          </article>
+          <article class="card platform is-failed" data-platform="Depop">
+            <div class="platform-top"><div class="mark depop"><img src="/assets/depop.png" alt=""></div><span class="pill pill-rose" data-status><img src="/assets/dot-rose.svg" alt="" width="6" height="6">Connection failed</span></div>
+            <div><h2>Depop</h2><p>List collectibles to a social audience</p></div>
+            <button class="btn btn-danger connect" type="button" data-state="retry">Retry connection</button>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="analytics" data-nav="analytics" data-title="Portfolio analytics">
+        <header class="page-header">
+          <div>
+            <h1>Portfolio analytics</h1>
+            <p>Market value, sales performance, and profit at a glance.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="kpi-row">
+          <article class="card kpi"><div class="kpi-label">Total active listings <img src="/assets/trend-up.svg" alt="" width="18" height="18"></div><strong>4</strong><span class="pill pill-green"><img src="/assets/dot-green.svg" alt="" width="6" height="6">+8.2% vs last month</span></article>
+          <article class="card kpi"><div class="kpi-label">Sales volume <img src="/assets/trend-up-cyan.svg" alt="" width="18" height="18"></div><strong>$27,004</strong><span class="pill pill-green"><img src="/assets/dot-green.svg" alt="" width="6" height="6">+14.6% vs last month</span></article>
+          <article class="card kpi"><div class="kpi-label">Card Appreciation <img src="/assets/trend-up.svg" alt="" width="18" height="18"></div><strong>$1,256</strong><span class="pill pill-green"><img src="/assets/dot-green.svg" alt="" width="6" height="6">+11.9% vs last month</span></article>
+        </div>
+        <div class="split">
+          <article class="card chart-card">
+            <div class="chart-head">
+              <div><h2>Market value history</h2><p>$146,820 total portfolio value</p></div>
+              <div class="ranges" role="group" aria-label="Range">
+                <button class="range" type="button">1W</button>
+                <button class="range" type="button">1M</button>
+                <button class="range is-active" type="button">6M</button>
+                <button class="range" type="button">1Y</button>
+              </div>
+            </div>
+            <div class="chart">
+              <div class="chart-line l1"><img src="/assets/grid-line.svg" alt="" width="860" height="1"></div>
+              <div class="chart-line l2"><img src="/assets/grid-line.svg" alt="" width="860" height="1"></div>
+              <div class="chart-line l3"><img src="/assets/grid-line.svg" alt="" width="860" height="1"></div>
+              <img src="/assets/value-trend.svg" alt="" width="32" height="32" hidden>
+              <img class="chart-point" src="/assets/current-point.svg" alt="" width="12" height="12">
+              <span class="chart-label l1">$150K</span>
+              <span class="chart-label l2">$125K</span>
+              <span class="chart-label l3">$100K</span>
+            </div>
+            <div class="legend">
+              <span class="pill pill-cyan"><img src="/assets/dot-cyan.svg" alt="" width="6" height="6">Portfolio value</span>
+              <span class="pill pill-amber"><img src="/assets/dot-amber.svg" alt="" width="6" height="6">Latest value</span>
+            </div>
+          </article>
+          <aside class="card movers">
+            <h2>Top movers</h2>
+            <div class="mover"><h3>Black Lotus</h3><p>Unlimited</p><div class="mover-top"><strong>$22,400</strong><span class="up">+18.4%</span></div></div>
+            <div class="mover"><h3>Luffy Manga</h3><p>OP05</p><div class="mover-top"><strong>$3,180</strong><span class="up">+12.1%</span></div></div>
+            <div class="mover"><h3>Charizard ex</h3><p>151</p><div class="mover-top"><strong>$184</strong><span class="up">+7.8%</span></div></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="inventory" data-nav="inventory" data-title="Inventory management">
+        <header class="page-header">
+          <div>
+            <h1>Inventory management</h1>
+            <p>Review values, grading, and marketplace coverage across your collection.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="card toolbar">
+          <div class="search-row">
+            <label class="search">
+              <img src="/assets/search.svg" alt="" width="17" height="17">
+              <input id="inventory-search" type="search" placeholder="Search by card, set, or collector number…">
+              <kbd>⌘ K</kbd>
+            </label>
+            <button class="btn btn-primary" type="button" data-open="scanner"><img src="/assets/plus.svg" alt="" width="16" height="16">Add card</button>
+          </div>
+          <div class="filters">
+            <div class="field"><label for="filter-price">Price</label><select id="filter-price"><option>Any price</option><option>Under $500</option><option>$500 and up</option></select></div>
+            <div class="field"><label for="filter-status">Status</label><select id="filter-status"><option>Active</option><option>Draft</option><option>Sold</option></select></div>
+            <div class="field"><label for="filter-condition">Condition</label><select id="filter-condition"><option>All conditions</option><option>Graded</option><option>Raw</option></select></div>
+            <div class="field"><label for="filter-game">Trading card game</label><select id="filter-game"><option>Magic: The Gathering, One Piece</option><option>Pokémon</option><option>All games</option></select></div>
+          </div>
+        </div>
+        <section class="card table-card">
+          <div class="summary"><span id="inventory-count" style="color:var(--text);font-size:13px;font-weight:700">4 cards</span><span>↑ ↓ Navigate · Enter Open · Space Select</span></div>
+          <div class="table-head inventory-grid"><span>CARD</span><span>TCG</span><span>GRADE</span><span>CURRENT VALUE</span><span>ACTIVE SITES</span><span></span></div>
+          <div id="inventory-rows">
+            <div class="table-row inventory-grid is-selected" tabindex="0" data-open="editor" data-name="Monkey D. Luffy Manga One Piece">
+              <div><p class="cell-title">Monkey D. Luffy Manga</p><p class="cell-sub">Collector inventory</p></div>
+              <span style="color:var(--muted);font-size:12px">One Piece</span>
+              <span><span class="pill pill-cyan"><img src="/assets/dot-cyan.svg" alt="" width="6" height="6">PSA 10</span></span>
+              <span>$3,180</span>
+              <div class="sites"><span class="pill"><img src="/assets/dot-muted.svg" alt="" width="6" height="6">eBay</span><span class="pill"><img src="/assets/dot-muted.svg" alt="" width="6" height="6">TCGplayer</span></div>
+              <img src="/assets/more-row.svg" alt="" width="18" height="18">
+            </div>
+            <div class="table-row inventory-grid" tabindex="0" data-open="editor" data-name="Black Lotus Magic: The Gathering">
+              <div><p class="cell-title">Black Lotus</p><p class="cell-sub">Collector inventory</p></div>
+              <span style="color:var(--muted);font-size:12px">Magic: The Gathering</span>
+              <span><span class="pill pill-cyan"><img src="/assets/dot-cyan.svg" alt="" width="6" height="6">BGS 8.5</span></span>
+              <span>$22,400</span>
+              <div class="sites"><span class="pill"><img src="/assets/dot-muted.svg" alt="" width="6" height="6">eBay</span><span class="pill"><img src="/assets/dot-muted.svg" alt="" width="6" height="6">CardMarket</span></div>
+              <img src="/assets/more-row.svg" alt="" width="18" height="18">
+            </div>
+            <div class="table-row inventory-grid" tabindex="0" data-open="editor" data-name="Charizard ex 199/165 Pokémon">
+              <div><p class="cell-title">Charizard ex 199/165</p><p class="cell-sub">Collector inventory</p></div>
+              <span style="color:var(--muted);font-size:12px">Pokémon</span>
+              <span><span class="pill pill-cyan"><img src="/assets/dot-cyan.svg" alt="" width="6" height="6">PSA 9</span></span>
+              <span>$184</span>
+              <div class="sites"><span class="pill"><img src="/assets/dot-muted.svg" alt="" width="6" height="6">TCGplayer</span></div>
+              <img src="/assets/more-row.svg" alt="" width="18" height="18">
+            </div>
+            <div class="table-row inventory-grid" tabindex="0" data-open="editor" data-name="Sol Ring Alpha Magic: The Gathering">
+              <div><p class="cell-title">Sol Ring · Alpha</p><p class="cell-sub">Collector inventory</p></div>
+              <span style="color:var(--muted);font-size:12px">Magic: The Gathering</span>
+              <span><span class="pill pill-cyan"><img src="/assets/dot-cyan.svg" alt="" width="6" height="6">CGC 8</span></span>
+              <span>$1,240</span>
+              <div class="sites"><span class="pill"><img src="/assets/dot-muted.svg" alt="" width="6" height="6">eBay</span><span class="pill"><img src="/assets/dot-muted.svg" alt="" width="6" height="6">CardMarket</span></div>
+              <img src="/assets/more-row.svg" alt="" width="18" height="18">
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <section class="view" id="drafts" data-nav="drafts" data-title="Draft listings">
+        <header class="page-header">
+          <div>
+            <h1>Draft listings</h1>
+            <p>Finish saved listings and publish them to your connected marketplaces.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="card draft-summary">
+          <div class="count"><span class="pill pill-amber"><img src="/assets/dot-amber.svg" alt="" width="6" height="6"><span id="draft-count">3 unpublished</span></span>Drafts are saved automatically for 30 days.</div>
+          <button class="btn btn-primary" type="button" data-open="scanner"><img src="/assets/plus.svg" alt="" width="16" height="16">Add Card</button>
+        </div>
+        <div class="draft-list" id="draft-list">
+          <article class="card draft">
+            <img class="card-art" src="/assets/card-aang.png" alt="Avatar Aang listing photo">
+            <div class="draft-body">
+              <div class="badges"><span class="pill pill-amber"><img src="/assets/dot-amber.svg" alt="" width="6" height="6">Draft</span><span class="pill pill-rose"><img src="/assets/dot-rose.svg" alt="" width="6" height="6">Missing shipping</span></div>
+              <h2>Avatar Aang (Raised Foil) · Avatar: The Last Airbender (TLA)</h2>
+              <p class="meta">Magic: The Gathering · Saved 2 hours ago</p>
+              <p class="meta"><span class="draft-price">$4,900</span>eBay · TCGplayer</p>
+            </div>
+            <div class="draft-actions">
+              <button class="btn btn-primary" type="button" data-open="publisher">Publish listing</button>
+              <button class="btn" type="button" data-open="editor"><img src="/assets/edit.svg" alt="" width="16" height="16">Edit draft</button>
+              <button class="btn btn-danger delete-draft" type="button"><img src="/assets/trash.svg" alt="" width="16" height="16">Delete</button>
+            </div>
+          </article>
+          <article class="card draft">
+            <img class="card-art" src="/assets/card-luffy.png" alt="Monkey D. Luffy listing photo">
+            <div class="draft-body">
+              <div class="badges"><span class="pill pill-amber"><img src="/assets/dot-amber.svg" alt="" width="6" height="6">Draft</span><span class="pill pill-green"><img src="/assets/dot-green.svg" alt="" width="6" height="6">Ready to publish</span></div>
+              <h2>Monkey.D.Luffy (001) (Parallel) · Starter Deck EX: Gear 5 (ST-21)</h2>
+              <p class="meta">One Piece · Saved Yesterday</p>
+              <p class="meta"><span class="draft-price">$100</span>eBay · TCGplayer</p>
+            </div>
+            <div class="draft-actions">
+              <button class="btn btn-primary" type="button" data-open="publisher">Publish listing</button>
+              <button class="btn" type="button" data-open="editor"><img src="/assets/edit.svg" alt="" width="16" height="16">Edit draft</button>
+              <button class="btn btn-danger delete-draft" type="button"><img src="/assets/trash.svg" alt="" width="16" height="16">Delete</button>
+            </div>
+          </article>
+          <article class="card draft">
+            <img class="card-art" src="/assets/card-arceus.png" alt="Arceus listing photo">
+            <div class="draft-body">
+              <div class="badges"><span class="pill pill-amber"><img src="/assets/dot-amber.svg" alt="" width="6" height="6">Draft</span><span class="pill pill-rose"><img src="/assets/dot-rose.svg" alt="" width="6" height="6">Needs description</span></div>
+              <h2>Arceus · XY116 · XY Promos</h2>
+              <p class="meta">Pokémon · Saved Sep 7</p>
+              <p class="meta"><span class="draft-price">$27</span>eBay · TCGplayer</p>
+            </div>
+            <div class="draft-actions">
+              <button class="btn btn-primary" type="button" data-open="publisher">Publish listing</button>
+              <button class="btn" type="button" data-open="editor"><img src="/assets/edit.svg" alt="" width="16" height="16">Edit draft</button>
+              <button class="btn btn-danger delete-draft" type="button"><img src="/assets/trash.svg" alt="" width="16" height="16">Delete</button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <section class="view" id="scanner" data-nav="scanner" data-title="Card scanner & upload">
+        <header class="page-header">
+          <div>
+            <h1>Card scanner &amp; upload</h1>
+            <p>Capture a card to identify its set, printing, condition, and current market value.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="workspace">
+          <section class="card capture">
+            <div class="capture-head">
+              <div class="live"><img src="/assets/live.svg" alt="" width="9" height="9">CAMERA LIVE</div>
+              <span class="pill pill-green"><img src="/assets/dot-green.svg" alt="" width="6" height="6">Auto-recognition on</span>
+            </div>
+            <div class="camera">
+              <img class="camera-photo" src="/assets/camera-preview.png" alt="Live camera preview of a card on a wood surface">
+              <div class="guide" aria-hidden="true"></div>
+              <div class="progress-card">
+                <div class="progress-label"><span>Recognizing card…</span><b id="scan-time">2.1s / 3s</b></div>
+                <div class="track"><span id="scan-bar"></span></div>
+              </div>
+            </div>
+            <div class="capture-foot">
+              <span>Align all four corners · Avoid glare · Hold steady</span>
+              <button class="btn" id="capture-now" type="button"><img src="/assets/camera.svg" alt="" width="16" height="16">Capture now</button>
+            </div>
+          </section>
+          <div class="side-stack">
+            <section class="card steps">
+              <h2>How scanning works</h2>
+              <div class="step"><div class="step-num">1</div><div><strong>Frame the card</strong><span>Place one card inside the guide.</span></div></div>
+              <div class="step"><div class="step-num">2</div><div><strong>Hold for 3 seconds</strong><span>Auto-recognition reads the artwork.</span></div></div>
+              <div class="step"><div class="step-num">3</div><div><strong>Review details</strong><span>Confirm set, grade, and price.</span></div></div>
+            </section>
+            <section class="card fallback">
+              <img src="/assets/keyboard.svg" alt="" width="24" height="24">
+              <h2>Camera not available?</h2>
+              <p>Add card details yourself or upload front and back images.</p>
+              <button class="btn btn-primary btn-block" type="button" data-open="editor">Manual Data Input</button>
+              <button class="btn" id="upload-images" type="button"><img src="/assets/upload.svg" alt="" width="16" height="16">Upload card images</button>
+            </section>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" id="editor" data-nav="scanner" data-title="Card Attribute Editor">
+        <header class="page-header">
+          <div>
+            <h1>Card Attribute Editor</h1>
+            <p>Refine grading, print variation, and physical attributes for absolute pricing precision.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="editor">
+          <section class="panel">
+            <h2>Card Identification Preview</h2>
+            <div class="art-frame"><img src="/assets/card-luffy.png" alt="Recognized Monkey D. Luffy card"></div>
+            <div class="spec"><span>Recognized Card</span><strong>Monkey.D.Luffy (Parallel)</strong></div>
+            <div class="spec"><span>Game System</span><strong>One Piece Card Game</strong></div>
+            <div class="spec"><span>Foil Integrity</span><strong>Full-Art Texture Holo</strong></div>
+          </section>
+          <form class="panel" id="editor-form">
+            <h2 class="lg">Physical &amp; Grading Attributes</h2>
+            <div class="stack">
+              <label class="field">CARD NAME<input value="Monkey.D.Luffy (ST21-001)"></label>
+              <label class="field">EXPANSION SET
+                <span class="select-wrap"><select><option>Starter Deck EX: Gear 5 (ST-21)</option><option>OP05</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span>
+              </label>
+              <div class="field"><span class="field-label">PRINT VARIATIONS</span>
+                <div class="tags">
+                  <button class="tag foil is-on" type="button"><img src="/assets/dot-purple.svg" alt="" width="6" height="6"> Holographic Foil</button>
+                  <button class="tag art is-on" type="button"><img src="/assets/dot-cyan.svg" alt="" width="6" height="6"> Full Art / Alternate Art</button>
+                  <button class="tag" type="button">First Edition Print</button>
+                </div>
+              </div>
+              <div class="row-2">
+                <label class="field">CARD LANGUAGE<span class="select-wrap"><select><option>Japanese (JP)</option><option>English (EN)</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span></label>
+                <label class="field">GRADING AUTHORITY<span class="select-wrap"><select><option>PSA (Professional Sports Authenticator)</option><option>BGS</option><option>CGC</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span></label>
+              </div>
+              <div class="row-2">
+                <label class="field">CERTIFIED GRADE<input value="PSA 10 (Gem Mint)"></label>
+                <label class="field">CERTIFICATE SERIAL NUMBER<input value="9284710492"></label>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button class="btn btn-danger" type="button" data-open="drafts">Discard Draft</button>
+              <div class="group">
+                <button class="btn" type="submit">Save Draft</button>
+                <button class="btn btn-primary" type="button" data-open="pricing">Proceed to Pricing</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section class="view" id="pricing" data-nav="scanner" data-title="Pricing & Fee Calculator">
+        <header class="page-header">
+          <div>
+            <h1>Pricing &amp; Fee Calculator</h1>
+            <p>Determine optimal pricing using live trading data and evaluate real-time payout structures.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="calc">
+          <section class="panel">
+            <div class="feed-head"><h2>Market pricing live feed</h2><span class="pill pill-green">Active PSA 10</span></div>
+            <div class="identity"><img src="/assets/tcg-icon.svg" alt="" width="32" height="32"><div><strong>Monkey.D.Luffy ST-21</strong><span>One Piece Card Game</span></div></div>
+            <div class="recommend"><span>RECOMMENDED LIST PRICE</span><strong>$120.00</strong><p>Calculated based on recent NM grade 10 transactions across connected channels.</p></div>
+            <h2 style="font-size:13px">Recent Marketplace Sales</h2>
+            <div class="sale"><div><strong>eBay</strong><p>PSA 10 • 2 hours ago</p></div><strong>$124.50</strong></div>
+            <div class="sale"><div><strong>TCGplayer</strong><p>PSA 10 • 5 hours ago</p></div><strong>$119.00</strong></div>
+            <div class="sale"><div><strong>CardMarket</strong><p>BGS 9.5 • 1 day ago</p></div><strong>$115.00</strong></div>
+            <div class="sale"><div><strong>eBay</strong><p>Raw NM • 3 days ago</p></div><strong>$85.00</strong></div>
+          </section>
+          <section class="panel">
+            <h2 class="lg">Multi-Platform Fee Calculator</h2>
+            <div class="row-2" style="grid-template-columns:1fr 1fr 1fr">
+              <label class="field">YOUR LISTING PRICE ($)<input id="list-price" inputmode="decimal" value="120.00"></label>
+              <label class="field">SHIPPING CHARGE ($)<input id="ship-price" inputmode="decimal" value="4.99"></label>
+              <label class="field">ACQUISITION COST (COGS)<input id="cogs" inputmode="decimal" value="45.00"></label>
+            </div>
+            <div class="fee-table" id="fee-table">
+              <div class="table-head fee-grid"><span>MARKETPLACE</span><span>FEE STRUCTURE</span><span class="right">EST. FEES</span><span class="right">NET PAYOUT</span><span class="right">NET MARGIN</span></div>
+            </div>
+            <h2 style="font-size:13px">Relative Margin Performance Comparison</h2>
+            <div class="bars" id="margin-bars"></div>
+            <div class="push-end"><button class="btn btn-primary btn-lg" type="button" data-open="publisher">Proceed to Publishing</button></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="publisher" data-nav="scanner" data-title="Cross-Listing Publisher">
+        <header class="page-header">
+          <div>
+            <h1>Cross-Listing Publisher</h1>
+            <p>Instantly publish active listings across globally synchronized target marketplaces.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="publish">
+          <section class="panel">
+            <h2>Select Target Channels</h2>
+            <button class="channel is-on" type="button" aria-pressed="true"><span class="channel-main"><span class="mark ebay sm"><img src="/assets/ebay.png" alt=""></span><span><strong>eBay Stores</strong><span>Rule: Adjust price +3%</span></span></span><span class="check">✓</span></button>
+            <button class="channel is-on" type="button" aria-pressed="true"><span class="channel-main"><span class="mark tcg sm"><img src="/assets/tcgplayer.png" alt=""></span><span><strong>TCGplayer Direct</strong><span>Rule: Real-time inventory sync</span></span></span><span class="check">✓</span></button>
+            <button class="channel" type="button" aria-pressed="false"><span class="channel-main"><span class="mark sm"><img src="/assets/cardmarket.png" alt=""></span><span><strong>CardMarket EU</strong><span>Rule: Standard Euro pricing</span></span></span><span class="check"></span></button>
+            <button class="channel is-on" type="button" aria-pressed="true"><span class="channel-main"><span class="mark depop sm"><img src="/assets/depop.png" alt=""></span><span><strong>Depop Social</strong><span>Rule: Auto-post stories</span></span></span><span class="check">✓</span></button>
+            <div class="auction">
+              <div class="auction-top"><span>eBay Auction Format</span><button class="toggle is-on" type="button" aria-pressed="true" aria-label="eBay auction format"><img src="/assets/toggle.svg" alt="" width="42" height="22"><i></i></button></div>
+              <div class="row-2">
+                <label class="field">STARTING BID<input value="$90.00"></label>
+                <label class="field">RESERVE PRICE<input value="$110.00"></label>
+              </div>
+            </div>
+          </section>
+          <section class="panel">
+            <h2>Fulfillment &amp; Policy Drawer</h2>
+            <label class="field">DOMESTIC SHIPPING POLICY<span class="select-wrap"><select><option>USPS Ground Tracked ($4.99)</option><option>USPS Priority</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span></label>
+            <label class="field">RETURN RESOLUTION<span class="select-wrap"><select><option>No Returns Accepted (Collectible item)</option><option>14-day returns</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span></label>
+            <label class="field">PACKAGING PRESETS<span class="select-wrap"><select><option>Rigid TopLoader + Bubble Mailer</option><option>Team bag only</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span></label>
+            <div class="form-actions" style="flex-direction:column;align-items:stretch">
+              <button class="btn btn-primary btn-lg" id="publish-stores" type="button">Publish to 3 Selected Stores</button>
+              <button class="btn" type="button" data-open="drafts">Cancel &amp; Retain Drafts</button>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="view" id="fulfillment" data-nav="overview" data-title="Fulfillment & Shipping">
+        <header class="page-header">
+          <div>
+            <h1>Fulfillment &amp; Shipping</h1>
+            <p>Generate physical packaging labels and trigger instant worldwide inventory auto-delisting.</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn help" type="button">Help</button>
+            <button class="icon-btn notify" type="button" aria-label="Notifications"><img src="/assets/bell.svg" alt="" width="18" height="18"></button>
+          </div>
+        </header>
+        <div class="ship">
+          <section class="panel">
+            <h2>Active Shipment Verification</h2>
+            <div class="identity thumb"><img src="/assets/card-luffy.png" alt=""><div><strong>Monkey.D.Luffy ST-21</strong><span>Order Reference: #39204-TCG</span></div></div>
+            <div class="audit">
+              <div class="audit-top">AUTOMATIC DELISTING AUDIT <span>LIVE SECURE</span></div>
+              <p>To prevent double-selling, this inventory item has been successfully delisted from other connected marketplaces within 60 seconds.</p>
+              <div class="network"><span>eBay Marketplace</span><span class="pill pill-green">Delisted (12s ago)</span></div>
+              <div class="network"><span>Depop Stores</span><span class="pill pill-green">Delisted (14s ago)</span></div>
+              <div class="network"><span>CardMarket EU</span><span class="pill pill-green">Delisted (18s ago)</span></div>
+            </div>
+          </section>
+          <section class="panel">
+            <h2 class="lg">Fulfillment label preparation</h2>
+            <div class="field"><span class="field-label">BUYER SHIPPING ADDRESS</span>
+              <div class="address"><strong>Sarah Connor</strong><span>100 Main Street, Suite 400</span><span>San Francisco, CA 94105, United States</span></div>
+            </div>
+            <div class="row-2">
+              <label class="field">CARRIER SERVICE<span class="select-wrap"><select><option>USPS Ground Advantage</option><option>UPS Ground</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span></label>
+              <label class="field">PACKAGE TYPE<span class="select-wrap"><select><option>Bubble Mailer (3 oz weight)</option><option>Small box</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span></label>
+            </div>
+            <label class="field">DECLARED INSURANCE COVERAGE<span class="select-wrap"><select><option>Full coverage value ($3,180.00 declared value protection)</option><option>No extra insurance</option></select><img src="/assets/chevron-sm.svg" alt="" width="14" height="14"></span></label>
+            <div class="form-actions">
+              <button class="btn btn-lg" id="print-slip" type="button">Print Invoice Pack-Slip</button>
+              <button class="btn btn-primary btn-lg" id="generate-label" type="button" style="flex:1">Generate Shipping Form</button>
+            </div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="help-dialog">
+    <h2 id="help-title">Help</h2>
+    <p id="help-copy"></p>
+    <button class="btn" type="button" id="help-close">Close</button>
+  </dialog>
+  <dialog id="notice-dialog">
+    <h2>Notifications</h2>
+    <p>4 orders are waiting in the feed. Depop still needs a connection retry.</p>
+    <button class="btn" type="button" id="notice-close">Close</button>
+  </dialog>
+  <p class="toast" id="toast" hidden></p>
+  <script src="/app.js"></script>
+</body>
+</html>

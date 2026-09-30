@@ -1,5 +1,6 @@
 import express from 'express';
 import type { Request, Response } from 'express';
+import { fileURLToPath } from 'node:url';
 
 // Setup server
 const app = express();
@@ -145,6 +146,67 @@ app.post('/api/drafts', (req: Request, res: Response): void => {
   // Respond with 201 Created and the new Draft resource
   res.status(201).json(newDraft);
 });
+
+// Definition for 'Order' resource shown on the Orders Feed
+interface Order {
+  id: string;
+  cardName: string;
+  buyerName: string;
+  buyerNote: string;
+  marketplace: string;
+  status: 'Paid' | 'Awaiting Shipment' | 'Awaiting Verification' | 'Cancelled';
+  netPayout: number;
+}
+
+// Array in place of database, containing the Orders Feed from the Figma frame
+let orders: Order[] = [
+  {
+    id: '39204-TCG',
+    cardName: 'Monkey D. Luffy Manga',
+    buyerName: 'Sarah Connor',
+    buyerNote: 'Verified Collector',
+    marketplace: 'TCGplayer Direct',
+    status: 'Paid',
+    netPayout: 3180
+  },
+  {
+    id: '10924-EB',
+    cardName: 'Black Lotus (BGS 8.5)',
+    buyerName: 'Marcus Vance',
+    buyerNote: 'Verified Collector',
+    marketplace: 'eBay Store',
+    status: 'Awaiting Shipment',
+    netPayout: 22400
+  },
+  {
+    id: '29402-CM',
+    cardName: 'Charizard ex 199/165',
+    buyerName: 'Nils Probst',
+    buyerNote: 'Verified Collector',
+    marketplace: 'CardMarket EU',
+    status: 'Awaiting Verification',
+    netPayout: 184
+  },
+  {
+    id: '49201-DP',
+    cardName: 'Arceus XY Promo',
+    buyerName: 'Jessica Alba',
+    buyerNote: 'Verified Collector',
+    marketplace: 'Depop Social',
+    status: 'Cancelled',
+    netPayout: 0
+  }
+];
+
+// GET /api/orders
+// Retrieve all Order resources
+app.get('/api/orders', (_req: Request, res: Response) => {
+  res.status(200).json(orders);
+});
+
+// Seller workspace UI
+const publicDir = fileURLToPath(new URL('../public', import.meta.url));
+app.use(express.static(publicDir));
 
 // Start the server
 app.listen(PORT, () => {
