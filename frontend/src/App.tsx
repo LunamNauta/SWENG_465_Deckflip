@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useWorkspace, WorkspaceProvider } from './workspace';
 import { Sidebar } from './components/Sidebar';
+import { SignIn } from './views/SignIn';
 import { Overview } from './views/Overview';
 import { Integrations } from './views/Integrations';
 import { Analytics } from './views/Analytics';
@@ -15,6 +16,7 @@ import type { ViewId } from './types';
 
 function View({ id, children }: { id: ViewId; children: ReactNode }) {
   const { view } = useWorkspace();
+  
   return (
     <section className={view === id ? 'view is-active' : 'view'} id={id}>
       {children}
@@ -23,23 +25,33 @@ function View({ id, children }: { id: ViewId; children: ReactNode }) {
 }
 
 function Shell() {
-  return (
-    <div className="app">
-      <Sidebar />
-      <main className="main">
-        <View id="overview"><Overview /></View>
-        <View id="integrations"><Integrations /></View>
-        <View id="analytics"><Analytics /></View>
-        <View id="inventory"><Inventory /></View>
-        <View id="drafts"><Drafts /></View>
-        <View id="scanner"><Scanner /></View>
-        <View id="editor"><Editor /></View>
-        <View id="pricing"><Pricing /></View>
-        <View id="publisher"><Publisher /></View>
-        <View id="fulfillment"><Fulfillment /></View>
-      </main>
-    </div>
-  );
+  const { view } = useWorkspace();
+  if (view === 'signin') {
+    return (
+      <div className="app">
+        <SignIn />
+      </div>
+    );
+  }
+  else {
+    return (
+      <div className="app">
+        <Sidebar />
+        <main className="main">
+          <View id="overview"><Overview /></View>
+          <View id="integrations"><Integrations /></View>
+          <View id="analytics"><Analytics /></View>
+          <View id="inventory"><Inventory /></View>
+          <View id="drafts"><Drafts /></View>
+          <View id="scanner"><Scanner /></View>
+          <View id="editor"><Editor /></View>
+          <View id="pricing"><Pricing /></View>
+          <View id="publisher"><Publisher /></View>
+          <View id="fulfillment"><Fulfillment /></View>
+        </main>
+      </div>
+    );
+  } 
 }
 
 export function App() {

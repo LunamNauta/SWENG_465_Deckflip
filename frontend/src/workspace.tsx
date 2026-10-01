@@ -22,7 +22,7 @@ export function useWorkspace() {
 
 function readHash(): ViewId {
   const id = location.hash.replace('#', '');
-  return isViewId(id) ? id : 'overview';
+  return isViewId(id) ? id : 'signin';
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
