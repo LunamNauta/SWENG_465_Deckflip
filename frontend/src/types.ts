@@ -1,5 +1,6 @@
 export const VIEW_IDS = [
   'signin',
+  'signup',
   'overview',
   'integrations',
   'analytics',
@@ -14,10 +15,11 @@ export const VIEW_IDS = [
 
 export type ViewId = (typeof VIEW_IDS)[number];
 
-export type NavId = 'signin' | 'overview' | 'integrations' | 'analytics' | 'inventory' | 'drafts' | 'scanner';
+export type NavId = 'signin' | 'signup' | 'overview' | 'integrations' | 'analytics' | 'inventory' | 'drafts' | 'scanner';
 
 export const NAV_FOR: Record<ViewId, NavId> = {
   signin: 'signin',
+  signup: 'signup',
   overview: 'overview',
   integrations: 'integrations',
   analytics: 'analytics',

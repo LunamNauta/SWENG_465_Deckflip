@@ -1,5 +1,3 @@
-import { useEffect, useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
 import { useWorkspace } from '../workspace';
 
 export function SignIn() {
@@ -48,7 +46,7 @@ export function SignIn() {
                   </div>
                   <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
                       <div className="kpi-label" style={{ marginBottom: '15px'}}>New to Deckflip?</div>
-                      <button className="btn btn-primary" type="button" aria-label="Create Account Button" onClick={() => open("overview")}>Create Account</button>
+                      <button className="btn btn-primary" type="button" aria-label="Create Account Button" onClick={() => open('signup')}>Create Account</button>
                   </div>
                 </article>
               </div>
