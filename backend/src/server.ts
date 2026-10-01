@@ -3,10 +3,11 @@ import type { Request, Response } from 'express';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { register_tcgapi_dev_search } from './tcgapi-dev.ts'
 
 // Setup server
 const app = express();
-const PORT = Number(process.env.PORT) || 3000;
+const PORT = Number(process.env.PORT) || 5000;
 
 // Middleware to handle requests
 app.use(express.json());
@@ -310,6 +311,8 @@ app.get('/api/orders', (_req: Request, res: Response) => {
   res.status(200).json(orders);
 });
 
+register_tcgapi_dev_search(app);
+
 // Seller workspace UI. Development serves the React app through Vite.
 // Production serves the Vite build from frontend/dist.
 const server = createServer(app);
@@ -324,18 +327,6 @@ if (process.env.NODE_ENV === 'production') {
     }
     res.sendFile(path.join(clientDir, 'index.html'));
   });
-} else {
-  const frontendRoot = fileURLToPath(new URL('../../frontend', import.meta.url));
-  const { createServer: createViteServer } = await import('vite');
-  const vite = await createViteServer({
-    configFile: fileURLToPath(new URL('../../frontend/vite.config.ts', import.meta.url)),
-    root: frontendRoot,
-    appType: 'spa',
-    server: {
-      middlewareMode: { server },
-    },
-  });
-  app.use(vite.middlewares);
 }
 
 server.listen(PORT, () => {

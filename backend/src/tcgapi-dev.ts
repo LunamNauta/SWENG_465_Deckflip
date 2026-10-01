@@ -1,3 +1,4 @@
+import type { Express, Request, Response } from 'express';
 import * as dotenv from 'dotenv';
 dotenv.config();
 
@@ -40,7 +41,7 @@ type TCGAPISearch_RateLimit = {
   daily_reset: string;
 };
 
-type TCGAPISearch_Result = {
+type TCGAPISearch_Response = {
   data: TCGAPISearch_Data[];
   meta: TCGAPISearch_Meta;
   rate_limit: TCGAPISearch_RateLimit;
@@ -90,9 +91,9 @@ type TCGAPISearch_Result = {
  * @param {string} game: The name of the game
  * @throws {Error} If the fetch request fails
  * @throws {Error} If the HTTP code is not 200
- * @returns {Promise<TCGAPISearch_Result>} Info about the card
+ * @returns {Promise<TCGAPISearch_Response>} Info about the card
  */
-async function tcgapi_dev_search(cardName: string, game: string): Promise<TCGAPISearch_Result> {
+async function tcgapi_dev_search(cardName: string, game: string): Promise<TCGAPISearch_Response> {
   const API_URL = `https://api.tcgapi.dev/v1/search?q=${encodeURIComponent(cardName)}&game=${encodeURIComponent(game)}&per_page=1`;
 
   try {
@@ -103,16 +104,47 @@ async function tcgapi_dev_search(cardName: string, game: string): Promise<TCGAPI
         'Accept': 'application/json',
       },
     });
+
     if (!response.ok) {
-      throw new Error(`TCGAPI Search Error (HTTP): Status: ${response.status} - ${response.statusText}`);
+      throw new Error(`TCGAPI Search Error (HTTP): ${response.status}`);
     }
 
-    const json = await response.json();
-    return json;
+    const output = await response.json();
+    return output;
   }
   catch (error) {
     throw new Error(`TCGAPI Search Error (Node): Status: ${error}`);
   }
 }
 
-export { tcgapi_dev_search }
+function register_tcgapi_dev_search(app: Express): void {
+  app.get('/api/market/card_info', async (req: Request, res: Response): Promise<void> => {
+    const card_name = req.query.card_name as string;
+    const game_name = req.query.game_name as string;
+
+    if (!card_name) {
+      res.status(400).json({ error: 'Missing or invalid card_name.' });
+      return;
+    }
+
+    if (!game_name) {
+      res.status(400).json({ error: 'Missing or invalid game_name.' });
+      return;
+    }
+
+    try {
+      const json = await tcgapi_dev_search(card_name, game_name);
+      res.status(200).json(json);
+      return;
+    }
+    catch (error) {
+      res.status(404).json({ error: 'No cards found matching query' });
+      return;
+    }
+  });
+}
+
+export {
+  tcgapi_dev_search,
+  register_tcgapi_dev_search
+}
