@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { useWorkspace, WorkspaceProvider } from './workspace';
 import { Sidebar } from './components/Sidebar';
 import { SignIn } from './views/SignIn';
+import { SignUp } from './views/SignUp';
 import { Overview } from './views/Overview';
 import { Integrations } from './views/Integrations';
 import { Analytics } from './views/Analytics';
@@ -30,6 +31,13 @@ function Shell() {
     return (
       <div className="app">
         <SignIn />
+      </div>
+    );
+  }
+  else if (view === 'signup') {
+    return (
+      <div className="app">
+        <SignUp />
       </div>
     );
   }
