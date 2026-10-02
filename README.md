@@ -68,6 +68,90 @@ The database container keeps running in the background until you stop it or shut
 | `npm run db:psql` | Open a SQL prompt in the database |
 | `npm run db:logs` | Follow the database logs (Ctrl+C to exit) |
 
+## Backend structure
+
+The backend is organized **by resource**: each group of related routes (users, market, storefronts, …) gets its own folder in `backend/src/`, and that folder holds everything for that resource.
+
+```
+backend/src/
+  server.ts              # creates the Express app and mounts each resource's routes
+  db.ts                  # Postgres connection + query() helper, shared by every repo
+  users/
+    users.routes.ts      # route definitions (URL + HTTP method → controller function)
+    users.controller.ts  # request handling: read req, call repo/APIs, send res
+    users.repo.ts        # SQL queries for this resource
+  market/
+    market.routes.ts
+    market.controller.ts
+    market.repo.ts
+  externalApis/
+    tcgapi-dev.ts        # client code for third-party APIs (no routes)
+```
+
+### What goes in each file
+
+| File | Job | Knows about `req`/`res`? | Talks to the database? |
+|---|---|---|---|
+| `<resource>.routes.ts` | Defines the URLs for this resource and which controller function handles each one. No logic. | No | No |
+| `<resource>.controller.ts` | Validates input, calls repo functions and/or external APIs, decides the status code and response. | **Yes** | Only through the repo |
+| `<resource>.repo.ts` | One function per query, using `query()` from `db.ts`. Returns plain typed data. | No | **Yes** |
+
+A request flows **routes → controller → repo → database**, and the result comes back the same way.
+
+Not every resource needs all three files. For example, a resource that only calls external APIs has no repo.
+
+### Example
+
+```ts
+// users/users.repo.ts
+import { query } from '../db.ts';
+
+export async function findUserById(id: number) {
+  const [user] = await query<User>('SELECT id, username, email FROM users WHERE id = $1', [id]);
+  return user;
+}
+```
+
+```ts
+// users/users.controller.ts
+import type { Request, Response } from 'express';
+import { findUserById } from './users.repo.ts';
+
+export async function getUser(req: Request, res: Response) {
+  const user = await findUserById(Number(req.params.id));
+  if (!user) {
+    res.status(404).json({ error: 'User not found' });
+    return;
+  }
+  res.status(200).json(user);
+}
+```
+
+```ts
+// users/users.routes.ts
+import { Router } from 'express';
+import { getUser } from './users.controller.ts';
+
+export const usersRouter = Router();
+usersRouter.get('/:id', getUser);
+```
+
+```ts
+// server.ts
+import { usersRouter } from './users/users.routes.ts';
+
+app.use('/api/users', usersRouter);   // → GET /api/users/:id
+```
+
+### Rules of thumb
+
+- **Name files `<resource>.<role>.ts`** (for example `users.repo.ts`, not `repo.ts`). Then editor tabs and file search stay readable.
+- **Always use parameterized queries** (`$1`, `$2`, …) in repos. Never build SQL by concatenating user input.
+- **Sharing between resources:** a controller may import another resource's **repo** (for example, `listings.controller.ts` calling `findUserById` from `users.repo.ts`). Don't import another resource's controller or routes.
+- **The resource that owns a table owns its queries.** If a query joins several tables, it goes in the resource whose data it mainly returns. For example, "listings with their seller's username" goes in `listings.repo.ts`.
+- **External APIs** live in `externalApis/` as plain functions that fetch and return typed data. Controllers call them the same way they call a repo. Routes for them go in the resource folder that uses them (for example, card price lookups go in `market/`).
+- **Code that belongs to no single resource** (DB connection, auth middleware, shared helpers) stays at the top level of `src/` or in its own folder (like `auth/`).
+
 ## How the database works
 
 - `docker-compose.yml` (repo root) defines one container, `deckflip-db`, running Postgres 18.

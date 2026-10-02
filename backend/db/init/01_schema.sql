@@ -1,6 +1,7 @@
 -- Schema for DB. Will run automaticaly the first time DB container starts with empty volume
 -- To run this again use npm run db:reset
 
+-- These files are fun alphebetically in db/init so we prefix with 01, 02, ect... 
 CREATE TABLE users (
   id            SERIAL PRIMARY KEY,
   username      TEXT NOT NULL UNIQUE,
