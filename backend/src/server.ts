@@ -3,7 +3,7 @@ import type { Request, Response } from 'express';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { register_tcgapi_dev_search } from './tcgapi-dev.ts'
+import { register_tcgapi_dev_search } from './externalApis/tcgapi-dev.ts'
 import { query } from './db.ts';
 
 // Setup server
