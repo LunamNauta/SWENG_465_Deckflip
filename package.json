@@ -7,7 +7,18 @@
     "backend"
   ],
   "scripts": {
-    "dev": "npm run dev -w backend",
-    "build": "npm run build -w frontend"
+    "dev": "concurrently -k -n backend,frontend -c blue,magenta \"npm:dev:backend\" \"npm:dev:frontend\"",
+    "dev:backend": "npm run dev -w backend",
+    "dev:frontend": "npm run dev -w frontend",
+    "build": "npm run build -w frontend",
+    "start": "npm run build && NODE_ENV=production node backend/src/server.ts",
+    "db:up": "docker compose --env-file backend/.env up -d --wait db",
+    "db:down": "docker compose --env-file backend/.env down",
+    "db:reset": "docker compose --env-file backend/.env down -v && docker compose --env-file backend/.env up -d --wait db",
+    "db:psql": "docker compose --env-file backend/.env exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\"'",
+    "db:logs": "docker compose --env-file backend/.env logs -f db"
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.5"
   }
 }
