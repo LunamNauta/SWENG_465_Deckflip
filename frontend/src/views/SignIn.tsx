@@ -14,10 +14,8 @@ export function SignIn() {
     if (inputUser.current.value === '' || inputPswd.current.value === '') {
       (inputUser.current.value === '') ? setUserWarn(true) : setUserWarn(false);
       (inputPswd.current.value === '') ? setPswdWarn(true) : setPswdWarn(false);
-      console.log('is empty');
       return true;
     }
-    console.log('full');
     return false;
   }
   
