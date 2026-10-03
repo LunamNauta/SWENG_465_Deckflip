@@ -3,7 +3,8 @@ import type { Request, Response } from 'express';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { register_tcgapi_dev_search } from './tcgapi-dev.ts'
+import { register_tcgapi_dev_search } from './externalApis/tcgapi-dev.ts'
+import { query } from './db.ts';
 
 // Setup server
 const app = express();
@@ -11,6 +12,17 @@ const PORT = Number(process.env.PORT) || 5000;
 
 // Middleware to handle requests
 app.use(express.json());
+
+// GET /api/health
+// Report whether the server can reach the database
+app.get('/api/health', async (_req: Request, res: Response) => {
+  try {
+    const [row] = await query<{ version: string }>('SELECT version()');
+    res.status(200).json({ status: 'ok', database: row?.version });
+  } catch (err) {
+    res.status(503).json({ status: 'error', database: (err as Error).message });
+  }
+});
 
 // Definition for 'User' resource
 interface User {

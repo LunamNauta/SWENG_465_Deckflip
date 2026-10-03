@@ -1,0 +1,24 @@
+import 'dotenv/config';
+import pg from 'pg';
+
+// DB connection
+export const pool = new pg.Pool(
+  {
+      host: process.env.POSTGRES_HOST ?? 'localhost',
+      port: Number(process.env.POSTGRES_PORT),
+      user: process.env.POSTGRES_USER,
+      password: process.env.POSTGRES_PASSWORD,
+      database: process.env.POSTGRES_DB,
+    }
+);
+
+// Ensures NUMBER values are returned as numbers and not strings
+// setTypeParser(typeId, func()) // Says when a colume returns of type typeId run func()
+pg.types.setTypeParser(pg.types.builtins.NUMERIC, (value) => Number(value));
+
+// Run a parameterized query, e.g. query('SELECT * FROM users WHERE id = $1', [id])
+// Always pass user input through params, never string concatenation, to prevent SQL injection
+export async function query<T extends pg.QueryResultRow>(text: string, params?: unknown[]): Promise<T[]> {
+  const result = await pool.query<T>(text, params);
+  return result.rows;
+}

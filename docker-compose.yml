@@ -1,0 +1,30 @@
+# .yml file helps us define and config our docker container
+# Using docker in order to run our Postgres DB in a container
+
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: deckflip-db
+    restart: unless-stopped
+    # Values come from backend/.env (passed via --env-file in the npm db:* scripts).
+    # Compose refuses to start if any are missing.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in backend/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in backend/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in backend/.env}
+    ports:
+      # Bound to localhost only so the database isn't exposed to your network
+      - "127.0.0.1:${POSTGRES_PORT:?set POSTGRES_PORT in backend/.env}:5432"
+    volumes: # A volume allows us to connect files outside of the container to our container
+      # Data persists across restarts in a named volume
+      - deckflip-pgdata:/var/lib/postgresql
+      # SQL files here run once, in alphabetical order, on first startup only
+      - ./backend/db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+
+volumes:
+  deckflip-pgdata:
