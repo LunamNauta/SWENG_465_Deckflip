@@ -5,10 +5,11 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import { query } from './db.ts';
+import { initDatabase, query } from './db.ts';
 
-import { register_tcgapi_dev_search } from './externalApis/tcgapi-dev.ts'
-import { register_cardsight_ai_identify_card } from './externalApis/cardsight-ai.ts';
+import { register_users_api } from './users/users.routes.ts';
+import { register_tcgapi_dev_search } from './external/tcgapi-dev.ts'
+import { register_cardsight_ai_identify_card } from './external/cardsight-ai.ts';
 import { register_openapi } from './docs/openapi.ts';
 
 // Setup server
@@ -30,6 +31,7 @@ app.get('/api/health', async (_req: Request, res: Response) => {
 });
 
 // Register API endpoints
+register_users_api(app);
 register_tcgapi_dev_search(app);
 register_cardsight_ai_identify_card(app);
 register_openapi(app);
@@ -50,6 +52,13 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-server.listen(PORT, () => {
-  console.log(`Server is running on http://localhost:${PORT}`);
-});
+initDatabase()
+  .then(() => {
+    server.listen(PORT, () => {
+      console.log(`Server is running on http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => {
+    console.error('Server failed to start due to database error:', err);
+    process.exit(1);
+  });

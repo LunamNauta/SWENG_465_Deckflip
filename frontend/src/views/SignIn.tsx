@@ -1,32 +1,63 @@
 import { useWorkspace } from '../workspace';
-import { useState } from 'react';
-import { useRef } from 'react';
+import { useState, useRef } from 'react';
 
 export function SignIn() {
-
   const { open } = useWorkspace();
   const inputUser = useRef<HTMLInputElement>(null);
   const inputPswd = useRef<HTMLInputElement>(null);
+  
   const [showUserWarn, setUserWarn] = useState(false);
   const [showPswdWarn, setPswdWarn] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(false);
 
-  function isEmpty() {
-    if (inputUser.current.value === '' || inputPswd.current.value === '') {
-      (inputUser.current.value === '') ? setUserWarn(true) : setUserWarn(false);
-      (inputPswd.current.value === '') ? setPswdWarn(true) : setPswdWarn(false);
-      return true;
+  const validateAndSignIn = async () => {
+    setServerError(null);
+
+    const username = inputUser.current?.value.trim() ?? '';
+    const password = inputPswd.current?.value ?? '';
+
+    const hasUser = username !== '';
+    const hasPswd = password !== '';
+
+    setUserWarn(!hasUser);
+    setPswdWarn(!hasPswd);
+
+    if (!hasUser || !hasPswd) {
+      return;
     }
-    return false;
-  }
-  
+
+    setIsLoading(true);
+    try {
+      const response = await fetch('/api/users/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.error || 'Invalid credentials.');
+      }
+
+      // Success: Navigate to overview/workspace
+      open('overview');
+    } catch (err) {
+      setServerError((err as Error).message);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (  
     <div style={{
       display: 'flex', 
-      flexDirection: 'column',           alignItems: 'center',       /* Centers everything horizontally */
-      justifyContent: 'center',   /* Centers everything vertically */
+      flexDirection: 'column',         
+      alignItems: 'center',       
+      justifyContent: 'center',   
       height: '100vh', 
       width: '100vw',
-      backgroundColor: '#0b0f19',  /* Standardized dark background */
+      backgroundColor: '#0b0f19', 
       boxSizing: 'border-box'
     }}>
       <div style={{ 
@@ -34,7 +65,7 @@ export function SignIn() {
         flexDirection: 'column',
         alignItems: 'center',
         width: '100%',
-        maxWidth: '30vw',        /* Keeps the layout clean and compact */
+        maxWidth: '30vw',         
         zIndex: 1
       }}>
       <img className="logo" src="/assets/logo.png" width="200" alt="Deckflip Logo" style={{ display: 'block', margin: '0 auto 20px auto' }}/>
@@ -42,10 +73,17 @@ export function SignIn() {
           <article className="card kpi"  style={{ width: '100%', display: 'block', position: 'static', margin: '0 auto 20px' }}>
             <div className="kpi-label" style={{ display: 'block', textAlign: 'center', fontSize: '16px', margin: '0' }}>Sell everywhere, all in one place</div>
             <strong style={{ display: 'block', textAlign: 'center', fontSize: '24px', margin: '10px 0', marginTop: '25px' }}>Sign In</strong>
+            
+            {serverError && (
+              <span className={'pill pill-rose'} style={{ color: '#fb7185', display: 'block', textAlign: 'center', marginBottom: '10px' }}>
+                {serverError}
+              </span>
+            )}
+
             <div className="kpi-label" style={{ display: 'block', fontSize: '16px', margin: '5px' }}>Username</div>
             <label className="search" style={{alignItems: 'center', marginBottom: '10px'}}>
               <input style={{fontSize: '16px'}}
-                type="username"
+                type="text"
                 placeholder="johndoe"
                 ref={inputUser}
               />
@@ -54,6 +92,7 @@ export function SignIn() {
                 <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
                 {'Please enter your username'}
               </span>}
+
             <div className="kpi-label" style={{ display: 'block', fontSize: '16px', margin: '5px', marginTop: '10px' }}>Password</div>
             <label className='search' style={{alignItems: 'center', marginBottom: '10px'}}>
               <input style={{fontSize: '16px'}}
@@ -66,8 +105,18 @@ export function SignIn() {
                 <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
                 {'Please enter your password'}
               </span>}
+
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '10px', marginTop: '20px' }}>  
-              <button className="btn btn-primary" type="button" aria-label="Sign In Button"  style={{marginBottom: '20px'}} onClick={() => (isEmpty() ? null : open("overview"))}>Continue</button>
+              <button 
+                className="btn btn-primary" 
+                type="button" 
+                aria-label="Sign In Button"  
+                style={{marginBottom: '20px'}} 
+                disabled={isLoading}
+                onClick={validateAndSignIn}
+              >
+                {isLoading ? 'Signing In...' : 'Continue'}
+              </button>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
               <div className="kpi-label" style={{ marginBottom: '15px'}}>New to Deckflip?</div>

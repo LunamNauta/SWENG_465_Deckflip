@@ -22,3 +22,24 @@ export async function query<T extends pg.QueryResultRow>(text: string, params?: 
   const result = await pool.query<T>(text, params);
   return result.rows;
 }
+
+// Automatically initialize database tables (like users) if they don't exist yet
+export async function initDatabase(): Promise<void> {
+  const createUsersTableQuery = `
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      username VARCHAR(50) UNIQUE NOT NULL,
+      email VARCHAR(100) UNIQUE NOT NULL,
+      password_hash VARCHAR(255) NOT NULL,
+      created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+    );
+  `;
+  try {
+    await query(createUsersTableQuery);
+    console.log('Database tables verified/initialized successfully.');
+  }
+  catch (err) {
+    console.error('Failed to initialize database tables:', err);
+    throw err;
+  }
+}

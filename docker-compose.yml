@@ -19,7 +19,7 @@ services:
       # Data persists across restarts in a named volume
       - deckflip-pgdata:/var/lib/postgresql
       # SQL files here run once, in alphabetical order, on first startup only
-      - ./backend/db/init:/docker-entrypoint-initdb.d:ro
+      - ./backend/db/init:/docker-entrypoint-initdb.d:ro,z
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 2s
