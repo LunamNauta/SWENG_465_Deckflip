@@ -118,7 +118,7 @@ async function tcgapi_dev_search(cardName: string, game: string): Promise<TCGAPI
 }
 
 function register_tcgapi_dev_search(app: Express): void {
-  app.get('/api/market/card_info', async (req: Request, res: Response): Promise<void> => {
+  app.get('/api/external/tcgapi-dev-search', async (req: Request, res: Response): Promise<void> => {
     const card_name = req.query.card_name as string;
     const game_name = req.query.game_name as string;
 
@@ -138,7 +138,7 @@ function register_tcgapi_dev_search(app: Express): void {
       return;
     }
     catch (error) {
-      res.status(404).json({ error: 'No cards found matching query' });
+      res.status(500).json({ error: 'No cards found matching query' });
       return;
     }
   });

@@ -1,0 +1,272 @@
+openapi: 3.0.3
+info:
+  title: TCG Seller Workspace API
+  version: 1.0.0
+  description: API documentation for TCG Seller Workspace, including external integrations, users, listings, and drafts.
+servers:
+  - url: http://localhost:5000
+    description: Development server
+
+tags:
+  - name: External
+    description: External third-party integrations (TCGAPI and CardSight AI)
+  - name: Users
+    description: User account management
+  - name: Listings
+    description: Marketplace card listings
+  - name: Drafts
+    description: Listing drafts and prep work
+
+paths:
+  /api/external/tcgapi-dev-search:
+    get:
+      summary: Search TCG database
+      description: Performs a fuzzy search in TCGAPI's database for a card based on its name and game.
+      tags:
+        - External
+      parameters:
+        - name: card_name
+          in: query
+          required: true
+          schema:
+            type: string
+          description: The name of the card to search for.
+        - name: game_name
+          in: query
+          required: true
+          schema:
+            type: string
+          description: The name of the game (e.g., 'Pokemon').
+      responses:
+        '200':
+          description: Card search results successfully retrieved.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Missing or invalid query parameters.
+        '404':
+          description: No cards found matching query.
+
+  /api/external/cardsight-identify-card:
+    post:
+      summary: Identify trading cards from image
+      description: Uploads an image buffer to CardSight AI's computer vision API for card identification and grading detection.
+      tags:
+        - External
+      parameters:
+        - name: segment
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Optional segment name for segment-specific identification (e.g., 'football', 'pokemon').
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+          image/png:
+            schema:
+              type: string
+              format: binary
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                image:
+                  type: string
+                  format: binary
+      responses:
+        '200':
+          description: Card successfully identified.
+          content:
+            application/json:
+              schema:
+                type: object
+        '400':
+          description: Missing or invalid image binary data.
+        '500':
+          description: Failed to identify card image.
+
+  /api/users:
+    get:
+      summary: Retrieve all users
+      tags:
+        - Users
+      responses:
+        '200':
+          description: A list of users.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+    post:
+      summary: Create a new user
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - email
+              properties:
+                username:
+                  type: string
+                email:
+                  type: string
+      responses:
+        '201':
+          description: User created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+        '400':
+          description: Missing or invalid fields.
+
+  /api/listings:
+    get:
+      summary: Retrieve all listings
+      tags:
+        - Listings
+      responses:
+        '200':
+          description: A list of listings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Listing'
+    post:
+      summary: Create a new listing
+      tags:
+        - Listings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - cardId
+                - userId
+                - price
+              properties:
+                cardId:
+                  type: integer
+                userId:
+                  type: integer
+                price:
+                  type: number
+      responses:
+        '201':
+          description: Listing created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Listing'
+        '400':
+          description: Missing or invalid fields.
+
+  /api/drafts:
+    get:
+      summary: Retrieve all drafts
+      tags:
+        - Drafts
+      responses:
+        '200':
+          description: A list of listing drafts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Draft'
+    post:
+      summary: Create a new draft
+      tags:
+        - Drafts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+                - cardName
+                - description
+                - price
+                - TCGgame
+              properties:
+                title:
+                  type: string
+                cardName:
+                  type: string
+                description:
+                  type: string
+                price:
+                  type: number
+                TCGgame:
+                  type: string
+      responses:
+        '201':
+          description: Draft created successfully.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          description: Missing or invalid fields.
+
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        username:
+          type: string
+        email:
+          type: string
+    Listing:
+      type: object
+      properties:
+        id:
+          type: integer
+        cardId:
+          type: integer
+        userId:
+          type: integer
+        price:
+          type: number
+    Draft:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        cardName:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        TCGgame:
+          type: string
+        lastModified:
+          type: string
+          format: date-time
