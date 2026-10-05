@@ -8,14 +8,6 @@ if (!JWT_SECRET) {
   throw new Error('JWT_SECRET environment variable is not defined.');
 }
 
-export interface User {
-  id: number;
-  username: string;
-  email: string;
-  password_hash?: string; // Included so we can verify the hash during login
-  created_at?: string;
-}
-
 // GET /api/users - Retrieve all users
 export async function get_users(_req: Request, res: Response): Promise<void> {
   try {

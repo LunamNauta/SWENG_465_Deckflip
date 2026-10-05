@@ -1,5 +1,12 @@
 import { query } from '../db.ts';
-import type { User } from './users.routes.ts';
+
+export interface User {
+  id: number;
+  username: string;
+  email: string;
+  password_hash?: string; // Included so we can verify the hash during login
+  created_at?: string;
+}
 
 export async function db_get_users(): Promise<User[]> {
   return await query<User>('SELECT id, username, email, created_at FROM users ORDER BY id DESC');
