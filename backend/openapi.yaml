@@ -107,7 +107,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/User'
     post:
-      summary: Create a new user
+      summary: Create a new user (Sign Up)
       tags:
         - Users
       requestBody:
@@ -119,20 +119,99 @@ paths:
               required:
                 - username
                 - email
+                - password
               properties:
                 username:
                   type: string
                 email:
                   type: string
+                password:
+                  type: string
       responses:
         '201':
-          description: User created successfully.
+          description: User created successfully. Returns user object and JWT token.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/User'
+                type: object
+                properties:
+                  user:
+                    $ref: '#/components/schemas/User'
+                  token:
+                    type: string
         '400':
           description: Missing or invalid fields.
+        '409':
+          description: Username or email already exists.
+        '500':
+          description: Failed to create user account.
+
+  /api/users/login:
+    post:
+      summary: Authenticate user (Sign In)
+      tags:
+        - Users
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Sign in successful. Returns JWT token and user info.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  token:
+                    type: string
+                  user:
+                    $ref: '#/components/schemas/User'
+        '400':
+          description: Missing or invalid username or password.
+        '401':
+          description: Invalid username or password.
+        '500':
+          description: Internal server error during sign in.
+
+  /api/users/verify:
+    get:
+      summary: Verify JWT session on page load
+      tags:
+        - Users
+      parameters:
+        - name: Authorization
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Bearer token format (e.g., 'Bearer <token>')
+      responses:
+        '200':
+          description: Token is valid.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+                  user:
+                    type: object
+        '401':
+          description: Missing, malformed, invalid, or expired token.
 
   /api/listings:
     get:
