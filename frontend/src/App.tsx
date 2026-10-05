@@ -25,8 +25,32 @@ function View({ id, children }: { id: ViewId; children: ReactNode }) {
   );
 }
 
+// Helper to check authentication status
+function isAuthenticated(): boolean {
+  const token = localStorage.getItem('authToken');
+  const user = localStorage.getItem('user');
+  
+  const hasValidToken = token && token !== 'null' && token !== 'undefined';
+  const hasValidUser = user && user !== 'null' && user !== 'undefined';
+
+  // Changed from || to &&
+  return Boolean(hasValidToken && hasValidUser); 
+}
+
 function Shell() {
   const { view } = useWorkspace();
+  
+  const publicViews: ViewId[] = ['signin', 'signup'];
+
+  // If the user is trying to view a protected page and is NOT authenticated, force signin
+  if (!publicViews.includes(view) && !isAuthenticated()) {
+    return (
+      <div className="app">
+        <SignIn />
+      </div>
+    );
+  }
+
   if (view === 'signin') {
     return (
       <div className="app">

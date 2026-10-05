@@ -20,13 +20,30 @@ export function useWorkspace() {
   return value;
 }
 
-function readHash(): ViewId {
-  const id = location.hash.replace('#', '');
-  return isViewId(id) ? id : 'signin';
+function isAuthenticated(): boolean {
+  const token = localStorage.getItem('authToken');
+  const user = localStorage.getItem('user');
+  
+  const hasValidToken = token && token !== 'null' && token !== 'undefined';
+  const hasValidUser = user && user !== 'null' && user !== 'undefined';
+
+  return Boolean(hasValidToken && hasValidUser);
+}
+
+function readPath(): ViewId {
+  const path = location.pathname.replace('/', '') as ViewId;
+  const validId = isViewId(path) ? path : 'signin';
+
+  const publicViews: ViewId[] = ['signin', 'signup'];
+  if (!publicViews.includes(validId) && !isAuthenticated()) {
+    return 'signin';
+  }
+
+  return validId || 'signin';
 }
 
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
-  const [view, setView] = useState<ViewId>(readHash);
+  const [view, setView] = useState<ViewId>(readPath);
   const [toastMessage, setToastMessage] = useState<{ text: string; id: number } | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpTitle, setHelpTitle] = useState('Help');
@@ -37,8 +54,23 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const noticeRef = useRef<HTMLDialogElement>(null);
 
   const open = useCallback((id: ViewId) => {
+    const publicViews: ViewId[] = ['signin', 'signup'];
+    
+    // Hard guard: If trying to access a protected view without auth, force signin
+    if (!publicViews.includes(id) && !isAuthenticated()) {
+      setView('signin');
+      const targetPath = '/signin';
+      if (location.pathname !== targetPath) {
+        history.pushState(null, '', targetPath);
+      }
+      return;
+    }
+
     setView(id);
-    if (location.hash !== `#${id}`) history.replaceState(null, '', `#${id}`);
+    const targetPath = `/${id}`;
+    if (location.pathname !== targetPath) {
+      history.pushState(null, '', targetPath);
+    }
     const main = document.querySelector('.main');
     if (main instanceof HTMLElement) main.scrollTop = 0;
   }, []);
@@ -55,23 +87,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
 
   const notify = useCallback(() => setNoticeOpen(true), []);
 
+  // Listen to browser back/forward buttons (popstate)
   useEffect(() => {
-    const onHash = () => setView(readHash());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    const onPopState = () => setView(readPath());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        open('inventory');
-        inventorySearchRef.current?.focus();
-      }
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+    const publicViews: ViewId[] = ['signin', 'signup'];
+    if (!publicViews.includes(view) && !isAuthenticated()) {
+      open('signin');
+    }
+  }, [view, open]);
 
   useEffect(() => {
     if (!toastMessage) return;
@@ -92,6 +120,36 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     if (noticeOpen && !dialog.open) dialog.showModal();
     if (!noticeOpen && dialog.open) dialog.close();
   }, [noticeOpen]);
+
+  useEffect(() => {
+    const verifySession = async () => {
+      const token = localStorage.getItem('authToken');
+      const publicViews: ViewId[] = ['signin', 'signup'];
+      
+      // Don't bother verifying if they are already on a public page and have no token
+      if (!token && publicViews.includes(view)) return;
+
+      try {
+        const response = await fetch('/api/users/verify', {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          }
+        });
+
+        if (!response.ok) {
+          // The backend rejected the token. Wipe everything and force sign-in.
+          localStorage.removeItem('authToken');
+          localStorage.removeItem('user');
+          open('signin');
+        }
+      } catch (err) {
+        console.error('Session verification failed', err);
+      }
+    };
+
+    verifySession();
+  }, []); // Run once on initial load
 
   const value = useMemo(
     () => ({ view, open, toast, help, notify, inventorySearchRef }),

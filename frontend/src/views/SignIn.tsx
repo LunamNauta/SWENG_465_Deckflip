@@ -1,5 +1,5 @@
-import { useWorkspace } from '../workspace';
 import { useState, useRef } from 'react';
+import { useWorkspace } from '../workspace';
 
 export function SignIn() {
   const { open } = useWorkspace();
@@ -40,11 +40,19 @@ export function SignIn() {
         throw new Error(data.error || 'Invalid credentials.');
       }
 
-      // Success: Navigate to overview/workspace
+      // Success: Navigate to overview using your workspace open function
+      const data = await response.json();
+
+      // Save actual user data and the real JWT to localStorage
+      localStorage.setItem('user', JSON.stringify(data.user));
+      localStorage.setItem('authToken', data.token); // Store the JWT here
+
       open('overview');
-    } catch (err) {
+    }
+    catch (err) {
       setServerError((err as Error).message);
-    } finally {
+    }
+    finally {
       setIsLoading(false);
     }
   };

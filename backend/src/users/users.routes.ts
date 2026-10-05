@@ -1,6 +1,12 @@
 import type { Express, Request, Response } from 'express';
 import bcrypt from 'bcrypt';
+import jwt from 'jsonwebtoken';
 import { query } from '../db.ts';
+
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is not defined.');
+}
 
 export interface User {
   id: number;
@@ -65,8 +71,16 @@ export function register_users_api(app: Express): void {
       const passwordHash = await bcrypt.hash(password, saltRounds);
 
       const newUser = await db_create_user(username.trim(), email.trim(), passwordHash);
-      res.status(201).json(newUser);
-    } catch (err: any) {
+
+      const token = jwt.sign(
+        { id: newUser.id, username: newUser.username },
+        JWT_SECRET as string,
+        { expiresIn: '24h' }
+      );
+
+      res.status(201).json({ user: newUser, token });
+    } 
+    catch (err: any) {
       if (err.code === '23505') {
         res.status(409).json({ error: 'Username or email already exists.' });
         return;
@@ -105,17 +119,47 @@ export function register_users_api(app: Express): void {
         return;
       }
 
+      const token = jwt.sign(
+        { id: user.id, username: user.username },
+        JWT_SECRET as string,
+        { expiresIn: '24h' }
+      );
+
       // Success response (excluding password hash)
       res.status(200).json({
         message: 'Sign in successful',
+        token,
         user: {
           id: user.id,
           username: user.username,
           email: user.email,
         },
       });
-    } catch (err) {
+    }
+    catch (err) {
       res.status(500).json({ error: 'Internal server error during sign in.' });
+    }
+  });
+
+  // GET /api/users/verify - Verify JWT session on page load
+  app.get('/api/users/verify', (req: Request, res: Response): void => {
+    const authHeader = req.headers.authorization;
+    
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      res.status(401).json({ error: 'Missing or malformed token.' });
+      return;
+    }
+
+    const token = authHeader.split(' ')[1] || "";
+
+    try {
+      // If this succeeds, the token is valid and not expired
+      const decoded = jwt.verify(token, JWT_SECRET as string);
+      res.status(200).json({ valid: true, user: decoded });
+    } 
+    catch (err) {
+      // Token is expired, forged, or invalid
+      res.status(401).json({ error: 'Invalid or expired token.' });
     }
   });
 }
