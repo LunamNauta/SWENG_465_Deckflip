@@ -11,6 +11,8 @@ export function SignIn() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+ const inputLength = 20;
+
   const validateAndSignIn = async () => {
     setServerError(null);
 
@@ -93,6 +95,7 @@ export function SignIn() {
               <input style={{fontSize: '16px'}}
                 type="text"
                 placeholder="johndoe"
+                maxLength={inputLength}
                 ref={inputUser}
               />
             </label>
@@ -106,6 +109,7 @@ export function SignIn() {
               <input style={{fontSize: '16px'}}
                 type="password"
                 placeholder="password123"
+                maxLength={inputLength}
                 ref={inputPswd}
               />
             </label>

@@ -17,6 +17,8 @@ export function SignUp() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const inputLength = 20;
+
   const checkMatching = () => {
     if (inputPswd.current && inputCpswd.current) {
       setMatching(inputPswd.current.value !== inputCpswd.current.value);
@@ -128,6 +130,7 @@ export function SignUp() {
                 type="text"
                 placeholder="johndoe"
                 ref={inputUser}
+                maxLength={inputLength}
               />
             </label>
             {showUserWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
@@ -158,6 +161,7 @@ export function SignUp() {
                 type="password"
                 placeholder="password123"
                 ref={inputPswd}
+                maxLength={inputLength}
                 onChange={checkMatching}
               />
             </label>
@@ -172,6 +176,7 @@ export function SignUp() {
                 type="password"
                 placeholder="password123"
                 ref={inputCpswd}
+                maxLength={inputLength}
                 onChange={checkMatching}
               />
             </label>
