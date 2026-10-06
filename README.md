@@ -58,10 +58,10 @@ The database container keeps running in the background until you stop it or shut
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Run backend (port 5000) and frontend (port 3000) together, with auto-reload |
+| `npm run dev` | Run backend (port 5050) and frontend (port 3000) together, with auto-reload |
 | `npm run dev:backend` / `dev:frontend` | Run just one of them |
 | `npm run build` | Build the frontend into `frontend/dist` |
-| `npm start` | Build, then serve everything from the backend in production mode on port 5000 |
+| `npm start` | Build, then serve everything from the backend in production mode on port 5050 |
 | `npm run db:up` | Start the database and wait until it's ready |
 | `npm run db:down` | Stop the database. **Data is kept.** |
 | `npm run db:reset` | **Delete all data** and recreate the database from `backend/db/init/` |

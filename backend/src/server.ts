@@ -8,13 +8,14 @@ import path from 'node:path';
 import { initDatabase, query } from './db.ts';
 
 import { register_users_api } from './users/users.routes.ts';
+import { register_market_api } from './market/market.routes.ts';
 import { register_tcgapi_dev_search } from './external/tcgapi-dev.ts'
 import { register_cardsight_ai_identify_card } from './external/cardsight-ai.ts';
 import { register_openapi } from './docs/openapi.ts';
 
 // Setup server
 const app = express();
-const PORT = Number(process.env.PORT) || 5000;
+const PORT = Number(process.env.PORT) || 5050;
 
 // Middleware to handle requests
 app.use(express.json());
@@ -32,6 +33,7 @@ app.get('/api/health', async (_req: Request, res: Response) => {
 
 // Register API endpoints
 register_users_api(app);
+register_market_api(app);
 register_tcgapi_dev_search(app);
 register_cardsight_ai_identify_card(app);
 register_openapi(app);
