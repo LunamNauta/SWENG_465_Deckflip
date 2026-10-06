@@ -16,8 +16,10 @@ export function SignUp() {
   const [isNotMatching, setMatching] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isLongEnough, setLongEnough] = useState(true);
 
-  const inputLength = 20;
+  const maxInputLen = 20;
+  const minPswdLen = 8;
 
   const checkMatching = () => {
     if (inputPswd.current && inputCpswd.current) {
@@ -50,7 +52,9 @@ export function SignUp() {
     const passwordsMatch = password === confirmPassword;
     setMatching(!passwordsMatch);
 
-    return hasUser && hasEmail && isEmailValid && hasPswd && hasCpswd && passwordsMatch;
+    (password.length >= minPswdLen) ? setLongEnough(true) : setLongEnough(false);
+
+    return hasUser && hasEmail && isEmailValid && hasPswd && hasCpswd && passwordsMatch && isLongEnough;
   };
 
   const handleSignUp = async () => {
@@ -130,7 +134,7 @@ export function SignUp() {
                 type="text"
                 placeholder="johndoe"
                 ref={inputUser}
-                maxLength={inputLength}
+                maxLength={maxInputLen}
               />
             </label>
             {showUserWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
@@ -161,7 +165,7 @@ export function SignUp() {
                 type="password"
                 placeholder="password123"
                 ref={inputPswd}
-                maxLength={inputLength}
+                maxLength={maxInputLen}
                 onChange={checkMatching}
               />
             </label>
@@ -176,13 +180,17 @@ export function SignUp() {
                 type="password"
                 placeholder="password123"
                 ref={inputCpswd}
-                maxLength={inputLength}
+                maxLength={maxInputLen}
                 onChange={checkMatching}
               />
             </label>
             {showCpswdWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
                 <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
                 {'Please confirm your password'}
+              </span>}
+            {!isLongEnough && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
+                <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
+                {`Passwords must be ${minPswdLen} to ${maxInputLen} characters long`}
               </span>}
             {isNotMatching && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
                 <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
