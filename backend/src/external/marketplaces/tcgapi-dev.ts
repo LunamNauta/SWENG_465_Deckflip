@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from 'express';
 import * as dotenv from 'dotenv';
+import type { MarketData } from './types.ts';
 dotenv.config();
 
 const API_KEY = process.env.TCGAPI_DEV_KEY!;
@@ -89,12 +90,13 @@ type TCGAPISearch_Response = {
  *
  * @param {string} cardName The name of the card
  * @param {string} game: The name of the game
+ * @param {number} perPage How many matching cards to return, best match first (default 1, TCGAPI max 200)
  * @throws {Error} If the fetch request fails
  * @throws {Error} If the HTTP code is not 200
  * @returns {Promise<TCGAPISearch_Response>} Info about the card
  */
-async function tcgapi_dev_search(cardName: string, game: string): Promise<TCGAPISearch_Response> {
-  const API_URL = `https://api.tcgapi.dev/v1/search?q=${encodeURIComponent(cardName)}&game=${encodeURIComponent(game)}&per_page=1`;
+async function tcgapi_dev_search(cardName: string, game: string, perPage: number = 1): Promise<TCGAPISearch_Response> {
+  const API_URL = `https://api.tcgapi.dev/v1/search?q=${encodeURIComponent(cardName)}&game=${encodeURIComponent(game)}&per_page=${perPage}`;
 
   try {
     const response = await fetch(API_URL, {
@@ -117,6 +119,50 @@ async function tcgapi_dev_search(cardName: string, game: string): Promise<TCGAPI
   }
 }
 
+// Convert one TCGAPI search result into our MarketData shape
+function to_market_data(card: TCGAPISearch_Data): MarketData {
+  return {
+    marketplace: 'TCGplayer',
+    marketPrice: card.market_price ?? null,
+    lowPrice: card.low_price ?? null,
+    medianPrice: card.median_price ?? null,
+    lowestWithShipping: card.lowest_with_shipping ?? null,
+    listingsCount: card.total_listings ?? null,
+    marketPriceAsOf: card.market_price_as_of ?? null,
+    card: {
+      name: card.name,
+      setName: card.set_name ?? null,
+      number: card.number ?? null,
+      rarity: card.rarity ?? null,
+      printing: card.printing ?? null,
+      imageUrl: card.image_url ?? null,
+      url: `https://www.tcgplayer.com/product/${card.tcgplayer_id}`,
+      tcgplayerId: card.tcgplayer_id ?? null,
+    },
+  };
+}
+
+// Function to get all TCGplayer market data for a card
+// One search gives us every field, so this only uses 1 of our 100 daily requests
+async function get_tcgPlayer_market_data(cardName: string, game: string): Promise<MarketData | null>{
+  // Search TCGAPI for cards
+  const cardResult = await tcgapi_dev_search(cardName, game);
+
+  // Get the first card for now, might not be the right one
+  const card = cardResult.data[0];
+
+  if(!card){
+    return null;
+  }
+
+  return to_market_data(card);
+}
+
+
+// Am going to move routes into /src/market
+// Keep all api function here, /src/market/market.controller.ts will then call these functions as needed
+// Routes should stay out of /src/external if possible
+/*
 function register_tcgapi_dev_search(app: Express): void {
   app.get('/api/external/tcgapi-dev-search', async (req: Request, res: Response): Promise<void> => {
     const card_name = req.query.card_name as string;
@@ -142,9 +188,9 @@ function register_tcgapi_dev_search(app: Express): void {
       return;
     }
   });
-}
+}*/
 
 export {
   tcgapi_dev_search,
-  register_tcgapi_dev_search
+  get_tcgPlayer_market_data
 }
