@@ -2,7 +2,8 @@ export const VIEW_IDS = [
   'signin',
   'signup',
   'overview',
-  'integrations',
+  // Integrations is hidden for now (may be removed later). Uncomment to bring it back
+  // 'integrations',
   'analytics',
   'inventory',
   'drafts',
@@ -15,13 +16,13 @@ export const VIEW_IDS = [
 
 export type ViewId = (typeof VIEW_IDS)[number];
 
-export type NavId = 'signin' | 'signup' | 'overview' | 'integrations' | 'analytics' | 'inventory' | 'drafts' | 'scanner';
+export type NavId = 'signin' | 'signup' | 'overview' | 'analytics' | 'inventory' | 'drafts' | 'scanner';
 
 export const NAV_FOR: Record<ViewId, NavId> = {
   signin: 'signin',
   signup: 'signup',
   overview: 'overview',
-  integrations: 'integrations',
+  // integrations: 'integrations',
   analytics: 'analytics',
   inventory: 'inventory',
   drafts: 'drafts',

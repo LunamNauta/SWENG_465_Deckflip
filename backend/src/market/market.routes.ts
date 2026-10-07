@@ -8,3 +8,4 @@ export function register_market_api(app: Express): void {
   // GET /api/market/data - Get all market data (prices, listings, card details) for a card from one marketplace
   app.get('/api/market/data', get_market_data);
 }
+1

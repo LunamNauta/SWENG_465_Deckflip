@@ -99,9 +99,6 @@ export function Drafts() {
             </div>
             <div className="draft-actions">
               <button className="btn btn-primary" type="button" onClick={() => open('publisher')}>Publish listing</button>
-              <button className="btn" type="button" onClick={() => open('editor')}>
-                <img src="/assets/edit.svg" alt="" width={16} height={16} />Edit draft
-              </button>
               <button
                 className="btn btn-danger"
                 type="button"

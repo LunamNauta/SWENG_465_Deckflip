@@ -4,7 +4,8 @@ import { useWorkspace } from '../workspace';
 
 const NAV: { id: NavId; label: string; icon: string }[] = [
   { id: 'overview', label: 'Overview', icon: '/assets/icon-overview.svg' },
-  { id: 'integrations', label: 'Integrations', icon: '/assets/icon-integrations.svg' },
+  // Integrations is hidden for now (may be removed later). Uncomment to bring it back
+  // { id: 'integrations', label: 'Integrations', icon: '/assets/icon-integrations.svg' },
   { id: 'analytics', label: 'Analytics', icon: '/assets/icon-analytics.svg' },
   { id: 'inventory', label: 'Inventory', icon: '/assets/icon-inventory.svg' },
   { id: 'drafts', label: 'Drafts', icon: '/assets/icon-drafts.svg' },

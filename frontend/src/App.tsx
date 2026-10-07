@@ -4,7 +4,8 @@ import { Sidebar } from './components/Sidebar';
 import { SignIn } from './views/SignIn';
 import { SignUp } from './views/SignUp';
 import { Overview } from './views/Overview';
-import { Integrations } from './views/Integrations';
+// Integrations is hidden for now (may be removed later). Uncomment to bring it back
+// import { Integrations } from './views/Integrations';
 import { Analytics } from './views/Analytics';
 import { Inventory } from './views/Inventory';
 import { Drafts } from './views/Drafts';
@@ -71,7 +72,7 @@ function Shell() {
         <Sidebar />
         <main className="main">
           <View id="overview"><Overview /></View>
-          <View id="integrations"><Integrations /></View>
+          {/* <View id="integrations"><Integrations /></View> */}
           <View id="analytics"><Analytics /></View>
           <View id="inventory"><Inventory /></View>
           <View id="drafts"><Drafts /></View>
