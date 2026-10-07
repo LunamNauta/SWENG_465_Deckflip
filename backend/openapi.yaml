@@ -358,6 +358,57 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/drafts/deleteDraft/{id}:
+    delete:
+      summary: Delete one of the logged-in user's drafts
+      description: >
+        Deletes a draft by id. Users can only delete their own drafts; someone else's draft returns 404,
+        the same as a draft that doesn't exist. Requires a login token (click Authorize).
+      tags:
+        - Drafts
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 4
+          description: The id of the draft to delete.
+      responses:
+        '200':
+          description: Draft deleted. Returns the draft that was deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Draft'
+        '400':
+          description: The id isn't a positive whole number.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, invalid, or expired login token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No draft with that id belongs to the logged-in user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Failed to delete draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   # Lets Swagger send 'Authorization: Bearer <token>'. Get a token from POST /api/users/login,
   # then click Authorize at the top of the page and paste it in (without the word Bearer)

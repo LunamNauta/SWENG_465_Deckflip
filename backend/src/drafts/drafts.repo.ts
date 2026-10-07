@@ -49,3 +49,13 @@ export async function db_get_drafts(userId: number): Promise<Draft[]> {
     [userId]
   );
 }
+
+// Delete one of the user's drafts and return it, or null if no draft with that id belongs to this user.
+// Checking user_id too means a user can never delete someone else's draft
+export async function db_delete_draft(draftId: number, userId: number): Promise<Draft | null> {
+  const rows = await query<Draft>(
+    `DELETE FROM drafts WHERE id = $1 AND user_id = $2 RETURNING ${DRAFT_COLUMNS}`,
+    [draftId, userId]
+  );
+  return rows[0] ?? null;
+}

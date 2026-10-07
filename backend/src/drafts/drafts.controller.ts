@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { db_create_draft, db_get_drafts } from './drafts.repo.ts';
+import { db_create_draft, db_delete_draft, db_get_drafts } from './drafts.repo.ts';
 import type { Draft } from './drafts.repo.ts';
 
 const GAMES = ['Pokemon', 'Magic'] as const;
@@ -120,5 +120,34 @@ export async function get_drafts(_req: Request, res: Response): Promise<void> {
   catch (err) {
     console.error('Failed to get drafts:', err);
     res.status(500).json({ error: 'Failed to get drafts.' });
+  }
+}
+
+// DELETE /api/drafts/deleteDraft/:id - Delete one of the logged-in user's drafts
+export async function delete_draft(req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId; // Set by requireAuth
+
+  // :id in the URL, e.g. /api/drafts/deleteDraft/4 gives req.params.id = '4'
+  const draftId = Number(req.params.id);
+  if (!Number.isInteger(draftId) || draftId < 1) {
+    res.status(400).json({ error: 'Invalid draft id.' });
+    return;
+  }
+
+  try {
+    const deleted = await db_delete_draft(draftId, userId);
+
+    // Same answer whether the draft doesn't exist or belongs to someone else,
+    // so users can't find out which draft ids other people have
+    if (deleted === null) {
+      res.status(404).json({ error: 'Draft not found.' });
+      return;
+    }
+
+    res.status(200).json(to_draft_response(deleted));
+  }
+  catch (err) {
+    console.error('Failed to delete draft:', err);
+    res.status(500).json({ error: 'Failed to delete draft.' });
   }
 }

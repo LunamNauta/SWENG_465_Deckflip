@@ -33,6 +33,27 @@ export function Drafts() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  // Delete a draft on the backend, then remove it from the screen
+  async function deleteDraft(draft: Draft) {
+    // Deleting is permanent now, so double check first
+    if (!window.confirm(`Delete the draft for ${draft.cardName}? This can't be undone.`)) return;
+
+    setDeletingId(draft.id);
+    try {
+      await authFetch(`/api/drafts/deleteDraft/${draft.id}`, { method: 'DELETE' });
+      setDrafts((items) => items.filter((item) => item.id !== draft.id));
+      toast('Draft deleted.');
+    }
+    catch (err) {
+      // Keep it on the screen, since it wasn't deleted
+      toast(`Could not delete draft: ${(err as Error).message}`);
+    }
+    finally {
+      setDeletingId(null);
+    }
+  }
 
   // Load the logged-in user's drafts from the backend when the page opens
   useEffect(() => {
@@ -102,13 +123,11 @@ export function Drafts() {
               <button
                 className="btn btn-danger"
                 type="button"
-                onClick={() => {
-                  // TODO: only removes it from the screen. Needs a backend delete endpoint to remove it for real
-                  setDrafts((items) => items.filter((item) => item.id !== draft.id));
-                  toast('Draft deleted.');
-                }}
+                disabled={deletingId === draft.id}
+                onClick={() => deleteDraft(draft)}
               >
-                <img src="/assets/trash.svg" alt="" width={16} height={16} />Delete
+                <img src="/assets/trash.svg" alt="" width={16} height={16} />
+                {deletingId === draft.id ? 'Deleting…' : 'Delete'}
               </button>
             </div>
           </article>
