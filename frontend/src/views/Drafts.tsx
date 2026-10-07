@@ -29,7 +29,7 @@ const DOTS = {
 };
 
 export function Drafts() {
-  const { open, toast } = useWorkspace();
+  const { view, open, toast } = useWorkspace();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,9 +55,14 @@ export function Drafts() {
     }
   }
 
-  // Load the logged-in user's drafts from the backend when the page opens
+  // Load the logged-in user's drafts from the backend every time the page opens.
+  // Every page stays mounted (App.tsx only hides inactive ones), so this has to watch
+  // view instead of only running once, or a draft saved in the Editor won't show up
   useEffect(() => {
+    if (view !== 'drafts') return;
+
     let cancelled = false;
+    setError(null);
 
     authFetch<Draft[]>('/api/drafts/getUserDrafts')
       .then((data) => {
@@ -74,7 +79,7 @@ export function Drafts() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [view]);
 
   return (
     <>
