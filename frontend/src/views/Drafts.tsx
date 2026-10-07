@@ -1,59 +1,26 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PageHeader } from '../components/PageHeader';
 import { useWorkspace } from '../workspace';
+import { authFetch } from '../api';
 
+// A draft as the backend sends it (see to_draft_response in backend/src/drafts/drafts.controller.ts)
 interface Draft {
-  id: string;
-  image: string;
-  alt: string;
-  badges: { tone: 'amber' | 'rose' | 'green'; label: string }[];
-  title: string;
-  saved: string;
-  price: string;
-  channels: string;
+  id: number;
+  game: 'Pokemon' | 'Magic';
+  cardName: string;
+  setName: string;
+  cardNumber: string;
+  printing: string;
+  tcgplayerId: number | null;
+  condition: string;
+  language: string;
+  gradingAuthority: string; // 'None' when the card isn't graded
+  grade: string | null;
+  certNumber: string | null;
 }
 
-const INITIAL_DRAFTS: Draft[] = [
-  {
-    id: 'aang',
-    image: '/assets/card-aang.png',
-    alt: 'Avatar Aang listing photo',
-    badges: [
-      { tone: 'amber', label: 'Draft' },
-      { tone: 'rose', label: 'Missing shipping' },
-    ],
-    title: 'Avatar Aang (Raised Foil) · Avatar: The Last Airbender (TLA)',
-    saved: 'Magic: The Gathering · Saved 2 hours ago',
-    price: '$4,900',
-    channels: 'eBay · TCGplayer',
-  },
-  {
-    id: 'luffy',
-    image: '/assets/card-luffy.png',
-    alt: 'Monkey D. Luffy listing photo',
-    badges: [
-      { tone: 'amber', label: 'Draft' },
-      { tone: 'green', label: 'Ready to publish' },
-    ],
-    title: 'Monkey.D.Luffy (001) (Parallel) · Starter Deck EX: Gear 5 (ST-21)',
-    saved: 'One Piece · Saved Yesterday',
-    price: '$100',
-    channels: 'eBay · TCGplayer',
-  },
-  {
-    id: 'arceus',
-    image: '/assets/card-arceus.png',
-    alt: 'Arceus listing photo',
-    badges: [
-      { tone: 'amber', label: 'Draft' },
-      { tone: 'rose', label: 'Needs description' },
-    ],
-    title: 'Arceus · XY116 · XY Promos',
-    saved: 'Pokémon · Saved Sep 7',
-    price: '$27',
-    channels: 'eBay · TCGplayer',
-  },
-];
+// Placeholder until drafts have a real card image from the TCGplayer lookup
+const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 
 const DOTS = {
   amber: '/assets/dot-amber.svg',
@@ -63,7 +30,30 @@ const DOTS = {
 
 export function Drafts() {
   const { open, toast } = useWorkspace();
-  const [drafts, setDrafts] = useState(INITIAL_DRAFTS);
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  // Load the logged-in user's drafts from the backend when the page opens
+  useEffect(() => {
+    let cancelled = false;
+
+    authFetch<Draft[]>('/api/drafts/getUserDrafts')
+      .then((data) => {
+        if (!cancelled) setDrafts(data);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) setError(err.message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    // If the user leaves the page before the request finishes, don't update state
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   return (
     <>
@@ -84,21 +74,28 @@ export function Drafts() {
         </button>
       </div>
       <div className="draft-list">
+        {loading ? <p className="meta">Loading drafts…</p> : null}
+        {error ? <p className="meta">Could not load drafts: {error}</p> : null}
+        {!loading && !error && drafts.length === 0 ? <p className="meta">No drafts yet. Add a card to get started.</p> : null}
         {drafts.map((draft) => (
           <article className="card draft" key={draft.id}>
-            <img className="card-art" src={draft.image} alt={draft.alt} />
+            <img className="card-art" src={PLACEHOLDER_IMAGE} alt={`${draft.cardName} card`} />
             <div className="draft-body">
               <div className="badges">
-                {draft.badges.map((badge) => (
-                  <span className={`pill pill-${badge.tone}`} key={badge.label}>
-                    <img src={DOTS[badge.tone]} alt="" width={6} height={6} />
-                    {badge.label}
+                <span className="pill pill-amber">
+                  <img src={DOTS.amber} alt="" width={6} height={6} />
+                  Draft
+                </span>
+                {draft.gradingAuthority !== 'None' ? (
+                  <span className="pill pill-green">
+                    <img src={DOTS.green} alt="" width={6} height={6} />
+                    {draft.gradingAuthority} {draft.grade}
                   </span>
-                ))}
+                ) : null}
               </div>
-              <h2>{draft.title}</h2>
-              <p className="meta">{draft.saved}</p>
-              <p className="meta"><span className="draft-price">{draft.price}</span>{draft.channels}</p>
+              <h2>{draft.cardName} · {draft.setName} ({draft.cardNumber})</h2>
+              <p className="meta">{draft.game} · {draft.printing} · {draft.language}</p>
+              <p className="meta">{draft.gradingAuthority !== 'None' ? `Graded ${draft.gradingAuthority} ${draft.grade}` : draft.condition}</p>
             </div>
             <div className="draft-actions">
               <button className="btn btn-primary" type="button" onClick={() => open('publisher')}>Publish listing</button>
@@ -109,6 +106,7 @@ export function Drafts() {
                 className="btn btn-danger"
                 type="button"
                 onClick={() => {
+                  // TODO: only removes it from the screen. Needs a backend delete endpoint to remove it for real
                   setDrafts((items) => items.filter((item) => item.id !== draft.id));
                   toast('Draft deleted.');
                 }}

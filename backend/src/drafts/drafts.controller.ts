@@ -1,0 +1,124 @@
+import type { Request, Response } from 'express';
+import { db_create_draft, db_get_drafts } from './drafts.repo.ts';
+import type { Draft } from './drafts.repo.ts';
+
+const GAMES = ['Pokemon', 'Magic'] as const;
+const CONDITIONS = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
+const GRADING_AUTHORITIES = ['PSA', 'BGS', 'CGC'] as const;
+
+// The database uses snake_case, the frontend uses camelCase. Convert before sending a draft back
+function to_draft_response(draft: Draft) {
+  return {
+    id: draft.id,
+    game: draft.game,
+    cardName: draft.card_name,
+    setName: draft.set_name,
+    cardNumber: draft.card_number,
+    printing: draft.printing,
+    tcgplayerId: draft.tcgplayer_id,
+    condition: draft.condition,
+    language: draft.language,
+    gradingAuthority: draft.grading_authority ?? 'None',
+    grade: draft.grade,
+    certNumber: draft.cert_number,
+  };
+}
+
+// True if value is a string with something other than spaces in it
+function is_filled(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+// POST /api/drafts - Save a card from the Editor as a draft
+// Body matches CardInput in frontend/src/views/Editor.tsx
+export async function post_drafts(req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId; // Set by requireAuth
+  const { game, cardName, setName, cardNumber, printing, condition, language, gradingAuthority, grade, certNumber } = req.body;
+
+  // Fields that identify the card are required
+  if (!GAMES.includes(game)) {
+    res.status(400).json({ error: `Missing or invalid game. Must be one of: ${GAMES.join(', ')}.` });
+    return;
+  }
+
+  if (!is_filled(cardName)) {
+    res.status(400).json({ error: 'Missing or invalid cardName.' });
+    return;
+  }
+
+  if (!is_filled(setName)) {
+    res.status(400).json({ error: 'Missing or invalid setName.' });
+    return;
+  }
+
+  if (!is_filled(cardNumber)) {
+    res.status(400).json({ error: 'Missing or invalid cardNumber.' });
+    return;
+  }
+
+  // Optional fields fall back to the same defaults as the Editor form
+  if (printing !== undefined && !is_filled(printing)) {
+    res.status(400).json({ error: 'Invalid printing.' });
+    return;
+  }
+
+  if (condition !== undefined && !CONDITIONS.includes(condition)) {
+    res.status(400).json({ error: `Invalid condition. Must be one of: ${CONDITIONS.join(', ')}.` });
+    return;
+  }
+
+  if (language !== undefined && !is_filled(language)) {
+    res.status(400).json({ error: 'Invalid language.' });
+    return;
+  }
+
+  // The Editor sends 'None' for cards that aren't graded. The database stores that as null
+  const isGraded = gradingAuthority !== undefined && gradingAuthority !== null && gradingAuthority !== 'None';
+  if (isGraded && !GRADING_AUTHORITIES.includes(gradingAuthority)) {
+    res.status(400).json({ error: `Invalid gradingAuthority. Must be None or one of: ${GRADING_AUTHORITIES.join(', ')}.` });
+    return;
+  }
+
+  if (isGraded && !is_filled(grade)) {
+    res.status(400).json({ error: 'Graded cards need a grade.' });
+    return;
+  }
+
+  try {
+    const draft = await db_create_draft({
+      user_id: userId,
+      game,
+      card_name: cardName.trim(),
+      set_name: setName.trim(),
+      card_number: cardNumber.trim(),
+      printing: printing?.trim() ?? 'Normal',
+      tcgplayer_id: null, // Filled in later, once the lookup finds the exact card
+      condition: condition ?? 'Near Mint',
+      language: language?.trim() ?? 'English',
+      grading_authority: isGraded ? gradingAuthority : null,
+      // Grade and cert number only make sense on a graded card
+      grade: isGraded ? grade.trim() : null,
+      cert_number: isGraded && is_filled(certNumber) ? certNumber.trim() : null,
+    });
+
+    res.status(201).json(to_draft_response(draft));
+  }
+  catch (err) {
+    console.error('Failed to create draft:', err);
+    res.status(500).json({ error: 'Failed to save draft.' });
+  }
+}
+
+// GET /api/drafts - Get every draft belonging to the logged-in user, newest first
+export async function get_drafts(_req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId; // Set by requireAuth
+
+  try {
+    const drafts = await db_get_drafts(userId);
+    res.status(200).json(drafts.map(to_draft_response));
+  }
+  catch (err) {
+    console.error('Failed to get drafts:', err);
+    res.status(500).json({ error: 'Failed to get drafts.' });
+  }
+}

@@ -1,7 +1,7 @@
 -- Schema for DB. Will run automaticaly the first time DB container starts with empty volume
 -- To run this again use npm run db:reset
 
--- These files are fun alphebetically in db/init so we prefix with 01, 02, ect... 
+-- These files are fun alphebetically in db/init so we prefix with 01, 02, ect...
 CREATE TABLE users (
   id            SERIAL PRIMARY KEY,
   username      TEXT NOT NULL UNIQUE,
@@ -10,14 +10,27 @@ CREATE TABLE users (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- A card the user entered in the Editor. Every card starts as a draft, then can be listed for sale.
+-- Columns match the Editor form (CardInput in frontend/src/views/Editor.tsx).
 CREATE TABLE drafts (
-  id            SERIAL PRIMARY KEY,
-  title         TEXT NOT NULL,
-  card_name     TEXT NOT NULL,
-  description   TEXT NOT NULL,
-  price         NUMERIC(12, 2) NOT NULL,
-  tcg_game      TEXT NOT NULL,
-  last_modified TIMESTAMPTZ NOT NULL DEFAULT now()
+  id                SERIAL PRIMARY KEY,
+  user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, -- Whose card this is
+
+  -- Identifies which card this is
+  game              TEXT NOT NULL CHECK (game IN ('Pokemon', 'Magic')),
+  card_name         TEXT NOT NULL,             -- e.g. 'Charizard ex'
+  set_name          TEXT NOT NULL,             -- e.g. 'Obsidian Flames'
+  card_number       TEXT NOT NULL,             -- e.g. '125/197'
+  printing          TEXT NOT NULL DEFAULT 'Normal', -- e.g. 'Normal', 'Holofoil', 'Foil'
+  tcgplayer_id      INTEGER,                   -- The exact card, once the lookup finds it. Null until then
+
+  -- Describes the card
+  condition         TEXT NOT NULL DEFAULT 'Near Mint'
+                    CHECK (condition IN ('Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged')),
+  language          TEXT NOT NULL DEFAULT 'English',
+  grading_authority TEXT CHECK (grading_authority IN ('PSA', 'BGS', 'CGC')), -- Null = not graded
+  grade             TEXT,                      -- e.g. '10'. Only for graded cards
+  cert_number       TEXT                       -- Grading certificate serial. Only for graded cards
 );
 
 CREATE TABLE listings (

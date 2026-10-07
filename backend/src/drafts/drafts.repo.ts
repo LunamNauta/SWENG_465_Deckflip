@@ -1,0 +1,51 @@
+import { query } from '../db.ts';
+
+// One row in the drafts table
+export interface Draft {
+  id: number;
+  user_id: number;
+
+  // Identifies which card this is
+  game: 'Pokemon' | 'Magic';
+  card_name: string;
+  set_name: string;
+  card_number: string;
+  printing: string;
+  tcgplayer_id: number | null; // Null until the lookup finds the exact card
+
+  // Describes the card
+  condition: string;
+  language: string;
+  grading_authority: 'PSA' | 'BGS' | 'CGC' | null; // Null = not graded
+  grade: string | null;
+  cert_number: string | null;
+}
+
+// Everything needed to create a draft. The database creates the id
+export type NewDraft = Omit<Draft, 'id'>;
+
+const DRAFT_COLUMNS = `id, user_id, game, card_name, set_name, card_number, printing, tcgplayer_id,
+  condition, language, grading_authority, grade, cert_number`;
+
+// Add a card to the user's drafts and return the saved row (including its new id)
+export async function db_create_draft(draft: NewDraft): Promise<Draft> {
+  const rows = await query<Draft>(
+    `INSERT INTO drafts (user_id, game, card_name, set_name, card_number, printing, tcgplayer_id,
+       condition, language, grading_authority, grade, cert_number)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     RETURNING ${DRAFT_COLUMNS}`,
+    [
+      draft.user_id, draft.game, draft.card_name, draft.set_name, draft.card_number, draft.printing, draft.tcgplayer_id,
+      draft.condition, draft.language, draft.grading_authority, draft.grade, draft.cert_number,
+    ]
+  );
+  return rows[0]!;
+}
+
+// Get every draft belonging to one user, newest first
+export async function db_get_drafts(userId: number): Promise<Draft[]> {
+  return await query<Draft>(
+    `SELECT ${DRAFT_COLUMNS} FROM drafts WHERE user_id = $1 ORDER BY id DESC`,
+    [userId]
+  );
+}

@@ -4,9 +4,10 @@ INSERT INTO users (username, email) VALUES
   ('johndoe', 'johndoe@example.com'),
   ('janedoe', 'janedoe@example.com');
 
-INSERT INTO drafts (title, card_name, description, price, tcg_game, last_modified) VALUES
-  ('Near Mint Charizard', 'Charizard', 'Base set Charizard, lightly played edges.', 250.00, 'Pokemon', '2026-09-20T12:00:00Z'),
-  ('Pikachu Promo Draft', 'Pikachu', 'Promo Pikachu listing draft — needs photos.', 40.00, 'Pokemon', '2026-09-20T15:30:00Z');
+INSERT INTO drafts (user_id, game, card_name, set_name, card_number, printing, condition, grading_authority, grade, cert_number) VALUES
+  (1, 'Pokemon', 'Charizard', 'Base Set', '4/102', 'Unlimited Holofoil', 'Lightly Played', NULL, NULL, NULL),
+  (1, 'Pokemon', 'Pikachu', 'Base Set', '58/102', 'Unlimited', 'Near Mint', 'PSA', '9', '9284710492'),
+  (2, 'Magic', 'Sol Ring', 'Commander Masters', '400', 'Normal', 'Near Mint', NULL, NULL, NULL);
 
 INSERT INTO listings (card_id, user_id, price) VALUES
   (100, 1, 100),

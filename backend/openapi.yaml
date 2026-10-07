@@ -9,46 +9,17 @@ servers:
 
 tags:
   - name: External
-    description: External third-party integrations (TCGAPI and CardSight AI)
+    description: External third-party integrations (CardSight AI)
   - name: Users
     description: User account management
+  - name: Market
+    description: Card prices and marketplace data
   - name: Listings
     description: Marketplace card listings
   - name: Drafts
     description: Listing drafts and prep work
 
 paths:
-  /api/external/tcgapi-dev-search:
-    get:
-      summary: Search TCG database
-      description: Performs a fuzzy search in TCGAPI's database for a card based on its name and game.
-      tags:
-        - External
-      parameters:
-        - name: card_name
-          in: query
-          required: true
-          schema:
-            type: string
-          description: The name of the card to search for.
-        - name: game_name
-          in: query
-          required: true
-          schema:
-            type: string
-          description: The name of the game (e.g., 'Pokemon').
-      responses:
-        '200':
-          description: Card search results successfully retrieved.
-          content:
-            application/json:
-              schema:
-                type: object
-        '400':
-          description: Missing or invalid query parameters.
-        '404':
-          description: No cards found matching query.
-
   /api/external/cardsight-identify-card:
     post:
       summary: Identify trading cards from image
@@ -213,6 +184,63 @@ paths:
         '401':
           description: Missing, malformed, invalid, or expired token.
 
+  /api/market/data:
+    get:
+      summary: Get market data for a card from one marketplace
+      description: >
+        Returns prices, listing count, and card details for the best match of a card name on one marketplace.
+        Currently only TCGplayer is supported (data from TCGAPI.dev). Each call uses 1 of TCGAPI's 100 free daily requests.
+        The best match may not be the exact card if the name matches several cards.
+      tags:
+        - Market
+      parameters:
+        - name: marketplace
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [tcgplayer]
+          description: Which marketplace to ask. Not case sensitive.
+        - name: card_name
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Charizard
+          description: The name of the card to look up.
+        - name: game_name
+          in: query
+          required: true
+          schema:
+            type: string
+          example: pokemon
+          description: The game the card is from (e.g. 'pokemon', 'magic').
+      responses:
+        '200':
+          description: Market data for the best matching card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketData'
+        '400':
+          description: Missing or invalid query parameter, or unsupported marketplace.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No card found matching the name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: The marketplace API failed (bad API key, rate limit, API down).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/listings:
     get:
       summary: Retrieve all listings
@@ -258,59 +286,94 @@ paths:
         '400':
           description: Missing or invalid fields.
 
-  /api/drafts:
+  /api/drafts/getUserDrafts:
     get:
-      summary: Retrieve all drafts
+      summary: Get the logged-in user's drafts
+      description: Returns every draft belonging to the logged-in user, newest first. Requires a login token (click Authorize).
       tags:
         - Drafts
+      security:
+        - bearerAuth: []
       responses:
         '200':
-          description: A list of listing drafts.
+          description: The user's drafts. Empty array if they have none.
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: '#/components/schemas/Draft'
+        '401':
+          description: Missing, invalid, or expired login token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Failed to get drafts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/drafts/addDraft:
     post:
-      summary: Create a new draft
+      summary: Save a card as a draft
+      description: >
+        Saves a card entered in the Editor as a draft for the logged-in user. The body matches CardInput in
+        frontend/src/views/Editor.tsx. Requires a login token (click Authorize).
       tags:
         - Drafts
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - title
-                - cardName
-                - description
-                - price
-                - TCGgame
-              properties:
-                title:
-                  type: string
-                cardName:
-                  type: string
-                description:
-                  type: string
-                price:
-                  type: number
-                TCGgame:
-                  type: string
+              $ref: '#/components/schemas/DraftInput'
       responses:
         '201':
-          description: Draft created successfully.
+          description: Draft saved. Returns the saved draft with its new id.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Draft'
         '400':
-          description: Missing or invalid fields.
+          description: Missing or invalid field (e.g. unsupported game, or a graded card without a grade).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Missing, invalid, or expired login token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Failed to save draft.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
 components:
+  # Lets Swagger send 'Authorization: Bearer <token>'. Get a token from POST /api/users/login,
+  # then click Authorize at the top of the page and paste it in (without the word Bearer)
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
   schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Missing or invalid card_name.
     User:
       type: object
       properties:
@@ -331,21 +394,164 @@ components:
           type: integer
         price:
           type: number
+    MarketData:
+      type: object
+      description: Everything we know about a card on one marketplace. Fields are null when the marketplace doesn't provide them.
+      properties:
+        marketplace:
+          type: string
+          enum: [TCGplayer, eBay, CardMarket]
+        marketPrice:
+          type: number
+          nullable: true
+          description: USD, what the card typically sells for
+          example: 3.77
+        lowPrice:
+          type: number
+          nullable: true
+          description: USD, cheapest current listing
+          example: 2
+        medianPrice:
+          type: number
+          nullable: true
+          description: USD, middle listing price
+          example: 4
+        lowestWithShipping:
+          type: number
+          nullable: true
+          description: USD, cheapest listing including shipping
+          example: 2
+        listingsCount:
+          type: integer
+          nullable: true
+          description: How many copies are listed right now
+          example: 477
+        marketPriceAsOf:
+          type: string
+          nullable: true
+          description: Date the market price was last updated
+          example: '2026-10-06'
+        card:
+          type: object
+          properties:
+            name:
+              type: string
+              example: Charizard
+            setName:
+              type: string
+              nullable: true
+              example: 'SWSH04: Vivid Voltage'
+            number:
+              type: string
+              nullable: true
+              example: 025/185
+            rarity:
+              type: string
+              nullable: true
+              example: Rare
+            printing:
+              type: string
+              nullable: true
+              example: Normal
+            imageUrl:
+              type: string
+              nullable: true
+              example: https://product-images.tcgplayer.com/fit-in/400x400/226395.jpg
+            url:
+              type: string
+              nullable: true
+              description: Link to the card on the marketplace
+              example: https://www.tcgplayer.com/product/226395
+            tcgplayerId:
+              type: integer
+              nullable: true
+              description: TCGplayer's id for this exact card
+              example: 226395
+    DraftInput:
+      type: object
+      description: A card entered in the Editor. Only game, cardName, setName, and cardNumber are required.
+      required:
+        - game
+        - cardName
+        - setName
+        - cardNumber
+      properties:
+        game:
+          type: string
+          enum: [Pokemon, Magic]
+          example: Pokemon
+        cardName:
+          type: string
+          example: Charizard ex
+        setName:
+          type: string
+          example: Obsidian Flames
+        cardNumber:
+          type: string
+          example: 125/197
+        printing:
+          type: string
+          default: Normal
+          example: Holofoil
+        condition:
+          type: string
+          enum: [Near Mint, Lightly Played, Moderately Played, Heavily Played, Damaged]
+          default: Near Mint
+        language:
+          type: string
+          default: English
+        gradingAuthority:
+          type: string
+          enum: [None, PSA, BGS, CGC]
+          default: None
+          description: None means the card isn't graded
+        grade:
+          type: string
+          description: Required when gradingAuthority isn't None. Ignored otherwise
+          example: ''
+        certNumber:
+          type: string
+          description: Grading certificate serial. Ignored when gradingAuthority is None
+          example: ''
     Draft:
       type: object
+      description: A saved draft, as returned by the drafts endpoints.
       properties:
         id:
           type: integer
-        title:
+          example: 4
+        game:
           type: string
+          enum: [Pokemon, Magic]
         cardName:
           type: string
-        description:
+          example: Charizard ex
+        setName:
           type: string
-        price:
-          type: number
-        TCGgame:
+          example: Obsidian Flames
+        cardNumber:
           type: string
-        lastModified:
+          example: 125/197
+        printing:
           type: string
-          format: date-time
+          example: Holofoil
+        tcgplayerId:
+          type: integer
+          nullable: true
+          description: The exact TCGplayer card, once a lookup finds it. Null until then
+        condition:
+          type: string
+          example: Near Mint
+        language:
+          type: string
+          example: English
+        gradingAuthority:
+          type: string
+          enum: [None, PSA, BGS, CGC]
+          description: None means the card isn't graded
+        grade:
+          type: string
+          nullable: true
+        certNumber:
+          type: string
+          nullable: true

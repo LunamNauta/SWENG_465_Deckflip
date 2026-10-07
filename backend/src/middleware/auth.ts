@@ -1,0 +1,38 @@
+import type { NextFunction, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+
+const JWT_SECRET = process.env.JWT_SECRET;
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET environment variable is not defined.');
+}
+
+// Put this before any route that needs a logged-in user, e.g. app.get('/api/drafts', requireAuth, get_drafts)
+// It checks the 'Authorization: Bearer <token>' header from sign in / sign up.
+// If the token is valid, the user's id is saved in res.locals.userId for the controller to use.
+// If not, it responds 401 and the controller never runs.
+export function requireAuth(req: Request, res: Response, next: NextFunction): void {
+  const authHeader = req.headers.authorization;
+
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Missing or malformed token.' });
+    return;
+  }
+
+  const token = authHeader.split(' ')[1] || '';
+
+  try {
+    // The token was created in users.controller.ts with { id, username }
+    const decoded = jwt.verify(token, JWT_SECRET as string);
+    if (typeof decoded !== 'object' || typeof decoded.id !== 'number') {
+      res.status(401).json({ error: 'Invalid token.' });
+      return;
+    }
+
+    res.locals.userId = decoded.id;
+    next();
+  }
+  catch (err) {
+    // Token is expired, forged, or invalid
+    res.status(401).json({ error: 'Invalid or expired token.' });
+  }
+}
