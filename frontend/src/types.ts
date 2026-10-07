@@ -33,6 +33,15 @@ export const NAV_FOR: Record<ViewId, NavId> = {
   fulfillment: 'overview',
 };
 
+// The card shown on the Pricing page. Set with priceCard() from useWorkspace
+export interface PricingCard {
+  game: 'Pokemon' | 'Magic';
+  cardName: string;
+  setName: string;
+  cardNumber: string;
+  printing: string;
+}
+
 export function isViewId(value: string): value is ViewId {
   return (VIEW_IDS as readonly string[]).includes(value);
 }

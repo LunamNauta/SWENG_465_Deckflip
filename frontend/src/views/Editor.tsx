@@ -47,7 +47,7 @@ const EMPTY_CARD: CardInput = {
 };
 
 export function Editor() {
-  const { open, toast } = useWorkspace();
+  const { open, priceCard, toast } = useWorkspace();
   const [card, setCard] = useState<CardInput>(EMPTY_CARD);
   const [saving, setSaving] = useState(false);
 
@@ -208,7 +208,7 @@ export function Editor() {
             <button className="btn btn-danger" type="button" onClick={() => open('drafts')}>Discard Draft</button>
             <div className="group">
               <button className="btn" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save Draft'}</button>
-              <button className="btn btn-primary" type="button" onClick={() => open('pricing')}>Proceed to Pricing</button>
+              <button className="btn btn-primary" type="button" onClick={() => priceCard(card)}>Proceed to Pricing</button>
             </div>
           </div>
         </form>

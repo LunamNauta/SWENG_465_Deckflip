@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { isViewId } from './types';
-import type { ViewId } from './types';
+import type { PricingCard, ViewId } from './types';
 
 interface WorkspaceValue {
   view: ViewId;
   open: (id: ViewId) => void;
+  pricingCard: PricingCard | null; // The card the Pricing page shows, null until one is picked
+  priceCard: (card: PricingCard) => void; // Pick a card and open the Pricing page
   toast: (message: string) => void;
   help: (title: string, copy: string) => void;
   notify: () => void;
@@ -45,6 +47,7 @@ function readPath(): ViewId {
 export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<ViewId>(readPath);
   const [toastMessage, setToastMessage] = useState<{ text: string; id: number } | null>(null);
+  const [pricingCard, setPricingCard] = useState<PricingCard | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [helpTitle, setHelpTitle] = useState('Help');
   const [helpCopy, setHelpCopy] = useState('');
@@ -74,6 +77,12 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     const main = document.querySelector('.main');
     if (main instanceof HTMLElement) main.scrollTop = 0;
   }, []);
+
+  // Remember which card to price, then switch to the Pricing page
+  const priceCard = useCallback((card: PricingCard) => {
+    setPricingCard(card);
+    open('pricing');
+  }, [open]);
 
   const toast = useCallback((message: string) => {
     setToastMessage({ text: message, id: Date.now() });
@@ -152,8 +161,8 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, []); // Run once on initial load
 
   const value = useMemo(
-    () => ({ view, open, toast, help, notify, inventorySearchRef }),
-    [view, open, toast, help, notify],
+    () => ({ view, open, pricingCard, priceCard, toast, help, notify, inventorySearchRef }),
+    [view, open, pricingCard, priceCard, toast, help, notify],
   );
 
   return (
