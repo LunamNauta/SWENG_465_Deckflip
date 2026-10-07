@@ -34,8 +34,18 @@ export async function initDatabase(): Promise<void> {
       created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
   `;
+  const createRefreshTokensTableQuery = `
+    CREATE TABLE IF NOT EXISTS refresh_tokens (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `;
   try {
     await query(createUsersTableQuery);
+    await query(createRefreshTokensTableQuery);
     console.log('Database tables verified/initialized successfully.');
   }
   catch (err) {

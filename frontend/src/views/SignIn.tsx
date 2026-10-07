@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { saveSession } from '../session';
 import { useWorkspace } from '../workspace';
 
 export function SignIn() {
@@ -10,6 +11,7 @@ export function SignIn() {
   const [showPswdWarn, setPswdWarn] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [staySignedIn, setStaySignedIn] = useState(true);
 
  const inputLength = 20;
 
@@ -34,7 +36,7 @@ export function SignIn() {
       const response = await fetch('/api/users/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ username, password, remember: staySignedIn }),
       });
 
       if (!response.ok) {
@@ -45,9 +47,7 @@ export function SignIn() {
       // Success: Navigate to overview using your workspace open function
       const data = await response.json();
 
-      // Save actual user data and the real JWT to localStorage
-      localStorage.setItem('user', JSON.stringify(data.user));
-      localStorage.setItem('authToken', data.token); // Store the JWT here
+      saveSession(data, staySignedIn);
 
       open('overview');
     }
@@ -117,6 +117,15 @@ export function SignIn() {
                 <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
                 {'Please enter your password'}
               </span>}
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 5px 0', fontSize: '14px', color: '#94a3b8' }}>
+              <input
+                type="checkbox"
+                checked={staySignedIn}
+                onChange={(event) => setStaySignedIn(event.target.checked)}
+              />
+              Stay signed in on this device
+            </label>
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '10px', marginTop: '20px' }}>  
               <button 

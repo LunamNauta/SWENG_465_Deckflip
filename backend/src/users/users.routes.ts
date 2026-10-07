@@ -1,5 +1,5 @@
 import type { Express } from 'express';
-import { get_users, get_users_verify, post_users, post_users_login } from './users.controller.ts';
+import { get_users, get_users_verify, post_users, post_users_login, post_users_logout, post_users_refresh } from './users.controller.ts';
 
 export function register_users_api(app: Express): void {
   // GET /api/users - Retrieve all users
@@ -13,4 +13,10 @@ export function register_users_api(app: Express): void {
 
   // GET /api/users/verify - Verify JWT session on page load
   app.get('/api/users/verify', get_users_verify);
+
+  // POST /api/users/refresh - Exchange a refresh token for a new access token
+  app.post('/api/users/refresh', post_users_refresh);
+
+  // POST /api/users/logout - Revoke this device's refresh token
+  app.post('/api/users/logout', post_users_logout);
 }

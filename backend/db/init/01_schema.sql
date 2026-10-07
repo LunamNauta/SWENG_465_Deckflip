@@ -10,6 +10,16 @@ CREATE TABLE users (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- One row per signed-in device. The raw token stays in the browser; only its hash is stored.
+-- A remembered sign-in lasts 30 days. A session sign-in lasts until the browser closes, and at most 12 hours.
+CREATE TABLE refresh_tokens (
+  id         SERIAL PRIMARY KEY,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash TEXT NOT NULL UNIQUE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- A card the user entered in the Editor. Every card starts as a draft, then can be listed for sale.
 -- Columns match the Editor form (CardInput in frontend/src/views/Editor.tsx).
 CREATE TABLE drafts (

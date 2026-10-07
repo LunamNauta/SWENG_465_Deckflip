@@ -1,4 +1,5 @@
 import { useState, useRef } from 'react';
+import { saveSession } from '../session';
 import { useWorkspace } from '../workspace';
 
 export function SignUp() {  
@@ -17,6 +18,7 @@ export function SignUp() {
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isLongEnough, setLongEnough] = useState(true);
+  const [staySignedIn, setStaySignedIn] = useState(true);
 
   const maxInputLen = 20;
   const minPswdLen = 8;
@@ -73,6 +75,7 @@ export function SignUp() {
           username: inputUser.current?.value.trim(),
           email: inputEmail.current?.value.trim(),
           password: inputPswd.current?.value,
+          remember: staySignedIn,
         }),
       });
 
@@ -84,9 +87,7 @@ export function SignUp() {
       // Success: Navigate to overview/workspace
       const data = await response.json();
 
-      // Save actual user data and the real JWT to localStorage
-      localStorage.setItem('user', JSON.stringify(data.user));
-      localStorage.setItem('authToken', data.token); // Store the JWT here
+      saveSession(data, staySignedIn);
 
       open('overview');
     }
@@ -196,6 +197,15 @@ export function SignUp() {
                 <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
                 {'The passwords do not match'}
               </span>}
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 5px 0', fontSize: '14px', color: '#94a3b8' }}>
+              <input
+                type="checkbox"
+                checked={staySignedIn}
+                onChange={(event) => setStaySignedIn(event.target.checked)}
+              />
+              Stay signed in on this device
+            </label>
 
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '10px', marginTop: '15px' }}>
               <button 

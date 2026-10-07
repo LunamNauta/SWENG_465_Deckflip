@@ -12,11 +12,13 @@ export const VIEW_IDS = [
   'pricing',
   'publisher',
   'fulfillment',
+  'profile',
+  'logout',
 ] as const;
 
 export type ViewId = (typeof VIEW_IDS)[number];
 
-export type NavId = 'signin' | 'signup' | 'overview' | 'analytics' | 'inventory' | 'drafts' | 'scanner';
+export type NavId = 'signin' | 'signup' | 'overview' | 'analytics' | 'inventory' | 'drafts' | 'scanner' | 'account';
 
 export const NAV_FOR: Record<ViewId, NavId> = {
   signin: 'signin',
@@ -31,6 +33,8 @@ export const NAV_FOR: Record<ViewId, NavId> = {
   pricing: 'scanner',
   publisher: 'scanner',
   fulfillment: 'overview',
+  profile: 'account',
+  logout: 'account',
 };
 
 // The card shown on the Pricing page. Set with priceCard() from useWorkspace

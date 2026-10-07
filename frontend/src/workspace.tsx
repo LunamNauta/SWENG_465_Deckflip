@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
+import { restoreSession } from './api';
+import { clearSession, hasSession, readRefreshToken } from './session';
 import { isViewId } from './types';
 import type { PricingCard, ViewId } from './types';
 
@@ -8,6 +10,7 @@ interface WorkspaceValue {
   open: (id: ViewId) => void;
   pricingCard: PricingCard | null; // The card the Pricing page shows, null until one is picked
   priceCard: (card: PricingCard) => void; // Pick a card and open the Pricing page
+  logout: () => void;
   toast: (message: string) => void;
   help: (title: string, copy: string) => void;
   notify: () => void;
@@ -23,13 +26,7 @@ export function useWorkspace() {
 }
 
 function isAuthenticated(): boolean {
-  const token = localStorage.getItem('authToken');
-  const user = localStorage.getItem('user');
-  
-  const hasValidToken = token && token !== 'null' && token !== 'undefined';
-  const hasValidUser = user && user !== 'null' && user !== 'undefined';
-
-  return Boolean(hasValidToken && hasValidUser);
+  return hasSession();
 }
 
 function readPath(): ViewId {
@@ -84,6 +81,19 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
     open('pricing');
   }, [open]);
 
+  const logout = useCallback(() => {
+    const refreshToken = readRefreshToken()?.token;
+    clearSession();
+    if (refreshToken) {
+      fetch('/api/users/logout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refreshToken }),
+      }).catch(() => undefined);
+    }
+    open('signin');
+  }, [open]);
+
   const toast = useCallback((message: string) => {
     setToastMessage({ text: message, id: Date.now() });
   }, []);
@@ -131,38 +141,38 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   }, [noticeOpen]);
 
   useEffect(() => {
+    const onExpired = () => open('signin');
+    window.addEventListener('deckflip-session-expired', onExpired);
+    return () => window.removeEventListener('deckflip-session-expired', onExpired);
+  }, [open]);
+
+  useEffect(() => {
+    let cancelled = false;
+
     const verifySession = async () => {
-      const token = localStorage.getItem('authToken');
       const publicViews: ViewId[] = ['signin', 'signup'];
-      
-      // Don't bother verifying if they are already on a public page and have no token
-      if (!token && publicViews.includes(view)) return;
+      if (!hasSession() && !readRefreshToken()) return;
 
-      try {
-        const response = await fetch('/api/users/verify', {
-          method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
-        });
+      const result = await restoreSession();
+      if (cancelled || result === 'offline') return;
 
-        if (!response.ok) {
-          // The backend rejected the token. Wipe everything and force sign-in.
-          localStorage.removeItem('authToken');
-          localStorage.removeItem('user');
-          open('signin');
-        }
-      } catch (err) {
-        console.error('Session verification failed', err);
+      if (result === 'signed-out') {
+        if (!publicViews.includes(view)) open('signin');
+        return;
       }
+
+      if (publicViews.includes(view)) open('overview');
     };
 
     verifySession();
+    return () => {
+      cancelled = true;
+    };
   }, []); // Run once on initial load
 
   const value = useMemo(
-    () => ({ view, open, pricingCard, priceCard, toast, help, notify, inventorySearchRef }),
-    [view, open, pricingCard, priceCard, toast, help, notify],
+    () => ({ view, open, pricingCard, priceCard, logout, toast, help, notify, inventorySearchRef }),
+    [view, open, pricingCard, priceCard, logout, toast, help, notify],
   );
 
   return (

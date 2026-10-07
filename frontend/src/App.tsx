@@ -14,6 +14,9 @@ import { Editor } from './views/Editor';
 import { Pricing } from './views/Pricing';
 import { Publisher } from './views/Publisher';
 import { Fulfillment } from './views/Fulfillment';
+import { Profile } from './views/Profile';
+import { Logout } from './views/Logout';
+import { hasSession } from './session';
 import type { ViewId } from './types';
 
 function View({ id, children }: { id: ViewId; children: ReactNode }) {
@@ -26,16 +29,8 @@ function View({ id, children }: { id: ViewId; children: ReactNode }) {
   );
 }
 
-// Helper to check authentication status
 function isAuthenticated(): boolean {
-  const token = localStorage.getItem('authToken');
-  const user = localStorage.getItem('user');
-  
-  const hasValidToken = token && token !== 'null' && token !== 'undefined';
-  const hasValidUser = user && user !== 'null' && user !== 'undefined';
-
-  // Changed from || to &&
-  return Boolean(hasValidToken && hasValidUser); 
+  return hasSession();
 }
 
 function Shell() {
@@ -81,6 +76,8 @@ function Shell() {
           <View id="pricing"><Pricing /></View>
           <View id="publisher"><Publisher /></View>
           <View id="fulfillment"><Fulfillment /></View>
+          <View id="profile"><Profile /></View>
+          <View id="logout"><Logout /></View>
         </main>
       </div>
     );

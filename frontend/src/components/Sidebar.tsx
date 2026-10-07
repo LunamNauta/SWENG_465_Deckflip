@@ -1,3 +1,4 @@
+import { initials, readSessionUser } from '../session';
 import { NAV_FOR } from '../types';
 import type { NavId } from '../types';
 import { useWorkspace } from '../workspace';
@@ -15,6 +16,9 @@ const NAV: { id: NavId; label: string; icon: string }[] = [
 export function Sidebar() {
   const { view, open } = useWorkspace();
   const active = NAV_FOR[view];
+  const account = readSessionUser();
+  const accountName = account?.username ?? 'Seller';
+  const accountOpen = view === 'profile' || view === 'logout';
 
   return (
     <aside className="sidebar">
@@ -46,14 +50,19 @@ export function Sidebar() {
           );
         })}
       </nav>
-      <div className="account">
-        <img className="avatar" src="/assets/avatar.svg" alt="" width={34} height={34} />
+      <button
+        className={accountOpen ? 'account is-active' : 'account'}
+        type="button"
+        aria-current={accountOpen ? 'page' : undefined}
+        onClick={() => open('profile')}
+      >
+        <span className="account-initials" aria-hidden="true">{initials(accountName)}</span>
         <div>
-          <p className="account-name">Alex Morgan</p>
+          <p className="account-name">{accountName}</p>
           <p className="account-plan">Pro seller</p>
         </div>
         <img className="more" src="/assets/more.svg" alt="" width={16} height={16} />
-      </div>
+      </button>
     </aside>
   );
 }
