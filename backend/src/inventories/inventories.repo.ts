@@ -35,7 +35,6 @@ export async function db_add_card_to_inventory(user_id: number, card: number) {
     return rows[0] ?? null;
 }
 
-/*
 export async function db_rmv_card_from_inventory(user_id: number, card: number) {
     const rows = await query<Inventory>(
         'UPDATE inventories SET cards = array_remove(cards, $2) WHERE user_id = $1 RETURNING id, user_id AS "userId, cards',
@@ -43,4 +42,3 @@ export async function db_rmv_card_from_inventory(user_id: number, card: number) 
       );
     return rows[0] ?? null;
 }
-*/
