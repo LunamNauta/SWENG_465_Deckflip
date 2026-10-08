@@ -1,5 +1,6 @@
+// Analytics screen: portfolio value, sales and top movers (placeholder data for now)
 import { useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
 
 const RANGES = ['1W', '1M', '6M', '1Y'] as const;
 

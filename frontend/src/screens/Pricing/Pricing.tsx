@@ -1,33 +1,20 @@
+// Pricing screen: TCGplayer's market price for the card from Editor, plus fees and margins per marketplace
 import { useEffect, useMemo, useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
-import { money } from '../types';
-import type { PricingCard } from '../types';
-import { useWorkspace } from '../workspace';
-import { authFetch } from '../api';
+import { useLocation, useNavigate } from 'react-router';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { money } from '../../util/formatHelpers';
+import type { DraftInput, Game } from '../../types/drafts';
+import type { MarketData } from '../../types/market';
+import { useUi } from '../../GlobalComponents/UiContext';
+import { apiRequest } from '../../api/apiHelper';
+import { errorMessage } from '../../util/errorHelpers';
 
-// A card's TCGplayer data as the backend sends it (see MarketData in backend/src/external/marketplaces/types.ts)
-interface MarketData {
-  marketplace: string;
-  marketPrice: number | null;
-  lowPrice: number | null;
-  medianPrice: number | null;
-  lowestWithShipping: number | null;
-  listingsCount: number | null;
-  marketPriceAsOf: string | null;
-  card: {
-    name: string;
-    setName: string | null;
-    number: string | null;
-    rarity: string | null;
-    printing: string | null;
-    imageUrl: string | null;
-    url: string | null;
-    tcgplayerId: number | null;
-  };
-}
+//----------
+// Constants
+//----------
 
 // The game names we expect
-const GAME_SLUGS: Record<PricingCard['game'], string> = {
+const GAME_SLUGS: Record<Game, string> = {
   Pokemon: 'pokemon',
   Magic: 'magic',
 };
@@ -49,14 +36,39 @@ const SALES = [
   { market: 'eBay', detail: 'Raw NM • 3 days ago', price: '$85.00' },
 ];
 
+//-----------------
+// Helper functions
+//-----------------
+
+// The card Editor sent with navigate('/pricing', { state: { card } }), or null if there isn't one
+function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName'> | null {
+  if (typeof state !== 'object' || state === null || !('card' in state)) return null;
+
+  const card: unknown = state.card;
+  if (typeof card !== 'object' || card === null || !('game' in card) || !('cardName' in card)) return null;
+
+  const { game, cardName } = card;
+  if ((game !== 'Pokemon' && game !== 'Magic') || typeof cardName !== 'string') return null;
+
+  return { game, cardName };
+}
+
+//-------
+// Screen
+//-------
+
 export function Pricing() {
-  const { open, toast, pricingCard } = useWorkspace();
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Only re-read when the history entry changes, so the fetch below doesn't rerun on every render
+  const pricingCard = useMemo(() => readCard(location.state), [location.state]);
+  const { toast } = useUi();
   const [listPrice, setListPrice] = useState('120.00');
   const [cogs, setCogs] = useState('0');
   const [market, setMarket] = useState<MarketData | null>(null);
 
-  // Get the card's TCGplayer price every time a new card is sent here with priceCard().
-  // Each call uses 1 of TCGAPI's 100 daily requests, so this only runs when the card changes
+  // Get the card's TCGplayer price when the page opens with a card from Editor.
+  // Each call uses 1 of TCGAPI's 100 daily requests
   useEffect(() => {
     // Clear the last card's data so it never shows next to a different card
     setMarket(null);
@@ -71,12 +83,12 @@ export function Pricing() {
       game_name: GAME_SLUGS[pricingCard.game],
     });
 
-    authFetch<MarketData>(`/api/market/data?${params}`)
+    apiRequest<MarketData>(`/api/market/data?${params}`)
       .then((data) => {
         if (!cancelled) setMarket(data);
       })
-      .catch((err: Error) => {
-        if (!cancelled) toast(`Could not get the TCGplayer price: ${err.message}`);
+      .catch((err: unknown) => {
+        if (!cancelled) toast(`Could not get the TCGplayer price: ${errorMessage(err)}`);
       });
 
     // If a different card is sent before this request finishes, ignore this one's result
@@ -174,7 +186,7 @@ export function Pricing() {
             ))}
           </div>
           <div className="push-end">
-            <button className="btn btn-primary btn-lg" type="button" onClick={() => open('publisher')}>Proceed to Publishing</button>
+            <button className="btn btn-primary btn-lg" type="button" onClick={() => navigate('/publisher')}>Proceed to Publishing</button>
           </div>
         </section>
       </div>

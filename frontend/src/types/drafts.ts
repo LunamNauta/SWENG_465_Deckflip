@@ -1,0 +1,41 @@
+// Shapes the backend's /api/drafts endpoints send and receive (see backend/src/drafts/drafts.controller.ts)
+
+export type Game = 'Pokemon' | 'Magic';
+
+export type Condition = 'Near Mint' | 'Lightly Played' | 'Moderately Played' | 'Heavily Played' | 'Damaged';
+
+// 'None' when the card isn't graded
+export type GradingAuthority = 'None' | 'PSA' | 'BGS' | 'CGC';
+
+// A saved draft, as GET /api/drafts/getUserDrafts and DELETE /api/drafts/deleteDraft/:id send it
+export interface Draft {
+  id: number;
+  game: Game;
+  cardName: string;
+  setName: string;
+  cardNumber: string;
+  printing: string;
+  tcgplayerId: number | null; // Null until the lookup finds the exact card
+  condition: Condition;
+  language: string;
+  gradingAuthority: GradingAuthority;
+  grade: string | null;
+  certNumber: string | null;
+}
+
+// Everything the user enters about a card. POST /api/drafts/addDraft takes this as its body
+export interface DraftInput {
+  // Identifies the card
+  game: Game;
+  cardName: string;
+  setName: string;
+  cardNumber: string;
+  printing: string;
+
+  // Describes this copy
+  condition: Condition;
+  language: string;
+  gradingAuthority: GradingAuthority;
+  grade: string; // Ignored by the backend unless the card is graded
+  certNumber: string; // Ignored by the backend unless the card is graded
+}

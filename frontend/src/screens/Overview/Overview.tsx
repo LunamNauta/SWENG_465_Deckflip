@@ -1,7 +1,9 @@
+// Overview screen: the orders feed and sales totals (placeholder data until the backend has orders)
 import { useEffect, useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
-import { money } from '../types';
-import { useWorkspace } from '../workspace';
+import { useNavigate } from 'react-router';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { money } from '../../util/formatHelpers';
+import { apiRequest } from '../../api/apiHelper';
 
 interface Order {
   id: string;
@@ -59,14 +61,13 @@ function statusClass(status: Order['status']) {
 }
 
 export function Overview() {
-  const { open } = useWorkspace();
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<Order[]>(SEED_ORDERS);
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/orders')
-      .then((response) => response.json())
-      .then((data: Order[]) => {
+    apiRequest<Order[]>('/api/orders')
+      .then((data) => {
         if (!cancelled && Array.isArray(data)) setOrders(data);
       })
       .catch(() => {});
@@ -112,7 +113,7 @@ export function Overview() {
             className="table-row orders-grid"
             tabIndex={0}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') open('fulfillment');
+              if (event.key === 'Enter') navigate('/fulfillment');
             }}
           >
             <div>
@@ -128,7 +129,7 @@ export function Overview() {
             <span><span className={statusClass(order.status)}>{order.status}</span></span>
             <span className="money">{money(order.netPayout)}</span>
             <span className="end">
-              <button className="btn" type="button" onClick={() => open('fulfillment')}>Fulfill order</button>
+              <button className="btn" type="button" onClick={() => navigate('/fulfillment')}>Fulfill order</button>
             </span>
           </div>
         ))}

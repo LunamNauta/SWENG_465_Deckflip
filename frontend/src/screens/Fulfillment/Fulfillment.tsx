@@ -1,8 +1,9 @@
-import { PageHeader } from '../components/PageHeader';
-import { useWorkspace } from '../workspace';
+// Fulfillment screen: shipping label and delisting status for a sold order (placeholder data for now)
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { useUi } from '../../GlobalComponents/UiContext';
 
 export function Fulfillment() {
-  const { toast } = useWorkspace();
+  const { toast } = useUi();
 
   return (
     <>

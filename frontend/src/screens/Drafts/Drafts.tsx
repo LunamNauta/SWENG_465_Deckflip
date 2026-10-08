@@ -1,23 +1,11 @@
+// Drafts screen: lists the user's saved drafts from the backend, with publish and delete buttons
 import { useEffect, useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
-import { useWorkspace } from '../workspace';
-import { authFetch } from '../api';
-
-// A draft as the backend sends it (see to_draft_response in backend/src/drafts/drafts.controller.ts)
-interface Draft {
-  id: number;
-  game: 'Pokemon' | 'Magic';
-  cardName: string;
-  setName: string;
-  cardNumber: string;
-  printing: string;
-  tcgplayerId: number | null;
-  condition: string;
-  language: string;
-  gradingAuthority: string; // 'None' when the card isn't graded
-  grade: string | null;
-  certNumber: string | null;
-}
+import { useNavigate } from 'react-router';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { useUi } from '../../GlobalComponents/UiContext';
+import { apiRequest } from '../../api/apiHelper';
+import type { Draft } from '../../types/drafts';
+import { errorMessage } from '../../util/errorHelpers';
 
 // Placeholder until drafts have a real card image from the TCGplayer lookup
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
@@ -29,7 +17,8 @@ const DOTS = {
 };
 
 export function Drafts() {
-  const { view, open, toast } = useWorkspace();
+  const navigate = useNavigate();
+  const { toast } = useUi();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -42,34 +31,30 @@ export function Drafts() {
 
     setDeletingId(draft.id);
     try {
-      await authFetch(`/api/drafts/deleteDraft/${draft.id}`, { method: 'DELETE' });
+      await apiRequest(`/api/drafts/deleteDraft/${draft.id}`, 'DELETE');
       setDrafts((items) => items.filter((item) => item.id !== draft.id));
       toast('Draft deleted.');
     }
     catch (err) {
       // Keep it on the screen, since it wasn't deleted
-      toast(`Could not delete draft: ${(err as Error).message}`);
+      toast(`Could not delete draft: ${errorMessage(err)}`);
     }
     finally {
       setDeletingId(null);
     }
   }
 
-  // Load the logged-in user's drafts from the backend every time the page opens.
-  // Every page stays mounted (App.tsx only hides inactive ones), so this has to watch
-  // view instead of only running once, or a draft saved in the Editor won't show up
+  // Load the logged-in user's drafts from the backend every time the page opens
   useEffect(() => {
-    if (view !== 'drafts') return;
-
     let cancelled = false;
     setError(null);
 
-    authFetch<Draft[]>('/api/drafts/getUserDrafts')
+    apiRequest<Draft[]>('/api/drafts/getUserDrafts')
       .then((data) => {
         if (!cancelled) setDrafts(data);
       })
-      .catch((err: Error) => {
-        if (!cancelled) setError(err.message);
+      .catch((err: unknown) => {
+        if (!cancelled) setError(errorMessage(err));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -79,7 +64,7 @@ export function Drafts() {
     return () => {
       cancelled = true;
     };
-  }, [view]);
+  }, []);
 
   return (
     <>
@@ -95,7 +80,7 @@ export function Drafts() {
           </span>
           Drafts are saved automatically for 30 days.
         </div>
-        <button className="btn btn-primary" type="button" onClick={() => open('scanner')}>
+        <button className="btn btn-primary" type="button" onClick={() => navigate('/scanner')}>
           <img src="/assets/plus.svg" alt="" width={16} height={16} />Add Card
         </button>
       </div>
@@ -124,7 +109,7 @@ export function Drafts() {
               <p className="meta">{draft.gradingAuthority !== 'None' ? `Graded ${draft.gradingAuthority} ${draft.grade}` : draft.condition}</p>
             </div>
             <div className="draft-actions">
-              <button className="btn btn-primary" type="button" onClick={() => open('publisher')}>Publish listing</button>
+              <button className="btn btn-primary" type="button" onClick={() => navigate('/publisher')}>Publish listing</button>
               <button
                 className="btn btn-danger"
                 type="button"

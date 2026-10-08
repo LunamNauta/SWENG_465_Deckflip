@@ -1,16 +1,19 @@
+// Scanner screen: simulated camera capture, or manual entry. Both lead to Editor
 import { useEffect, useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
-import { useWorkspace } from '../workspace';
+import { useNavigate } from 'react-router';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { useUi } from '../../GlobalComponents/UiContext';
 
 export function Scanner() {
-  const { open, toast } = useWorkspace();
+  const navigate = useNavigate();
+  const { toast } = useUi();
   const [captured, setCaptured] = useState(false);
 
   useEffect(() => {
     if (!captured) return;
-    const timer = window.setTimeout(() => open('editor'), 700);
+    const timer = window.setTimeout(() => navigate('/editor'), 700);
     return () => window.clearTimeout(timer);
-  }, [captured, open]);
+  }, [captured, navigate]);
 
   return (
     <>
@@ -53,13 +56,13 @@ export function Scanner() {
             <img src="/assets/keyboard.svg" alt="" width={24} height={24} />
             <h2>Camera not available?</h2>
             <p>Add card details yourself or upload front and back images.</p>
-            <button className="btn btn-primary btn-block" type="button" onClick={() => open('editor')}>Manual Data Input</button>
+            <button className="btn btn-primary btn-block" type="button" onClick={() => navigate('/editor')}>Manual Data Input</button>
             <button
               className="btn"
               type="button"
               onClick={() => {
                 toast('Card images added. Review the recognized details.');
-                open('editor');
+                navigate('/editor');
               }}
             >
               <img src="/assets/upload.svg" alt="" width={16} height={16} />Upload card images

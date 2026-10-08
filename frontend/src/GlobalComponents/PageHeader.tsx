@@ -1,7 +1,8 @@
-import { useWorkspace } from '../workspace';
+// Title bar at the top of every logged-in screen, with the Help and Notifications buttons
+import { useUi } from './UiContext';
 
 export function PageHeader({ title, subtitle }: { title: string; subtitle: string }) {
-  const { help, notify } = useWorkspace();
+  const { help, notify } = useUi();
 
   return (
     <header className="page-header">

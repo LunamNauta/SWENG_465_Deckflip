@@ -1,6 +1,7 @@
+// Integrations screen (hidden for now): connect marketplace storefronts (placeholder data for now)
 import { useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
-import { useWorkspace } from '../workspace';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { useUi } from '../../GlobalComponents/UiContext';
 
 type Connection = 'disconnected' | 'connected' | 'failed';
 
@@ -38,7 +39,7 @@ function statusDot(status: Connection) {
 }
 
 export function Integrations() {
-  const { toast } = useWorkspace();
+  const { toast } = useUi();
   const [platforms, setPlatforms] = useState(INITIAL_PLATFORMS);
 
   function connect(name: string) {

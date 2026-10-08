@@ -1,6 +1,8 @@
+// Publisher screen: pick marketplaces and policies to cross-list a card (placeholder, publishing isn't wired up)
 import { useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
-import { useWorkspace } from '../workspace';
+import { useNavigate } from 'react-router';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { useUi } from '../../GlobalComponents/UiContext';
 
 interface Channel {
   id: string;
@@ -19,7 +21,8 @@ const INITIAL_CHANNELS: Channel[] = [
 ];
 
 export function Publisher() {
-  const { open, toast } = useWorkspace();
+  const navigate = useNavigate();
+  const { toast } = useUi();
   const [channels, setChannels] = useState(INITIAL_CHANNELS);
   const [auction, setAuction] = useState(true);
   const selected = channels.filter((channel) => channel.on).length;
@@ -107,7 +110,7 @@ export function Publisher() {
             >
               Publish to {selected} Selected Store{selected === 1 ? '' : 's'}
             </button>
-            <button className="btn" type="button" onClick={() => open('drafts')}>Cancel &amp; Retain Drafts</button>
+            <button className="btn" type="button" onClick={() => navigate('/drafts')}>Cancel &amp; Retain Drafts</button>
           </div>
         </section>
       </div>

@@ -1,27 +1,16 @@
+// Editor screen: the form for a card's details. Saves it as a draft or sends it to Pricing
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { PageHeader } from '../components/PageHeader';
-import { useWorkspace } from '../workspace';
-import { authFetch } from '../api';
+import { useNavigate } from 'react-router';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { useUi } from '../../GlobalComponents/UiContext';
+import { apiRequest } from '../../api/apiHelper';
+import type { Condition, DraftInput, Game, GradingAuthority } from '../../types/drafts';
+import { errorMessage } from '../../util/errorHelpers';
 
-type Game = 'Pokemon' | 'Magic';
-
-// Everything the user enters about a card.
-interface CardInput {
-  // Identifies the card
-  game: Game;
-  cardName: string;
-  setName: string;
-  cardNumber: string;
-  printing: string;
-
-  // Describes this copy
-  condition: string;
-  language: string;
-  gradingAuthority: string; // 'None' when the card isn't graded
-  grade: string;
-  certNumber: string;
-}
+//-------------
+// Form options
+//-------------
 
 // Printings TCGplayer uses for each game. Same card, different printing = different price
 const PRINTINGS: Record<Game, string[]> = {
@@ -29,11 +18,11 @@ const PRINTINGS: Record<Game, string[]> = {
   Magic: ['Normal', 'Foil'],
 };
 
-const CONDITIONS = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
+const CONDITIONS: Condition[] = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
 const LANGUAGES = ['English', 'Japanese'];
-const GRADING_AUTHORITIES = ['None', 'PSA', 'BGS', 'CGC'];
+const GRADING_AUTHORITIES: GradingAuthority[] = ['None', 'PSA', 'BGS', 'CGC'];
 
-const EMPTY_CARD: CardInput = {
+const EMPTY_CARD: DraftInput = {
   game: 'Pokemon',
   cardName: '',
   setName: '',
@@ -46,13 +35,18 @@ const EMPTY_CARD: CardInput = {
   certNumber: '',
 };
 
+//-------
+// Screen
+//-------
+
 export function Editor() {
-  const { open, priceCard, toast } = useWorkspace();
-  const [card, setCard] = useState<CardInput>(EMPTY_CARD);
+  const navigate = useNavigate();
+  const { toast } = useUi();
+  const [card, setCard] = useState<DraftInput>(EMPTY_CARD);
   const [saving, setSaving] = useState(false);
 
   // Update one field of the card, keeping the rest
-  function update<K extends keyof CardInput>(field: K, value: CardInput[K]) {
+  function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
     setCard((current) => ({ ...current, [field]: value }));
   }
 
@@ -69,17 +63,14 @@ export function Editor() {
     setSaving(true);
 
     try {
-      await authFetch('/api/drafts/addDraft', {
-        method: 'POST',
-        body: JSON.stringify(card),
-      });
+      await apiRequest('/api/drafts/addDraft', 'POST', card);
       toast('Draft saved.');
       setCard(EMPTY_CARD);
-      open('drafts');
+      navigate('/drafts');
     }
     catch (err) {
       // Stay on the form so the user can fix the problem and try again
-      toast(`Could not save draft: ${(err as Error).message}`);
+      toast(`Could not save draft: ${errorMessage(err)}`);
     }
     finally {
       setSaving(false);
@@ -158,7 +149,7 @@ export function Editor() {
             <div className="row-2">
               <label className="field">CONDITION
                 <span className="select-wrap">
-                  <select value={card.condition} onChange={(event) => update('condition', event.target.value)}>
+                  <select value={card.condition} onChange={(event) => update('condition', event.target.value as Condition)}>
                     {CONDITIONS.map((condition) => <option key={condition}>{condition}</option>)}
                   </select>
                   <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
@@ -175,7 +166,7 @@ export function Editor() {
             </div>
             <label className="field">GRADING AUTHORITY
               <span className="select-wrap">
-                <select value={card.gradingAuthority} onChange={(event) => update('gradingAuthority', event.target.value)}>
+                <select value={card.gradingAuthority} onChange={(event) => update('gradingAuthority', event.target.value as GradingAuthority)}>
                   {GRADING_AUTHORITIES.map((authority) => (
                     <option key={authority} value={authority}>{authority === 'None' ? 'Not graded' : authority}</option>
                   ))}
@@ -205,10 +196,10 @@ export function Editor() {
             ) : null}
           </div>
           <div className="form-actions">
-            <button className="btn btn-danger" type="button" onClick={() => open('drafts')}>Discard Draft</button>
+            <button className="btn btn-danger" type="button" onClick={() => navigate('/drafts')}>Discard Draft</button>
             <div className="group">
               <button className="btn" type="submit" disabled={saving}>{saving ? 'Saving…' : 'Save Draft'}</button>
-              <button className="btn btn-primary" type="button" onClick={() => priceCard(card)}>Proceed to Pricing</button>
+              <button className="btn btn-primary" type="button" onClick={() => navigate('/pricing', { state: { card } })}>Proceed to Pricing</button>
             </div>
           </div>
         </form>

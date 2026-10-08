@@ -1,6 +1,10 @@
+// Inventory screen: search and filter the user's cards (placeholder data for now)
 import { useMemo, useState } from 'react';
-import { PageHeader } from '../components/PageHeader';
-import { useWorkspace } from '../workspace';
+import { useNavigate } from 'react-router';
+import { PageHeader } from '../../GlobalComponents/PageHeader';
+
+type PriceFilter = 'Any price' | 'Under $500' | '$500 and up';
+type GameFilter = 'Magic: The Gathering, One Piece' | 'Pokémon' | 'All games';
 
 interface CardItem {
   id: string;
@@ -20,10 +24,10 @@ const CARDS: CardItem[] = [
 ];
 
 export function Inventory() {
-  const { open, inventorySearchRef } = useWorkspace();
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const [price, setPrice] = useState('Any price');
-  const [game, setGame] = useState('Magic: The Gathering, One Piece');
+  const [price, setPrice] = useState<PriceFilter>('Any price');
+  const [game, setGame] = useState<GameFilter>('Magic: The Gathering, One Piece');
   const [selected, setSelected] = useState('luffy');
 
   const visible = useMemo(() => CARDS.filter((card) => {
@@ -45,7 +49,6 @@ export function Inventory() {
           <label className="search">
             <img src="/assets/search.svg" alt="" width={17} height={17} />
             <input
-              ref={inventorySearchRef}
               type="search"
               placeholder="Search by card, set, or collector number…"
               value={query}
@@ -53,14 +56,14 @@ export function Inventory() {
             />
             <kbd>⌘ K</kbd>
           </label>
-          <button className="btn btn-primary" type="button" onClick={() => open('scanner')}>
+          <button className="btn btn-primary" type="button" onClick={() => navigate('/scanner')}>
             <img src="/assets/plus.svg" alt="" width={16} height={16} />Add card
           </button>
         </div>
         <div className="filters">
           <div className="field">
             <label htmlFor="filter-price">Price</label>
-            <select id="filter-price" value={price} onChange={(event) => setPrice(event.target.value)}>
+            <select id="filter-price" value={price} onChange={(event) => setPrice(event.target.value as PriceFilter)}>
               <option>Any price</option>
               <option>Under $500</option>
               <option>$500 and up</option>
@@ -84,7 +87,7 @@ export function Inventory() {
           </div>
           <div className="field">
             <label htmlFor="filter-game">Trading card game</label>
-            <select id="filter-game" value={game} onChange={(event) => setGame(event.target.value)}>
+            <select id="filter-game" value={game} onChange={(event) => setGame(event.target.value as GameFilter)}>
               <option>Magic: The Gathering, One Piece</option>
               <option>Pokémon</option>
               <option>All games</option>
@@ -111,7 +114,7 @@ export function Inventory() {
               tabIndex={0}
               hidden={!shown}
               onKeyDown={(event) => {
-                if (event.key === 'Enter') open('editor');
+                if (event.key === 'Enter') navigate('/editor');
                 if (event.key === ' ') {
                   event.preventDefault();
                   setSelected(card.id);
