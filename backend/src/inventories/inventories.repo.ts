@@ -24,11 +24,23 @@ export async function db_create_inventory(user_id: number, cards: number[]) {
         'INSERT INTO inventories (user_id, cards) VALUES ($1, $2) RETURNING id, user_id AS "userId", cards',
         [user_id, cards]
     );
-    return rows[0]!
+    return rows[0]!;
 }
 
-/* TODO
-export async function db_add_card_to_inventory(cards: number) {
-    return null;
+export async function db_add_card_to_inventory(user_id: number, card: number) {
+    const rows = await query<Inventory>(
+        'UPDATE inventories SET cards = array_append(cards, $2) WHERE user_id = $1 RETURNING id, user_id AS "userId, cards',
+        [user_id, card]
+      );
+    return rows[0] ?? null;
+}
+
+/*
+export async function db_rmv_card_from_inventory(user_id: number, card: number) {
+    const rows = await query<Inventory>(
+        'UPDATE inventories SET cards = array_remove(cards, $2) WHERE user_id = $1 RETURNING id, user_id AS "userId, cards',
+        [user_id, card]
+      );
+    return rows[0] ?? null;
 }
 */

@@ -1,5 +1,5 @@
 import type { Request, Response } from 'express';
-import { db_get_inventories, db_get_inventory_by_user_id, db_create_inventory } from './inventories.repo.ts';
+import { db_get_inventories, db_get_inventory_by_user_id, db_create_inventory, db_add_card_to_inventory } from './inventories.repo.ts';
 
 // GET /api/inventory - Retreive all inventories
 export async function get_inventories(_req: Request, res: Response): Promise<void> {
@@ -46,5 +46,27 @@ export async function post_inventories(req: Request, res: Response): Promise<voi
     }
     catch (err) {
         res.status(500).json({ error: 'Failed to create inventory.' });
+    }
+}
+
+export async function update_inventory(req: Request, res: Response): Promise<void> {
+    const { userId, card} = req.body;
+
+    if (userId === undefined || typeof userId !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid user ID.' });
+        return;
+    }
+
+    if (card === undefined || typeof card !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card ID.' });
+        return;
+    }
+    try {
+        const updInventory = await db_add_card_to_inventory(userId, card);
+
+        res.status(201).json(updInventory);
+    }
+    catch (err) {
+        res.status(500).json({ error: 'Failed to update inventory.' });
     }
 }
