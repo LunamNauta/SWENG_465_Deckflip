@@ -1,0 +1,241 @@
+{
+  "info": {
+    "name": "Deckflip API",
+    "description": "All Deckflip backend endpoints, grouped by resource.\n\nRun **Users > Sign Up** (or **Sign In**) first. Its test script saves the JWT into the `token` collection variable, and every request inherits `Bearer {{token}}` from the collection's Auth tab.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5050" },
+    { "key": "username", "value": "postman_user" },
+    { "key": "email", "value": "postman_user@example.com" },
+    { "key": "password", "value": "password123" },
+    { "key": "token", "value": "" },
+    { "key": "draftId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/health", "host": ["{{baseUrl}}"], "path": ["api", "health"] },
+            "description": "Reports whether the server can reach the database."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Sign Up",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.token) {",
+                  "  pm.collectionVariables.set('token', body.token);",
+                  "  console.log('Saved token for user', body.user && body.user.username);",
+                  "}",
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"] },
+            "description": "Creates a user and returns { user, token }. Returns 409 if the username or email already exists; use Sign In instead."
+          }
+        },
+        {
+          "name": "Sign In",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.token) {",
+                  "  pm.collectionVariables.set('token', body.token);",
+                  "  console.log('Saved token for user', body.user && body.user.username);",
+                  "}",
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/api/users/login", "host": ["{{baseUrl}}"], "path": ["api", "users", "login"] },
+            "description": "Returns { message, token, user }. Token expires after 24h."
+          }
+        },
+        {
+          "name": "Verify Token",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users/verify", "host": ["{{baseUrl}}"], "path": ["api", "users", "verify"] },
+            "description": "Checks the Bearer token. Returns { valid: true, user } or 401."
+          }
+        },
+        {
+          "name": "Get All Users",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Drafts",
+      "description": "All draft routes require a token (inherited from the collection).",
+      "item": [
+        {
+          "name": "Get My Drafts",
+          "request": {
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/drafts/getUserDrafts", "host": ["{{baseUrl}}"], "path": ["api", "drafts", "getUserDrafts"] }
+          }
+        },
+        {
+          "name": "Add Draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const body = pm.response.json();",
+                  "if (body.id) pm.collectionVariables.set('draftId', body.id);",
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"game\": \"Pokemon\",\n  \"cardName\": \"Charizard\",\n  \"setName\": \"Base Set\",\n  \"cardNumber\": \"4/102\",\n  \"printing\": \"Unlimited Holofoil\",\n  \"condition\": \"Near Mint\",\n  \"language\": \"English\",\n  \"gradingAuthority\": \"None\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": { "raw": "{{baseUrl}}/api/drafts/addDraft", "host": ["{{baseUrl}}"], "path": ["api", "drafts", "addDraft"] },
+            "description": "Required: game (Pokemon | Magic), cardName, setName, cardNumber.\nOptional: printing, condition (Near Mint | Lightly Played | Moderately Played | Heavily Played | Damaged), language, gradingAuthority (None | PSA | BGS | CGC), grade (required if graded), certNumber.\n\nSaves the new draft's id into {{draftId}}."
+          }
+        },
+        {
+          "name": "Delete Draft",
+          "request": {
+            "method": "DELETE",
+            "url": { "raw": "{{baseUrl}}/api/drafts/deleteDraft/{{draftId}}", "host": ["{{baseUrl}}"], "path": ["api", "drafts", "deleteDraft", "{{draftId}}"] },
+            "description": "Deletes one of your drafts. Uses {{draftId}} from Add Draft."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Market",
+      "item": [
+        {
+          "name": "Get Market Data",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/market/data?marketplace=tcgplayer&card_name=Charizard&game_name=Pokemon",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "market", "data"],
+              "query": [
+                { "key": "marketplace", "value": "tcgplayer", "description": "Only tcgplayer is supported right now" },
+                { "key": "card_name", "value": "Charizard" },
+                { "key": "game_name", "value": "Pokemon" }
+              ]
+            },
+            "description": "Needs TCGAPI_DEV_KEY in backend/.env."
+          }
+        },
+        {
+          "name": "Recommend Marketplace",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/market/recommend?card_name=Charizard&game_name=Pokemon",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "market", "recommend"],
+              "query": [
+                { "key": "card_name", "value": "Charizard" },
+                { "key": "game_name", "value": "Pokemon" }
+              ]
+            },
+            "description": "Not implemented yet; returns 501."
+          }
+        }
+      ]
+    },
+    {
+      "name": "External",
+      "item": [
+        {
+          "name": "CardSight Identify Card",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/octet-stream" }],
+            "body": { "mode": "file", "file": { "src": "" } },
+            "url": {
+              "raw": "{{baseUrl}}/api/external/cardsight-identify-card",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "external", "cardsight-identify-card"],
+              "query": [{ "key": "segment", "value": "", "disabled": true }]
+            },
+            "description": "Body: Binary > pick an image file. Needs CARDSIGHT_AI_KEY in backend/.env."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Docs",
+      "item": [
+        {
+          "name": "Swagger UI",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "url": { "raw": "{{baseUrl}}/api/docs", "host": ["{{baseUrl}}"], "path": ["api", "docs"] },
+            "description": "Easier to open in a browser."
+          }
+        }
+      ]
+    }
+  ]
+}
