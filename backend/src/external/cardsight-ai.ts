@@ -1,5 +1,6 @@
 import type { Express, Request, Response } from 'express';
 import * as dotenv from 'dotenv';
+import express from 'express';
 dotenv.config();
 
 const CARDSIGHT_AI_KEY = process.env.CARDSIGHT_AI_KEY!;
@@ -178,6 +179,7 @@ async function cardsight_ai_identify_card(imageBuffer: Buffer, segment?: string)
     }
 
     const output = await response.json();
+    console.log(JSON.stringify(output, null, 2));
     return output;
   }
   catch (error) {
@@ -186,7 +188,13 @@ async function cardsight_ai_identify_card(imageBuffer: Buffer, segment?: string)
 }
 
 function register_cardsight_ai_identify_card(app: Express): void {
-  app.post('/api/external/cardsight-identify-card', async (req: Request, res: Response): Promise<void> => {
+  app.post(
+    '/api/external/cardsight-identify-card',
+    express.raw({
+      type: 'image/jpeg',
+      limit: '10mb',
+    }),
+    async (req: Request, res: Response): Promise<void> => {
     const segment = req.query.segment as string | undefined;
     const imageBuffer = req.body as Buffer;
 

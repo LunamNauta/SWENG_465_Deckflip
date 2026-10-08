@@ -106,32 +106,73 @@ function backendError(data: unknown): string | null {
 // Send a request to the backend and return its JSON. Attaches the logged-in user's token when there is one
 // Use this for all api calls in the frontend
 
-export async function apiRequest<T>(endpoint: string, method: HttpMethod = 'GET', body?: unknown): Promise<T> {
-  return send<T>(endpoint, method, body, true);
+export async function apiRequest<T>(
+  endpoint: string,
+  method: HttpMethod = 'GET',
+  headers: Record<string, string> = { 'Content-Type': 'application/json' },
+  body?: unknown
+): Promise<T> {
+  return send<T>(endpoint, method, headers, body, true);
 }
 
-async function send<T>(endpoint: string, method: HttpMethod, body: unknown, allowRefresh: boolean): Promise<T> {
+
+async function send<T>(
+  endpoint: string,
+  method: HttpMethod,
+  headers: Record<string, string>,
+  body: unknown,
+  allowRefresh: boolean
+): Promise<T> {
   const token = readAccessToken();
 
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  if (token) headers.Authorization = `Bearer ${token}`;
+  const requestHeaders = { ...headers };
+
+  if (token) {
+    requestHeaders.Authorization = `Bearer ${token}`;
+  }
+
+  let requestBody: BodyInit | undefined;
+
+  if (body === undefined) {
+    requestBody = undefined;
+  } else if (body instanceof Blob) {
+    requestBody = body;
+  } else if (body instanceof ArrayBuffer) {
+    requestBody = body;
+  } else {
+    requestBody = JSON.stringify(body);
+  }
 
   const response = await fetch(`${BASE_URL}${endpoint}`, {
     method,
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: requestHeaders,
+    body: requestBody,
   });
 
   if (response.status === 401 && allowRefresh && readRefreshToken()) {
     const refreshed = await refreshSession();
-    if (refreshed) return send<T>(endpoint, method, body, false);
+
+    if (refreshed) {
+      return send<T>(
+        endpoint,
+        method,
+        headers,
+        body,
+        false
+      );
+    }
   }
 
   const data: unknown = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new ApiError(backendError(data) ?? `Request failed (HTTP ${response.status})`, response.status);
+    throw new ApiError(
+      backendError(data) ??
+        `Request failed (HTTP ${response.status})`,
+      response.status
+    );
   }
 
   return data as T;
 }
+

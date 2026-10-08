@@ -39,7 +39,7 @@ export function SignIn() {
     setIsLoading(true);
     try {
       // Throws with the backend's error message (e.g. 'Invalid username or password.') if sign in fails
-      const data = await apiRequest<AuthResponse>('/api/users/login', 'POST', { username, password, remember: staySignedIn });
+      const data = await apiRequest<AuthResponse>('/api/users/login', 'POST', {'Content-Type': 'application/json'}, { username, password, remember: staySignedIn });
 
       // Save the session so RequireAuth lets the user into the app
       login(data, staySignedIn);

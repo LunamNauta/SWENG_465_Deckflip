@@ -74,7 +74,7 @@ export function SignUp() {
     setIsLoading(true);
     try {
       // Throws with the backend's error message (e.g. 'Username or email already exists.') if sign up fails
-      const data = await apiRequest<AuthResponse>('/api/users', 'POST', {
+      const data = await apiRequest<AuthResponse>('/api/users', 'POST', {'Content-Type': 'application/json'}, {
         username: inputUser.current?.value.trim(),
         email: inputEmail.current?.value.trim(),
         password: inputPswd.current?.value,
