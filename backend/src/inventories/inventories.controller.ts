@@ -12,7 +12,7 @@ export async function get_inventories(_req: Request, res: Response): Promise<voi
     }
 };
 
-// GET /api/inventory/:userId - Get the logged in user's inventory
+// GET /api/inventory/me - Get the logged in user's inventory
 export async function get_user_inventory(_req: Request, res: Response) {
     const user_id: number = res.locals.userId;
 

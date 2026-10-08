@@ -6,8 +6,8 @@ export function register_inventories_api(app: Express): void {
     // GET /api/inventory - Retrieve all inventories
     app.get('/api/inventory', get_inventories);
 
-    // GET /api/inventory/:userId - Get the logged-in user's inventory (requireAuth sets res.locals.userId)
-    app.get('/api/inventory/:userId', requireAuth, get_user_inventory);
+    // GET /api/inventory/me - Get the logged-in user's inventory (requireAuth sets res.locals.userId)
+    app.get('/api/inventory/me', requireAuth, get_user_inventory);
 
     app.post('/api/inventory', post_inventories);
 }

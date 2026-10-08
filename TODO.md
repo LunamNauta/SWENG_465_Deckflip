@@ -27,7 +27,6 @@ Make sure every card entered in the Editor is a real Pokémon or Magic card inst
 
 - [ ] `GET /api/users` has no auth and returns every user. Remove it or put it behind `requireAuth`.
 - [ ] `GET /api/inventory` and `POST /api/inventory` have no auth. `POST` trusts `userId` from the body. Use `requireAuth` and `res.locals.userId` instead.
-- [ ] `GET /api/inventory/:userId` ignores `:userId` and uses the token's user. Rename the route to `GET /api/inventory`.
 - [ ] Decide what `backend/src/auth/routes.ts` is for (it's empty). Either move the login/sign-up routes there or delete it.
 - [ ] Market routes (`/api/market/*`) have no auth, so anyone can use up our tcgapi.dev quota.
 
