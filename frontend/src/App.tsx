@@ -1,93 +1,56 @@
-import type { ReactNode } from 'react';
-import { useWorkspace, WorkspaceProvider } from './workspace';
-import { Sidebar } from './components/Sidebar';
-import { SignIn } from './views/SignIn';
-import { SignUp } from './views/SignUp';
-import { Overview } from './views/Overview';
+// Root component of the frontend: the app-wide providers and every route in one flat list
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
+import { AuthProvider } from './GlobalComponents/RouteGuards/AuthContext';
+import { RequireAuth } from './GlobalComponents/RouteGuards/RequireAuth';
+import { UiProvider } from './GlobalComponents/UiContext';
+import { AppLayout } from './GlobalComponents/AppLayout';
+import { SignIn } from './screens/SignIn/SignIn';
+import { SignUp } from './screens/SignUp/SignUp';
+import { Overview } from './screens/Overview/Overview';
 // Integrations is hidden for now (may be removed later). Uncomment to bring it back
-// import { Integrations } from './views/Integrations';
-import { Analytics } from './views/Analytics';
-import { Inventory } from './views/Inventory';
-import { Drafts } from './views/Drafts';
-import { Scanner } from './views/Scanner';
-import { Editor } from './views/Editor';
-import { Pricing } from './views/Pricing';
-import { Publisher } from './views/Publisher';
-import { Fulfillment } from './views/Fulfillment';
-import { Profile } from './views/Profile';
-import { Logout } from './views/Logout';
-import { hasSession } from './session';
-import type { ViewId } from './types';
-
-function View({ id, children }: { id: ViewId; children: ReactNode }) {
-  const { view } = useWorkspace();
-  
-  return (
-    <section className={view === id ? 'view is-active' : 'view'} id={id}>
-      {children}
-    </section>
-  );
-}
-
-function isAuthenticated(): boolean {
-  return hasSession();
-}
-
-function Shell() {
-  const { view } = useWorkspace();
-  
-  const publicViews: ViewId[] = ['signin', 'signup'];
-
-  // If the user is trying to view a protected page and is NOT authenticated, force signin
-  if (!publicViews.includes(view) && !isAuthenticated()) {
-    return (
-      <div className="app">
-        <SignIn />
-      </div>
-    );
-  }
-
-  if (view === 'signin') {
-    return (
-      <div className="app">
-        <SignIn />
-      </div>
-    );
-  }
-  else if (view === 'signup') {
-    return (
-      <div className="app">
-        <SignUp />
-      </div>
-    );
-  }
-  else {
-    return (
-      <div className="app">
-        <Sidebar />
-        <main className="main">
-          <View id="overview"><Overview /></View>
-          {/* <View id="integrations"><Integrations /></View> */}
-          <View id="analytics"><Analytics /></View>
-          <View id="inventory"><Inventory /></View>
-          <View id="drafts"><Drafts /></View>
-          <View id="scanner"><Scanner /></View>
-          <View id="editor"><Editor /></View>
-          <View id="pricing"><Pricing /></View>
-          <View id="publisher"><Publisher /></View>
-          <View id="fulfillment"><Fulfillment /></View>
-          <View id="profile"><Profile /></View>
-          <View id="logout"><Logout /></View>
-        </main>
-      </div>
-    );
-  } 
-}
+// import { Integrations } from './screens/Integrations/Integrations';
+import { Analytics } from './screens/Analytics/Analytics';
+import { Inventory } from './screens/Inventory/Inventory';
+import { Drafts } from './screens/Drafts/Drafts';
+import { Scanner } from './screens/Scanner/Scanner';
+import { Editor } from './screens/Editor/Editor';
+import { Pricing } from './screens/Pricing/Pricing';
+import { Publisher } from './screens/Publisher/Publisher';
+import { Fulfillment } from './screens/Fulfillment/Fulfillment';
+import { Profile } from './screens/Profile/Profile';
+import { Logout } from './screens/Logout/Logout';
 
 export function App() {
   return (
-    <WorkspaceProvider>
-      <Shell />
-    </WorkspaceProvider>
+    <BrowserRouter>
+      <AuthProvider>
+        <UiProvider>
+          {/* prettier-ignore */}
+          <Routes>
+            <Route path="/signin" element={<SignIn />} />
+            <Route path="/signup" element={<SignUp />} />
+
+            {/* Logged-in pages: RequireAuth checks the session, AppLayout adds the sidebar */}
+            <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
+              <Route path="/overview" element={<Overview />} />
+              {/* <Route path="/integrations" element={<Integrations />} /> */}
+              <Route path="/analytics" element={<Analytics />} />
+              <Route path="/inventory" element={<Inventory />} />
+              <Route path="/drafts" element={<Drafts />} />
+              <Route path="/scanner" element={<Scanner />} />
+              <Route path="/editor" element={<Editor />} />
+              <Route path="/pricing" element={<Pricing />} />
+              <Route path="/publisher" element={<Publisher />} />
+              <Route path="/fulfillment" element={<Fulfillment />} />
+              <Route path="/profile" element={<Profile />} />
+              <Route path="/logout" element={<Logout />} />
+            </Route>
+
+            {/* Unknown paths (including /) go to sign in */}
+            <Route path="*" element={<Navigate to="/signin" replace />} />
+          </Routes>
+        </UiProvider>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }

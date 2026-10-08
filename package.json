@@ -12,6 +12,7 @@
     "dev:frontend": "npm run dev -w frontend",
     "build": "npm run build -w frontend",
     "start": "npm run build && NODE_ENV=production node backend/src/server.ts",
+    "cards:import": "npm run cards:import -w backend --",
     "db:up": "docker compose --env-file backend/.env up -d --wait db",
     "db:down": "docker compose --env-file backend/.env down",
     "db:reset": "docker compose --env-file backend/.env down -v && docker compose --env-file backend/.env up -d --wait db",

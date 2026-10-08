@@ -8,7 +8,7 @@ export interface Inventory {
 }
 
 export async function db_get_inventories(): Promise<Inventory[]> {
-    return await query<Inventory>('SELECT id, user_id AS "userId", cards FROM inventories ORDER BY BY id DESC');
+    return await query<Inventory>('SELECT id, user_id AS "userId", cards FROM inventories ORDER BY id DESC');
 }
 
 export async function db_get_inventory_by_user_id(userId: number): Promise<Inventory | null> {

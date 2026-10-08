@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { db_get_existing_card } from '../cards/cards.repo.ts';
 import { db_create_draft, db_delete_draft, db_get_drafts } from './drafts.repo.ts';
 import type { Draft } from './drafts.repo.ts';
 
@@ -16,6 +17,7 @@ function to_draft_response(draft: Draft) {
     cardNumber: draft.card_number,
     printing: draft.printing,
     tcgplayerId: draft.tcgplayer_id,
+    imageUrl: draft.image_url,
     condition: draft.condition,
     language: draft.language,
     gradingAuthority: draft.grading_authority ?? 'None',
@@ -30,38 +32,24 @@ function is_filled(value: unknown): value is string {
 }
 
 // POST /api/drafts - Save a card from the Editor as a draft
-// Body matches CardInput in frontend/src/views/Editor.tsx
+// Body matches DraftInput in frontend/src/types/drafts.ts. The card has to be one from the catalog (existing_cards),
+// so its name, set, number and image are copied from there. The cardName, setName and cardNumber sent are ignored
 export async function post_drafts(req: Request, res: Response): Promise<void> {
   const userId: number = res.locals.userId; // Set by requireAuth
-  const { game, cardName, setName, cardNumber, printing, condition, language, gradingAuthority, grade, certNumber } = req.body;
+  const { game, tcgplayerId, printing, condition, language, gradingAuthority, grade, certNumber } = req.body;
 
-  // Fields that identify the card are required
   if (!GAMES.includes(game)) {
     res.status(400).json({ error: `Missing or invalid game. Must be one of: ${GAMES.join(', ')}.` });
     return;
   }
 
-  if (!is_filled(cardName)) {
-    res.status(400).json({ error: 'Missing or invalid cardName.' });
-    return;
-  }
-
-  if (!is_filled(setName)) {
-    res.status(400).json({ error: 'Missing or invalid setName.' });
-    return;
-  }
-
-  if (!is_filled(cardNumber)) {
-    res.status(400).json({ error: 'Missing or invalid cardNumber.' });
+  // The exact card picked in the Editor's card number field
+  if (!Number.isInteger(tcgplayerId) || tcgplayerId < 1) {
+    res.status(400).json({ error: 'Missing or invalid tcgplayerId. Pick the card from the lists in the Editor.' });
     return;
   }
 
   // Optional fields fall back to the same defaults as the Editor form
-  if (printing !== undefined && !is_filled(printing)) {
-    res.status(400).json({ error: 'Invalid printing.' });
-    return;
-  }
-
   if (condition !== undefined && !CONDITIONS.includes(condition)) {
     res.status(400).json({ error: `Invalid condition. Must be one of: ${CONDITIONS.join(', ')}.` });
     return;
@@ -69,6 +57,12 @@ export async function post_drafts(req: Request, res: Response): Promise<void> {
 
   if (language !== undefined && !is_filled(language)) {
     res.status(400).json({ error: 'Invalid language.' });
+    return;
+  }
+
+  // The catalog only has English Pokemon cards so far (tcgcsv's Pokemon Japan category isn't imported yet)
+  if (game === 'Pokemon' && language !== undefined && language.trim() !== 'English') {
+    res.status(400).json({ error: 'Only English Pokemon cards are supported for now.' });
     return;
   }
 
@@ -85,14 +79,30 @@ export async function post_drafts(req: Request, res: Response): Promise<void> {
   }
 
   try {
+    // Strict: only cards that exist in the catalog can be saved
+    const card = await db_get_existing_card(tcgplayerId);
+    if (card === null || card.game !== game) {
+      res.status(400).json({ error: `There's no ${game} card with tcgplayerId ${tcgplayerId} in the card catalog.` });
+      return;
+    }
+
+    // The printing has to be one this card comes in. Cards TCGplayer hasn't priced list none, so they can only be 'Normal'
+    const printings = card.printings.length > 0 ? card.printings : ['Normal'];
+    const chosenPrinting: string = printing ?? printings[0];
+    if (!printings.includes(chosenPrinting)) {
+      res.status(400).json({ error: `Invalid printing. This card comes in: ${printings.join(', ')}.` });
+      return;
+    }
+
     const draft = await db_create_draft({
       user_id: userId,
       game,
-      card_name: cardName.trim(),
-      set_name: setName.trim(),
-      card_number: cardNumber.trim(),
-      printing: printing?.trim() ?? 'Normal',
-      tcgplayer_id: null, // Filled in later, once the lookup finds the exact card
+      card_name: card.card_name,
+      set_name: card.set_name,
+      card_number: card.card_number,
+      printing: chosenPrinting,
+      tcgplayer_id: card.tcgplayer_id,
+      image_url: card.image_url,
       condition: condition ?? 'Near Mint',
       language: language?.trim() ?? 'English',
       grading_authority: isGraded ? gradingAuthority : null,
