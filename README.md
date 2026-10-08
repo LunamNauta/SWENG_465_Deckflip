@@ -39,7 +39,13 @@ Make sure Docker is running (Docker Desktop open, or the `docker` service starte
    ```
    The first run downloads the Postgres image, creates your user and database, then runs the SQL in `backend/db/init/` to create the tables and load mock data.
 
-5. **Start the app:**
+5. **Import the card catalog** (with the database running):
+   ```bash
+   npm run cards:import
+   ```
+   This copies every Pokémon and Magic card from [TCGCSV](https://tcgcsv.com) into the `existing_cards` table, so the Editor's card search works. It takes about 7–10 minutes. Use `npm run cards:import -- Pokemon` or `-- Magic` to import just one game. It's safe to re-run, for example when new sets come out.
+
+6. **Start the app:**
    ```bash
    npm run dev
    ```
@@ -64,7 +70,8 @@ The database container keeps running in the background until you stop it or shut
 | `npm start` | Build, then serve everything from the backend in production mode on port 5050 |
 | `npm run db:up` | Start the database and wait until it's ready |
 | `npm run db:down` | Stop the database. **Data is kept.** |
-| `npm run db:reset` | **Delete all data** and recreate the database from `backend/db/init/` |
+| `npm run db:reset` | **Delete all data** (including the card catalog) and recreate the database from `backend/db/init/`. Run `cards:import` again afterwards |
+| `npm run cards:import` | Fill `existing_cards` with every Pokémon and Magic card from TCGCSV (~7–10 min). Add `-- Pokemon` or `-- Magic` for one game |
 | `npm run db:psql` | Open a SQL prompt in the database |
 | `npm run db:logs` | Follow the database logs (Ctrl+C to exit) |
 
