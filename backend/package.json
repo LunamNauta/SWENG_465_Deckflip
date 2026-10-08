@@ -6,6 +6,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "node --watch src/server.ts",
+    "cards:import": "node src/cards/cards.import.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],

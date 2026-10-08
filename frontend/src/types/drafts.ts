@@ -13,9 +13,10 @@ export interface Draft {
   game: Game;
   cardName: string;
   setName: string;
-  cardNumber: string;
+  cardNumber: string | null; // Null for cards printed without a number (Alpha-era Magic, some promos)
   printing: string;
-  tcgplayerId: number | null; // Null until the lookup finds the exact card
+  tcgplayerId: number | null; // The exact card picked in the Editor. Null on mock drafts
+  imageUrl: string | null; // The card's TCGplayer image. Null on mock drafts
   condition: Condition;
   language: string;
   gradingAuthority: GradingAuthority;
@@ -31,6 +32,7 @@ export interface DraftInput {
   setName: string;
   cardNumber: string;
   printing: string;
+  tcgplayerId: number | null; // The exact card picked in the Editor. Null until one is picked
 
   // Describes this copy
   condition: Condition;

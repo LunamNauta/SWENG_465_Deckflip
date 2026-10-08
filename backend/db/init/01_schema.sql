@@ -11,7 +11,8 @@ CREATE TABLE users (
 );
 
 -- A card the user entered in the Editor. Every card starts as a draft, then can be listed for sale.
--- Columns match the Editor form (CardInput in frontend/src/views/Editor.tsx).
+-- Columns match the Editor form (DraftInput in frontend/src/types/drafts.ts). The card itself (name, set, number, image)
+-- is copied from existing_cards when the draft is saved.
 CREATE TABLE drafts (
   id                SERIAL PRIMARY KEY,
   user_id           INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, -- Whose card this is
@@ -20,9 +21,10 @@ CREATE TABLE drafts (
   game              TEXT NOT NULL CHECK (game IN ('Pokemon', 'Magic')),
   card_name         TEXT NOT NULL,             -- e.g. 'Charizard ex'
   set_name          TEXT NOT NULL,             -- e.g. 'Obsidian Flames'
-  card_number       TEXT NOT NULL,             -- e.g. '125/197'
+  card_number       TEXT,                      -- e.g. '125/197'. Null for cards printed without one (Alpha-era Magic, some promos)
   printing          TEXT NOT NULL DEFAULT 'Normal', -- e.g. 'Normal', 'Holofoil', 'Foil'
-  tcgplayer_id      INTEGER,                   -- The exact card, once the lookup finds it. Null until then
+  tcgplayer_id      INTEGER,                   -- The exact card picked in the Editor (existing_cards.tcgplayer_id). Null on mock drafts
+  image_url         TEXT,                      -- The card's TCGplayer image, copied from existing_cards
 
   -- Describes the card
   condition         TEXT NOT NULL DEFAULT 'Near Mint'

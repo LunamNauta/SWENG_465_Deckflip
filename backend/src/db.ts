@@ -12,6 +12,13 @@ export const pool = new pg.Pool(
     }
 );
 
+// Card search (cards.repo.ts) counts a name as a fuzzy match from 40% similar instead of pg_trgm's default 60%,
+// so a typo like 'charzard' still finds 'Charizard'. The setting only lasts per connection, so set it on each new one
+pool.on('connect', (client) => {
+  client.query('SET pg_trgm.word_similarity_threshold = 0.4')
+    .catch((err) => console.error('Failed to set the card search threshold:', err));
+});
+
 // Ensures NUMBER values are returned as numbers and not strings
 // setTypeParser(typeId, func()) // Says when a colume returns of type typeId run func()
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, (value) => Number(value));

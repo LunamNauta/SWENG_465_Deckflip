@@ -11,6 +11,7 @@ import { register_users_api } from './users/users.routes.ts';
 import { register_market_api } from './market/market.routes.ts';
 import { register_drafts_api } from './drafts/drafts.routes.ts';
 import { register_inventories_api } from './inventories/inventories.routes.ts';
+import { register_cards_api } from './cards/cards.routes.ts';
 //import { register_tcgapi_dev_search } from './external/tcgapi-dev.ts'
 import { register_cardsight_ai_identify_card } from './external/cardsight-ai.ts';
 import { register_openapi } from './docs/openapi.ts';
@@ -38,6 +39,7 @@ register_users_api(app);
 register_market_api(app);
 register_drafts_api(app);
 register_inventories_api(app);
+register_cards_api(app);
 //register_tcgapi_dev_search(app);
 register_cardsight_ai_identify_card(app);
 register_openapi(app);

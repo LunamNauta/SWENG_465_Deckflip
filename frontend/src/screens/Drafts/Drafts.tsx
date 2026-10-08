@@ -7,7 +7,7 @@ import { apiRequest } from '../../api/apiHelper';
 import type { Draft } from '../../types/drafts';
 import { errorMessage } from '../../util/errorHelpers';
 
-// Placeholder until drafts have a real card image from the TCGplayer lookup
+// Shown for drafts without a card image (mock drafts, or cards TCGplayer has no image for)
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 
 const DOTS = {
@@ -26,10 +26,8 @@ export function Drafts() {
 
   // Delete a draft on the backend, then remove it from the screen
   async function deleteDraft(draft: Draft) {
-    // Deleting is permanent now, so double check first
-    if (!window.confirm(`Delete the draft for ${draft.cardName}? This can't be undone.`)) return;
-
     setDeletingId(draft.id);
+
     try {
       await apiRequest(`/api/drafts/deleteDraft/${draft.id}`, 'DELETE');
       setDrafts((items) => items.filter((item) => item.id !== draft.id));
@@ -90,7 +88,7 @@ export function Drafts() {
         {!loading && !error && drafts.length === 0 ? <p className="meta">No drafts yet. Add a card to get started.</p> : null}
         {drafts.map((draft) => (
           <article className="card draft" key={draft.id}>
-            <img className="card-art" src={PLACEHOLDER_IMAGE} alt={`${draft.cardName} card`} />
+            <img className="card-art" src={draft.imageUrl ?? PLACEHOLDER_IMAGE} alt={`${draft.cardName} card`} />
             <div className="draft-body">
               <div className="badges">
                 <span className="pill pill-amber">
@@ -104,7 +102,7 @@ export function Drafts() {
                   </span>
                 ) : null}
               </div>
-              <h2>{draft.cardName} · {draft.setName} ({draft.cardNumber})</h2>
+              <h2>{draft.cardName} · {draft.setName} ({draft.cardNumber ?? 'No number'})</h2>
               <p className="meta">{draft.game} · {draft.printing} · {draft.language}</p>
               <p className="meta">{draft.gradingAuthority !== 'None' ? `Graded ${draft.gradingAuthority} ${draft.grade}` : draft.condition}</p>
             </div>
