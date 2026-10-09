@@ -1,6 +1,7 @@
 // Inventory screen: search and filter the user's cards (placeholder data for now)
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
+import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../GlobalComponents/PageHeader';
 
 type PriceFilter = 'Any price' | 'Under $500' | '$500 and up';
@@ -37,6 +38,10 @@ export function Inventory() {
     const matchesPrice = price === 'Under $500' ? card.value < 500 : price === '$500 and up' ? card.value >= 500 : true;
     return matchesQuery && matchesGame && matchesPrice;
   }), [query, price, game]);
+
+  useEffect(() => {
+    
+  });
 
   return (
     <>
@@ -105,7 +110,7 @@ export function Inventory() {
         <div className="table-head inventory-grid">
           <span>CARD</span><span>TCG</span><span>GRADE</span><span>CURRENT VALUE</span><span>ACTIVE SITES</span><span />
         </div>
-        {CARDS.map((card) => {
+        {visible.map((card) => {
           const shown = visible.some((item) => item.id === card.id);
           return (
             <div
