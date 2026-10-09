@@ -22,16 +22,18 @@ export function SignUp() {
   const [isNotMatching, setMatching] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isLongEnough, setLongEnough] = useState(true);
+  const [isLongEnough, setLongEnough] = useState(false);
   const [staySignedIn, setStaySignedIn] = useState(true);
 
   const maxInputLen = 20;
   const minPswdLen = 8;
 
-  const checkMatching = () => {
+  const checkPswdParams = () => {
+    const password = inputPswd.current?.value ?? '';
     if (inputPswd.current && inputCpswd.current) {
       setMatching(inputPswd.current.value !== inputCpswd.current.value);
-    }
+    };
+    (password.length >= minPswdLen) ? setLongEnough(true) : setLongEnough(false);
   };
 
   const validateForm = () => {
@@ -58,8 +60,6 @@ export function SignUp() {
 
     const passwordsMatch = password === confirmPassword;
     setMatching(!passwordsMatch);
-
-    (password.length >= minPswdLen) ? setLongEnough(true) : setLongEnough(false);
 
     return hasUser && hasEmail && isEmailValid && hasPswd && hasCpswd && passwordsMatch && isLongEnough;
   };
@@ -165,7 +165,7 @@ export function SignUp() {
                   placeholder="password123"
                   ref={inputPswd}
                   maxLength={maxInputLen}
-                  onChange={checkMatching}
+                  onChange={checkPswdParams}
                 />
               </label>
               {showPswdWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
@@ -180,7 +180,7 @@ export function SignUp() {
                   placeholder="password123"
                   ref={inputCpswd}
                   maxLength={maxInputLen}
-                  onChange={checkMatching}
+                  onChange={checkPswdParams}
                 />
               </label>
               {showCpswdWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
