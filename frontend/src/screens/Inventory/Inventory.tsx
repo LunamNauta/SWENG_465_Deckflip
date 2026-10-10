@@ -29,7 +29,7 @@ export function Inventory() {
   const [query, setQuery] = useState('');
   const [price, setPrice] = useState<PriceFilter>('Any price');
   const [game, setGame] = useState<GameFilter>('Magic: The Gathering, One Piece');
-  const [selected, setSelected] = useState('luffy');
+  const [selected, setSelected] = useState('');
 
   const visible = useMemo(() => CARDS.filter((card) => {
     const name = card.search.toLowerCase();
@@ -118,6 +118,8 @@ export function Inventory() {
               className={selected === card.id ? 'table-row inventory-grid is-selected' : 'table-row inventory-grid'}
               tabIndex={0}
               hidden={!shown}
+              onMouseEnter={() => setSelected(card.id)}
+              onMouseLeave={() => setSelected('')}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') navigate('/editor');
                 if (event.key === ' ') {
