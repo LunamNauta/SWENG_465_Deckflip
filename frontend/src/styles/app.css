@@ -353,7 +353,7 @@ img { display: block; }
   padding-bottom: 12px;
 }
 .orders-grid { grid-template-columns: 220px 180px 140px 90px 160px 120px 1fr; }
-.inventory-grid { grid-template-columns: minmax(220px, 1.4fr) minmax(140px, 1fr) 140px 140px minmax(180px, 1.2fr) 28px; }
+.inventory-grid { grid-template-columns: minmax(200px, 1.5fr) minmax(130px, 1fr) 1fr 1fr .8fr 1.4fr .1fr; }
 .fee-grid { grid-template-columns: 130px 130px 100px 115px 1fr; }
 
 .table-row { border-bottom: 1px solid var(--line); min-height: 64px; }
