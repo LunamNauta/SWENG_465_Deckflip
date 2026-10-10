@@ -5,7 +5,8 @@ import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../GlobalComponents/PageHeader';
 
 type PriceFilter = 'Any price' | 'Under $500' | '$500 and up';
-type GameFilter = 'Magic: The Gathering, One Piece' | 'Pokémon' | 'All games';
+type GameFilter = 'All games' | 'Magic: The Gathering' | 'One Piece' | 'Pokémon' | 'All games';
+type StatusFilter = 'Any status' | 'Active' | 'Sold' | 'Draft';
 
 interface CardItem {
   id: string;
@@ -14,33 +15,41 @@ interface CardItem {
   game: string;
   grade: string;
   value: number;
+  status: string;
   sites: string[];
 }
 
 const CARDS: CardItem[] = [
-  { id: 'luffy', name: 'Monkey D. Luffy Manga', search: 'Monkey D. Luffy Manga One Piece', game: 'One Piece', grade: 'PSA 10', value: 3180, sites: ['eBay', 'TCGplayer'] },
-  { id: 'lotus', name: 'Black Lotus', search: 'Black Lotus Magic: The Gathering', game: 'Magic: The Gathering', grade: 'BGS 8.5', value: 22400, sites: ['eBay', 'CardMarket'] },
-  { id: 'charizard', name: 'Charizard ex 199/165', search: 'Charizard ex 199/165 Pokémon', game: 'Pokémon', grade: 'PSA 9', value: 184, sites: ['TCGplayer'] },
-  { id: 'sol', name: 'Sol Ring · Alpha', search: 'Sol Ring Alpha Magic: The Gathering', game: 'Magic: The Gathering', grade: 'CGC 8', value: 1240, sites: ['eBay', 'CardMarket'] },
+  { id: 'luffy', name: 'Monkey D. Luffy Manga', search: 'Monkey D. Luffy Manga One Piece', game: 'One Piece', grade: 'PSA 10', value: 3180, status: 'Active', sites: ['eBay', 'TCGplayer'] },
+  { id: 'lotus', name: 'Black Lotus', search: 'Black Lotus Magic: The Gathering', game: 'Magic: The Gathering', grade: 'BGS 8.5', value: 22400, status: 'Active', sites: ['eBay', 'CardMarket'] },
+  { id: 'charizard', name: 'Charizard ex 199/165', search: 'Charizard ex 199/165 Pokémon', game: 'Pokémon', grade: 'PSA 9', value: 184, status: 'Active', sites: ['TCGplayer'] },
+  { id: 'sol', name: 'Sol Ring · Alpha', search: 'Sol Ring Alpha Magic: The Gathering', game: 'Magic: The Gathering', grade: 'CGC 8', status: 'Active', value: 1240, sites: ['eBay', 'CardMarket'] },
 ];
 
 export function Inventory() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [price, setPrice] = useState<PriceFilter>('Any price');
-  const [game, setGame] = useState<GameFilter>('Magic: The Gathering, One Piece');
+  const [game, setGame] = useState<GameFilter>('All games');
+  const [status, setStatus] = useState<StatusFilter>('Any status');
+  const [grade, setGrade] = useState('All conditions');
   const [selected, setSelected] = useState('');
 
   const visible = useMemo(() => CARDS.filter((card) => {
-    const name = card.search.toLowerCase();
-    const matchesQuery = name.includes(query.trim().toLowerCase());
-    const matchesGame = game === 'Pokémon' ? name.includes('pokémon') : true;
-    const matchesPrice = price === 'Under $500' ? card.value < 500 : price === '$500 and up' ? card.value >= 500 : true;
-    return matchesQuery && matchesGame && matchesPrice;
-  }), [query, price, game]);
+    const cardName = card.search.toLowerCase();
+    const cardGame = card.game.toLowerCase();
+    const cardStatus = card.status.toLowerCase();
+    const cardGrade = card.grade.toLowerCase();
+    const matchesQuery = cardName.includes(query.trim().toLowerCase());
+    const matchesGame = ((game.toLowerCase() === cardGame || game === 'All games') ? true : false);
+    const matchesPrice = (price === 'Any price' || (price === 'Under $500') && (card.value < 500) || (price === '$500 and up') && (card.value >= 500)) ? true : false;
+    const matchesStatus = ((status.toLowerCase() === cardStatus || status === 'Any status') ? true: false);
+    const matchesGrade = ((grade === 'All conditions' || grade.toLowerCase() === cardGrade || (grade === 'Graded') && (cardGrade !== 'Raw')) ? true : false);
+    return matchesQuery && matchesGame && matchesPrice && matchesStatus && matchesGrade;
+  }), [query, price, game, status, grade]);
 
   useEffect(() => {
-    
+    // Use for inventory queries once the backend stuff is ready
   });
 
   return (
@@ -76,15 +85,16 @@ export function Inventory() {
           </div>
           <div className="field">
             <label htmlFor="filter-status">Status</label>
-            <select id="filter-status" defaultValue="Active">
+            <select id="filter-status" value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)}>
+              <option>Any status</option>
               <option>Active</option>
-              <option>Draft</option>
               <option>Sold</option>
+              <option>Draft</option>
             </select>
           </div>
           <div className="field">
             <label htmlFor="filter-condition">Condition</label>
-            <select id="filter-condition" defaultValue="All conditions">
+            <select id="filter-condition" value={grade} onChange={(event) => setGrade(event.target.value)}>
               <option>All conditions</option>
               <option>Graded</option>
               <option>Raw</option>
@@ -93,9 +103,10 @@ export function Inventory() {
           <div className="field">
             <label htmlFor="filter-game">Trading card game</label>
             <select id="filter-game" value={game} onChange={(event) => setGame(event.target.value as GameFilter)}>
-              <option>Magic: The Gathering, One Piece</option>
-              <option>Pokémon</option>
               <option>All games</option>
+              <option>Magic: The Gathering</option>
+              <option>Pokémon</option>
+              <option>One Piece</option>
             </select>
           </div>
         </div>
@@ -108,7 +119,7 @@ export function Inventory() {
           <span>↑ ↓ Navigate · Enter Open · Space Select</span>
         </div>
         <div className="table-head inventory-grid">
-          <span>CARD</span><span>TCG</span><span>GRADE</span><span>CURRENT VALUE</span><span>ACTIVE SITES</span><span />
+          <span>CARD</span><span>TCG</span><span>GRADE</span><span>CURRENT VALUE</span><span>STATUS</span><span>ACTIVE SITES</span><span></span>
         </div>
         {visible.map((card) => {
           const shown = visible.some((item) => item.id === card.id);
@@ -135,12 +146,13 @@ export function Inventory() {
               <span style={{ color: 'var(--muted)', fontSize: 12 }}>{card.game}</span>
               <span><span className="pill pill-cyan"><img src="/assets/dot-cyan.svg" alt="" width={6} height={6} />{card.grade}</span></span>
               <span>${card.value.toLocaleString('en-US')}</span>
+              <span><span className="pill pill-purple"><img src="/assets/dot-purple.svg" alt="" width={6} height={6} />{card.status}</span></span>
               <div className="sites">
                 {card.sites.map((site) => (
                   <span className="pill" key={site}><img src="/assets/dot-muted.svg" alt="" width={6} height={6} />{site}</span>
                 ))}
               </div>
-              <img src="/assets/more-row.svg" alt="" width={18} height={18} />
+              <img src="/assets/more-row.svg" alt="" width={18} height={18}/>
             </div>
           );
         })}
