@@ -1,6 +1,7 @@
 import type { Express, Request, Response } from 'express';
 import * as dotenv from 'dotenv';
 import express from 'express';
+import { requireAuth } from '../middleware/auth.ts';
 dotenv.config();
 
 const CARDSIGHT_AI_KEY = process.env.CARDSIGHT_AI_KEY!;
@@ -190,6 +191,7 @@ async function cardsight_ai_identify_card(imageBuffer: Buffer, segment?: string)
 function register_cardsight_ai_identify_card(app: Express): void {
   app.post(
     '/api/external/cardsight-identify-card',
+    requireAuth,
     express.raw({
       type: 'image/jpeg',
       limit: '10mb',

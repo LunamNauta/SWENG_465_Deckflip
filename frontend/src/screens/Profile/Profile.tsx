@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
 import { useNavigate } from 'react-router';
+import { AvatarFace, clearAvatar, saveAvatar, useAvatar } from '../../avatar';
+import { PhotoAdjust } from './PhotoAdjust';
 import { PageHeader } from '../../GlobalComponents/PageHeader';
 import { useUi } from '../../GlobalComponents/UiContext';
-import { initials, readSessionUser, splitName } from '../../session';
+import { readSessionUser, splitName } from '../../session';
 
 export function Profile() {
   const navigate = useNavigate();
@@ -16,6 +19,9 @@ export function Profile() {
   const [emailAddress, setEmailAddress] = useState(email);
   const [displayName, setDisplayName] = useState(name);
   const [about, setAbout] = useState('');
+  const photoInput = useRef<HTMLInputElement>(null);
+  const photo = useAvatar(account?.id);
+  const [adjustFile, setAdjustFile] = useState<File | null>(null);
 
   function resetForm() {
     setFirstName(parts.first);
@@ -27,6 +33,21 @@ export function Profile() {
 
   const shownName = displayName.trim() || name;
 
+  function onPhoto(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || account?.id == null) return;
+    if (!file.type.startsWith('image/')) {
+      toast('Choose an image file.');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      toast('Choose an image smaller than 8 MB.');
+      return;
+    }
+    setAdjustFile(file);
+  }
+
   return (
     <>
       <PageHeader
@@ -34,22 +55,8 @@ export function Profile() {
         subtitle="Manage your seller profile, workspace preferences, and account."
       />
       <section className="card profile-preview">
-        <div className="profile-cover">
-          <img className="profile-cover-art" src="/assets/profile-cover.svg" alt="" />
-          <div>
-            <p>PROFILE BACKGROUND</p>
-            <strong>Deck Flip · Default</strong>
-          </div>
-          <div className="profile-cover-actions">
-            <button className="btn" type="button" onClick={() => toast('Background stays on the Deck Flip default.')}>
-              <img src="/assets/icon-image.svg" alt="" width={16} height={16} />
-              Change background
-            </button>
-            <button className="btn" type="button" onClick={() => toast('The default background stays in place.')}>Remove</button>
-          </div>
-        </div>
         <div className="profile-identity">
-          <div className="profile-avatar" aria-hidden="true">{initials(shownName)}</div>
+          <AvatarFace userId={account?.id} name={shownName} className="profile-avatar" />
           <div className="profile-seller">
             <div className="profile-name-row">
               <h2>{shownName}</h2>
@@ -57,12 +64,45 @@ export function Profile() {
             </div>
             <p>Your seller identity across the Deck Flip workspace.</p>
           </div>
-          <button className="btn" type="button" onClick={() => toast('Photo changes are not saved yet.')}>
-            <img src="/assets/icon-camera-sm.svg" alt="" width={16} height={16} />
-            Change photo
-          </button>
+          <div className="profile-photo-actions">
+            <button className="btn" type="button" onClick={() => photoInput.current?.click()}>
+              <img src="/assets/icon-camera-sm.svg" alt="" width={16} height={16} />
+              Change photo
+            </button>
+            {photo ? (
+              <button
+                className="btn"
+                type="button"
+                onClick={() => {
+                  if (account?.id == null) return;
+                  clearAvatar(account.id);
+                  toast('Profile photo removed.');
+                }}
+              >
+                Remove photo
+              </button>
+            ) : null}
+          </div>
+          <input
+            ref={photoInput}
+            type="file"
+            accept="image/*"
+            hidden
+            onChange={onPhoto}
+          />
         </div>
       </section>
+      {adjustFile && account?.id != null ? (
+        <PhotoAdjust
+          file={adjustFile}
+          onCancel={() => setAdjustFile(null)}
+          onSave={(dataUrl) => {
+            saveAvatar(account.id, dataUrl);
+            setAdjustFile(null);
+            toast('Profile photo updated.');
+          }}
+        />
+      ) : null}
       <div className="profile-layout">
         <form
           className="card profile-info"

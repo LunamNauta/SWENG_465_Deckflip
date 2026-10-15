@@ -1,6 +1,7 @@
 // Left-hand navigation for the logged-in pages. Highlights the item for the current page
 import { useLocation, useNavigate } from 'react-router';
-import { initials, readSessionUser } from '../session';
+import { AvatarFace } from '../avatar';
+import { readSessionUser } from '../session';
 
 interface NavItem {
   path: string;
@@ -62,7 +63,7 @@ export function Sidebar() {
         aria-current={accountOpen ? 'page' : undefined}
         onClick={() => navigate('/profile')}
       >
-        <span className="account-initials" aria-hidden="true">{initials(accountName)}</span>
+        <AvatarFace userId={account?.id} name={accountName} className="account-initials" />
         <div>
           <p className="account-name">{accountName}</p>
           <p className="account-plan">Pro seller</p>

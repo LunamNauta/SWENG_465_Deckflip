@@ -1,7 +1,8 @@
 import { useNavigate } from 'react-router';
 import { PageHeader } from '../../GlobalComponents/PageHeader';
 import { useAuth } from '../../GlobalComponents/RouteGuards/AuthContext';
-import { initials, readSessionUser } from '../../session';
+import { AvatarFace } from '../../avatar';
+import { readSessionUser } from '../../session';
 
 export function Logout() {
   const navigate = useNavigate();
@@ -23,7 +24,7 @@ export function Logout() {
           <h2>Log out of Deck Flip?</h2>
           <p className="logout-copy">You’re about to end your session on this device. Confirming will return you to the public sign-in page.</p>
           <div className="logout-account">
-            <div className="profile-avatar sm" aria-hidden="true">{initials(name)}</div>
+            <AvatarFace userId={account?.id} name={name} className="profile-avatar sm" />
             <div>
               <strong>{name}</strong>
               <span>Pro seller</span>

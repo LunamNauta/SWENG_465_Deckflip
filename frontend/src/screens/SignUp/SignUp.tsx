@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { useAuth } from '../../GlobalComponents/RouteGuards/AuthContext';
 import type { AuthResponse } from '../../types/users';
+import { ThemeToggle } from '../../GlobalComponents/ThemeToggle';
 import { errorMessage } from '../../util/errorHelpers';
 
 export function SignUp() {  
@@ -98,16 +99,17 @@ export function SignUp() {
 
   return (
     <div className="app">
-      <div style={{
+      <div className="auth-screen" style={{
         display: 'flex', 
         flexDirection: 'column', 
         alignItems: 'center',     
         justifyContent: 'center',   
         height: '100vh', 
         width: '100vw',
-        backgroundColor: '#0b0f19', 
+        backgroundColor: 'var(--bg)', 
         boxSizing: 'border-box'
       }}>
+        <ThemeToggle />
         <div style={{ 
           display: 'flex', 
           flexDirection: 'column', 
@@ -196,7 +198,7 @@ export function SignUp() {
                   {'The passwords do not match'}
                 </span>}
 
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 5px 0', fontSize: '14px', color: '#94a3b8' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 5px 0', fontSize: '14px', color: 'var(--muted)' }}>
                 <input
                   type="checkbox"
                   checked={staySignedIn}
