@@ -1,7 +1,9 @@
-import type { MarketplaceClient } from './types.ts';
+import type { MarketData, MarketplaceClient } from './types.ts';
 
 const EBAY_API = 'https://api.ebay.com';
 const CCG_INDIVIDUAL_CARDS_CATEGORY = '183454';
+
+type EbayMoney = { value: string; currency: string };
 
 type EbayTokenResponse = {
   access_token: string;
@@ -11,8 +13,10 @@ type EbayTokenResponse = {
 type EbayItemSummary = {
   itemId: string;
   title: string;
-  price?: { value: string; currency: string };
-  itemWebUrl: string;
+  price?: EbayMoney;
+  itemWebUrl?: string;
+  image?: { imageUrl?: string };
+  shippingOptions?: { shippingCost?: EbayMoney }[];
 };
 
 type EbaySearchResponse = {
@@ -47,7 +51,8 @@ async function get_app_token(): Promise<string> {
   });
 
   if (!response.ok) {
-    throw new Error(`eBay token error (HTTP): ${response.status}`);
+    const detail = (await response.text()).slice(0, 300);
+    throw new Error(`eBay token error (HTTP ${response.status}): ${detail}`);
   }
 
   const token: EbayTokenResponse = await response.json();
@@ -73,6 +78,9 @@ async function ebay_search(query: string): Promise<EbaySearchResponse> {
     },
   });
 
+  // No matches: eBay sends 204 with an empty body instead of a JSON result
+  if (response.status === 204) return { total: 0, itemSummaries: [] };
+
   if (!response.ok) {
     throw new Error(`eBay search error (HTTP): ${response.status}`);
   }
@@ -85,30 +93,77 @@ function median(sorted: number[]): number {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-// The Browse API only returns active listings, so these are asking prices, not sold prices.
+function round_cents(amount: number): number {
+  return Math.round(amount * 100) / 100;
+}
+
+// USD amount, or null when the value is missing or in another currency. Shipping of 0 is valid.
+function usd(amount: EbayMoney | undefined): number | null {
+  if (!amount || amount.currency !== 'USD') return null;
+  const value = Number(amount.value);
+  return Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+function search_url(query: string): string {
+  return `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(query)}&_sacat=${CCG_INDIVIDUAL_CARDS_CATEGORY}`;
+}
+
+// Active Buy It Now listings for this card. The Browse API has asking prices, not sold prices.
+// Returns null when nothing priced in USD is listed.
+export async function get_ebay_market_data(cardName: string, game: string): Promise<MarketData | null> {
+  const query = `${cardName} ${game}`.trim();
+  const result = await ebay_search(query);
+
+  const listings = (result.itemSummaries ?? []).flatMap((item) => {
+    const price = usd(item.price);
+    if (price === null || price <= 0) return [];
+    const shipping = item.shippingOptions
+      ?.map((option) => usd(option.shippingCost))
+      .find((cost) => cost !== null) ?? null;
+    return [{ price, shipping, imageUrl: item.image?.imageUrl ?? null }];
+  });
+
+  if (listings.length === 0) return null;
+
+  const prices = listings.map((listing) => listing.price).sort((a, b) => a - b);
+  const withShipping = listings
+    .filter((listing) => listing.shipping !== null)
+    .map((listing) => listing.price + listing.shipping!);
+
+  return {
+    marketplace: 'eBay',
+    marketPrice: round_cents(median(prices)),
+    lowPrice: prices[0]!,
+    medianPrice: round_cents(median(prices)),
+    lowestWithShipping: withShipping.length > 0 ? round_cents(Math.min(...withShipping)) : null,
+    listingsCount: result.total,
+    marketPriceAsOf: new Date().toISOString().slice(0, 10),
+    card: {
+      name: cardName,
+      setName: null,
+      number: null,
+      rarity: null,
+      printing: null,
+      imageUrl: listings.find((listing) => listing.imageUrl)?.imageUrl ?? null,
+      url: search_url(query),
+      tcgplayerId: null,
+    },
+  };
+}
+
 export const ebay: MarketplaceClient = {
   name: 'eBay',
 
   async getQuote(cardName, game) {
-    const query = `${cardName} ${game}`;
-    const result = await ebay_search(query);
-
-    const prices = (result.itemSummaries ?? [])
-      .filter((item) => item.price?.currency === 'USD')
-      .map((item) => Number(item.price!.value))
-      .filter((price) => price > 0)
-      .sort((a, b) => a - b);
-
-    if (prices.length === 0) {
-      return null;
-    }
+    const data = await get_ebay_market_data(cardName, game);
+    if (data?.marketPrice == null) return null;
 
     return {
       marketplace: 'eBay',
-      marketPrice: Math.round(median(prices) * 100) / 100,
-      lowPrice: prices[0]!,
-      listingsCount: result.total,
-      url: `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(query)}&_sacat=${CCG_INDIVIDUAL_CARDS_CATEGORY}`,
+      marketPrice: data.marketPrice,
+      lowPrice: data.lowPrice ?? undefined,
+      listingsCount: data.listingsCount ?? undefined,
+      url: data.card.url ?? undefined,
     };
   },
 };

@@ -41,7 +41,7 @@ const SALES = [
 //-----------------
 
 // The card Editor sent with navigate('/pricing', { state: { card } }), or null if there isn't one
-function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName'> | null {
+function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName' | 'setName' | 'cardNumber'> | null {
   if (typeof state !== 'object' || state === null || !('card' in state)) return null;
 
   const card: unknown = state.card;
@@ -50,7 +50,9 @@ function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName'> | null 
   const { game, cardName } = card;
   if ((game !== 'Pokemon' && game !== 'Magic') || typeof cardName !== 'string') return null;
 
-  return { game, cardName };
+  const setName = 'setName' in card && typeof card.setName === 'string' ? card.setName : '';
+  const cardNumber = 'cardNumber' in card && typeof card.cardNumber === 'string' ? card.cardNumber : '';
+  return { game, cardName, setName, cardNumber };
 }
 
 //-------
@@ -65,54 +67,62 @@ export function Pricing() {
   const { toast } = useUi();
   const [listPrice, setListPrice] = useState('120.00');
   const [cogs, setCogs] = useState('0');
-  const [market, setMarket] = useState<MarketData | null>(null);
+  const [tcgplayer, setTcgplayer] = useState<MarketData | null>(null);
+  const [ebay, setEbay] = useState<MarketData | null>(null);
 
-  // Get the card's TCGplayer price when the page opens with a card from Editor.
-  // Each call uses 1 of TCGAPI's 100 daily requests
+  // Ask TCGplayer and eBay together when the page opens with a card from Editor.
+  // The TCGplayer call uses 1 of TCGAPI's 100 daily requests
   useEffect(() => {
     // Clear the last card's data so it never shows next to a different card
-    setMarket(null);
+    setTcgplayer(null);
+    setEbay(null);
     if (!pricingCard || !pricingCard.cardName.trim()) return;
 
     let cancelled = false;
+    const gameName = GAME_SLUGS[pricingCard.game];
+    const cardName = pricingCard.cardName.trim();
+    // eBay search is a listing title match, so include the set and number when the Editor sent them
+    const ebayQuery = [cardName, pricingCard.setName.trim(), pricingCard.cardNumber.trim()].filter(Boolean).join(' ');
 
-    // Builds marketplace=tcgplayer&card_name=...&game_name=... with special characters escaped
-    const params = new URLSearchParams({
-      marketplace: 'tcgplayer',
-      card_name: pricingCard.cardName.trim(),
-      game_name: GAME_SLUGS[pricingCard.game],
+    const tcgParams = new URLSearchParams({ marketplace: 'tcgplayer', card_name: cardName, game_name: gameName });
+    const ebayParams = new URLSearchParams({ marketplace: 'ebay', card_name: ebayQuery, game_name: gameName });
+
+    Promise.allSettled([
+      apiRequest<MarketData>(`/api/market/data?${tcgParams}`),
+      apiRequest<MarketData>(`/api/market/data?${ebayParams}`),
+    ]).then(([tcgResult, ebayResult]) => {
+      if (cancelled) return;
+      if (tcgResult.status === 'fulfilled') setTcgplayer(tcgResult.value);
+      else toast(`Could not get the TCGplayer price: ${errorMessage(tcgResult.reason)}`);
+      if (ebayResult.status === 'fulfilled') setEbay(ebayResult.value);
+      else toast(`Could not get the eBay price: ${errorMessage(ebayResult.reason)}`);
     });
 
-    apiRequest<MarketData>(`/api/market/data?${params}`)
-      .then((data) => {
-        if (!cancelled) setMarket(data);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) toast(`Could not get the TCGplayer price: ${errorMessage(err)}`);
-      });
-
-    // If a different card is sent before this request finishes, ignore this one's result
+    // If a different card is sent before these requests finish, ignore their results
     return () => {
       cancelled = true;
     };
   }, [pricingCard, toast]);
 
-  // TCGplayer's real market price for this card, or null until it loads
-  const tcgplayerPrice = market?.marketPrice ?? null;
-
   const rows = useMemo(() => {
     const typedPrice = Number(listPrice) || 0;
     const cost = Number(cogs) || 0;
+    const livePrice = (name: string): number | null => {
+      if (name === 'TCGplayer') return tcgplayer?.marketPrice ?? null;
+      if (name === 'eBay') return ebay?.marketPrice ?? null;
+      return null;
+    };
     return MARKETS.map((row) => {
-      // The TCGplayer row uses the real market price once it loads. The others use the typed listing price
-      const usesMarketPrice = row.name === 'TCGplayer' && tcgplayerPrice !== null;
-      const price = usesMarketPrice ? tcgplayerPrice : typedPrice;
+      // TCGplayer and eBay use their live price once it loads. The others use the typed listing price
+      const quoted = livePrice(row.name);
+      const usesMarketPrice = quoted !== null;
+      const price = quoted ?? typedPrice;
       const fee = row.fee(price);
       const net = price - fee; // Shipping is left out for now
       const margin = price === 0 ? 0 : ((net - cost) / price) * 100;
       return { ...row, price, usesMarketPrice, fee, net, margin };
     });
-  }, [listPrice, cogs, tcgplayerPrice]);
+  }, [listPrice, cogs, tcgplayer, ebay]);
 
   const best = rows.reduce((top, row) => (row.margin > top.margin ? row : top));
   const ranked = [...rows].sort((a, b) => b.margin - a.margin);

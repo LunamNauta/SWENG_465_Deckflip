@@ -15,6 +15,7 @@ import { register_cards_api } from './cards/cards.routes.ts';
 //import { register_tcgapi_dev_search } from './external/tcgapi-dev.ts'
 import { register_cardsight_ai_identify_card } from './external/cardsight-ai.ts';
 import { register_openapi } from './docs/openapi.ts';
+import { register_ebay_account_deletion } from './external/ebay-deletion.ts';
 
 // Setup server
 const app = express();
@@ -43,6 +44,7 @@ register_cards_api(app);
 //register_tcgapi_dev_search(app);
 register_cardsight_ai_identify_card(app);
 register_openapi(app);
+register_ebay_account_deletion(app);
 
 // Seller workspace UI. Development serves the React app through Vite.
 // Production serves the Vite build from frontend/dist.

@@ -136,7 +136,7 @@ export function Editor() {
     setSaving(true);
 
     try {
-      await apiRequest('/api/drafts/addDraft', 'POST', card);
+      await apiRequest('/api/drafts/addDraft', 'POST', { 'Content-Type': 'application/json' }, card);
       toast('Draft saved.');
       setCard(EMPTY_CARD);
       setPicked(null);

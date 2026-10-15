@@ -36,6 +36,10 @@ function is_filled(value: unknown): value is string {
 // so its name, set, number and image are copied from there. The cardName, setName and cardNumber sent are ignored
 export async function post_drafts(req: Request, res: Response): Promise<void> {
   const userId: number = res.locals.userId; // Set by requireAuth
+  if (!req.body || typeof req.body !== 'object') {
+    res.status(400).json({ error: 'Missing request body.' });
+    return;
+  }
   const { game, tcgplayerId, printing, condition, language, gradingAuthority, grade, certNumber } = req.body;
 
   if (!GAMES.includes(game)) {

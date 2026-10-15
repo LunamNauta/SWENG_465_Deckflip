@@ -4,6 +4,7 @@
 import type { Request, Response } from 'express';
 import { recommend_marketplace } from './market.service.ts';
 import { get_tcgPlayer_market_data } from '../external/marketplaces/tcgapi-dev.ts';
+import { get_ebay_market_data } from '../external/marketplaces/ebay.ts';
 import type { MarketData } from '../external/marketplaces/types.ts';
 
 // GET /api/market/recommend?card_name=...&game_name=...
@@ -45,7 +46,9 @@ export async function get_market_data(req: Request, res: Response): Promise<void
       case 'tcgplayer':
         marketData = await get_tcgPlayer_market_data(card_name, game_name);
         break;
-      // case 'ebay': add here once /src/external has an eBay market data function
+      case 'ebay':
+        marketData = await get_ebay_market_data(card_name, game_name);
+        break;
       default:
         res.status(400).json({ error: `Unsupported marketplace: ${marketplace}` });
         return;

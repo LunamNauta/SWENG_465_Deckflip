@@ -1,5 +1,14 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+
+// backend/.env is the source of truth. override replaces keys already set in the shell,
+// so a restarted server does not keep an old eBay sandbox key.
+dotenv.config({
+  path: path.join(path.dirname(fileURLToPath(import.meta.url)), '../.env'),
+  override: true,
+});
 
 // DB connection
 export const pool = new pg.Pool(
