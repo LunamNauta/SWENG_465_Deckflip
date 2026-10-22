@@ -1,31 +1,37 @@
+// Starts the backend: one Express app that serves every /api route and, in production, the built frontend.
+//
+// Folders (see README.md, "Project structure"):
+//   api/<resource>/   every resource, the same shape:
+//       <resource>.routes.ts      URL + method -> controller, and whether a login is needed (core/auth.middleware.ts)
+//       <resource>.controller.ts  checks req, sends res
+//       <resource>.service.ts     logic worth keeping apart, e.g. caching (only market has one so far)
+//       <resource>.repo.ts        SQL, through core/db.ts
+//   core/             support code every resource uses: config, database, login check, shared types and checks
+//   integrations/     clients for other companies' APIs. No routes
+//   scripts/          run from the command line, not by requests (npm run cards:import)
+
 import type { Request, Response } from 'express';
 import express from 'express';
-
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
-import { initDatabase, query } from './db.ts';
+import { config } from './core/config.ts';
+import { initDatabase, query } from './core/db.ts';
+import { register_openapi } from './core/openapi.ts';
+import { register_users_api } from './api/users/users.routes.ts';
+import { register_cards_api } from './api/cards/cards.routes.ts';
+import { register_drafts_api } from './api/drafts/drafts.routes.ts';
+import { register_inventories_api } from './api/inventories/inventories.routes.ts';
+import { register_market_api } from './api/market/market.routes.ts';
+import { register_scanner_api } from './api/scanner/scanner.routes.ts';
 
-import { register_users_api } from './users/users.routes.ts';
-import { register_market_api } from './market/market.routes.ts';
-import { register_drafts_api } from './drafts/drafts.routes.ts';
-import { register_inventories_api } from './inventories/inventories.routes.ts';
-import { register_cards_api } from './cards/cards.routes.ts';
-//import { register_tcgapi_dev_search } from './external/tcgapi-dev.ts'
-import { register_cardsight_ai_identify_card } from './external/cardsight-ai.ts';
-import { register_openapi } from './docs/openapi.ts';
-import { register_ebay_account_deletion } from './external/ebay-deletion.ts';
-
-// Setup server
 const app = express();
-const PORT = Number(process.env.PORT) || 5050;
 
-// Middleware to handle requests
+// Read JSON request bodies into req.body. The scanner's image upload reads its own raw body instead
 app.use(express.json());
 
-// GET /api/health
-// Report whether the server can reach the database
+// GET /api/health - Report whether the server can reach the database
 app.get('/api/health', async (_req: Request, res: Response) => {
   try {
     const [row] = await query<{ version: string }>('SELECT version()');
@@ -35,22 +41,19 @@ app.get('/api/health', async (_req: Request, res: Response) => {
   }
 });
 
-// Register API endpoints
-register_users_api(app);
-register_market_api(app);
-register_drafts_api(app);
-register_inventories_api(app);
-register_cards_api(app);
-//register_tcgapi_dev_search(app);
-register_cardsight_ai_identify_card(app);
-register_openapi(app);
-register_ebay_account_deletion(app);
+// Every resource's routes
+register_users_api(app);        // /api/users/*        accounts and sign in
+register_cards_api(app);        // /api/cards/*        Editor's card search
+register_drafts_api(app);       // /api/drafts/*       saved cards
+register_inventories_api(app);  // /api/inventory/*    owned cards
+register_market_api(app);       // /api/market/*       TCGplayer and eBay prices
+register_scanner_api(app);      // /api/external/cardsight-identify-card   card scanning
+register_openapi(app);          // /api/docs           Swagger UI
 
-// Seller workspace UI. Development serves the React app through Vite.
-// Production serves the Vite build from frontend/dist.
-const server = createServer(app);
-
-if (process.env.NODE_ENV === 'production') {
+// The frontend. In development Vite serves it (port 3000) and forwards /api here.
+// In production the built files in frontend/dist are served from here, and any other GET gets index.html
+// so React Router can show the right screen
+if (config.isProduction) {
   const clientDir = fileURLToPath(new URL('../../frontend/dist', import.meta.url));
   app.use(express.static(clientDir));
   app.use((req: Request, res: Response, next) => {
@@ -62,10 +65,13 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
+// Make sure the tables exist before taking requests
+const server = createServer(app);
+
 initDatabase()
   .then(() => {
-    server.listen(PORT, () => {
-      console.log(`Server is running on http://localhost:${PORT}`);
+    server.listen(config.port, () => {
+      console.log(`Server is running on http://localhost:${config.port}`);
     });
   })
   .catch((err) => {

@@ -189,7 +189,10 @@ paths:
       summary: Get market data for a card from one marketplace
       description: >
         Returns prices, listing count, and card details for the best match of a card name on one marketplace.
-        Currently only TCGplayer is supported (data from TCGAPI.dev). Each call uses 1 of TCGAPI's 100 free daily requests.
+        TCGplayer data comes from TCGAPI.dev, and each call uses 1 of TCGAPI's 100 free daily requests.
+        eBay data comes from CardSight AI: marketPrice is the median of the 10 most recent sold auctions,
+        base card, ungraded. lowPrice, medianPrice, and listingsCount are null for eBay.
+        eBay results are saved for a day. A new card uses 1 CardSight request with cardsight_id, or 2-3 without it.
         The best match may not be the exact card if the name matches several cards.
       tags:
         - Market
@@ -199,7 +202,7 @@ paths:
           required: true
           schema:
             type: string
-            enum: [tcgplayer]
+            enum: [tcgplayer, ebay]
           description: Which marketplace to ask. Not case sensitive.
         - name: card_name
           in: query
@@ -215,6 +218,27 @@ paths:
             type: string
           example: pokemon
           description: The game the card is from (e.g. 'pokemon', 'magic').
+        - name: set_name
+          in: query
+          required: false
+          schema:
+            type: string
+          example: Base Set
+          description: The card's set. Used by eBay to pick the right printing.
+        - name: card_number
+          in: query
+          required: false
+          schema:
+            type: string
+          example: 4/102
+          description: The card's number in its set. Used by eBay to pick the right printing.
+        - name: cardsight_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+          description: CardSight's id for the card, from the scanner. eBay skips the card search when it's sent.
       responses:
         '200':
           description: Market data for the best matching card.
@@ -320,8 +344,8 @@ paths:
     post:
       summary: Save a card as a draft
       description: >
-        Saves a card entered in the Editor as a draft for the logged-in user. The body matches CardInput in
-        frontend/src/views/Editor.tsx. Requires a login token (click Authorize).
+        Saves a card entered in the Editor as a draft for the logged-in user. The body matches DraftInput in
+        frontend/src/types/drafts.ts. Requires a login token (click Authorize).
       tags:
         - Drafts
       security:
@@ -544,6 +568,11 @@ components:
           type: string
           default: Normal
           example: Holofoil
+        cardsightId:
+          type: string
+          format: uuid
+          nullable: true
+          description: CardSight's id for the card, when it was scanned
         condition:
           type: string
           enum: [Near Mint, Lightly Played, Moderately Played, Heavily Played, Damaged]
@@ -590,6 +619,10 @@ components:
           type: integer
           nullable: true
           description: The exact TCGplayer card, once a lookup finds it. Null until then
+        cardsightId:
+          type: string
+          nullable: true
+          description: CardSight's id for the card, when it was scanned. Null when it was typed in
         condition:
           type: string
           example: Near Mint

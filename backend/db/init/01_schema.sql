@@ -34,6 +34,7 @@ CREATE TABLE drafts (
   card_number       TEXT,                      -- e.g. '125/197'. Null for cards printed without one (Alpha-era Magic, some promos)
   printing          TEXT NOT NULL DEFAULT 'Normal', -- e.g. 'Normal', 'Holofoil', 'Foil'
   tcgplayer_id      INTEGER,                   -- The exact card picked in the Editor (existing_cards.tcgplayer_id). Null on mock drafts
+  cardsight_id      TEXT,                      -- CardSight's id for the card, from the scanner. Prices eBay without a search
   image_url         TEXT,                      -- The card's TCGplayer image, copied from existing_cards
 
   -- Describes the card
@@ -66,4 +67,12 @@ CREATE TABLE orders (
   marketplace TEXT NOT NULL,
   status      TEXT NOT NULL CHECK (status IN ('Paid', 'Awaiting Shipment', 'Awaiting Verification', 'Cancelled')),
   net_payout  NUMERIC(12, 2) NOT NULL
+);
+
+-- Market data saved from paid APIs, so the same card isn't looked up twice in a day.
+-- data is null when the API had nothing for the card, so misses are saved too
+CREATE TABLE market_data_cache (
+  cache_key  TEXT PRIMARY KEY,               -- e.g. 'ebay:card:<cardsight id>'
+  data       JSONB,
+  fetched_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );

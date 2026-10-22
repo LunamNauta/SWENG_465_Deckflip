@@ -1,0 +1,67 @@
+// eBay prices with saving, so CardSight (750 requests a month) is asked as rarely as possible.
+// Order of checks for each card:
+//   1. CardSight id: the scanned one, else a saved search result, else search CardSight (1-2 requests)
+//   2. Price: a saved one from the last day, else ask CardSight (1 request)
+// Saved results live in the market_data_cache table (market.repo.ts). "Nothing found" is saved too, for a day
+
+import { find_cardsight_card_id, get_ebay_market_data } from '../../integrations/cardsight/ebay.ts';
+import type { MarketData } from '../../core/market-data.ts';
+import { db_get_cached, db_save_cached } from './market.repo.ts';
+import type { CachedResult } from './market.repo.ts';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// CardSight's sales data is already days old, so a price saved for a day loses nothing
+const PRICE_MAX_AGE_MS = DAY_MS;
+// A card's CardSight id never changes, so a search result can be kept much longer
+const MATCH_MAX_AGE_MS = 30 * DAY_MS;
+// "Nothing found" is only kept a day, so a card that gets sales (or a fixed search) shows up soon
+const MISS_MAX_AGE_MS = DAY_MS;
+
+export interface EbayCardLookup {
+  cardsightId: string; // '' when the card wasn't scanned. Then the name, set and number are searched instead
+  cardName: string;
+  game: string;
+  setName: string;
+  cardNumber: string;
+}
+
+// True if a saved result can be used instead of asking CardSight again
+function is_fresh<T>(saved: CachedResult<T> | undefined, maxAgeMs: number): saved is CachedResult<T> {
+  if (!saved) return false;
+  return saved.ageMs < (saved.data === null ? Math.min(maxAgeMs, MISS_MAX_AGE_MS) : maxAgeMs);
+}
+
+// The CardSight id for the card: the scanned one, a saved search result, or a new search (1-2 requests)
+async function resolve_cardsight_id(card: EbayCardLookup): Promise<string | null> {
+  if (card.cardsightId) return card.cardsightId;
+
+  const key = `ebay:match:${[card.game, card.cardName, card.setName, card.cardNumber].map((part) => part.trim().toLowerCase()).join('|')}`;
+  const saved = await db_get_cached<string>(key);
+  if (is_fresh(saved, MATCH_MAX_AGE_MS)) return saved.data;
+
+  const found = await find_cardsight_card_id(card.cardName, card.game, card.setName, card.cardNumber);
+  await db_save_cached(key, found);
+  return found;
+}
+
+/*
+ * eBay market data for a card, saved for a day so repeat visits cost nothing.
+ * CardSight requests used: scanned card 0-1, typed card 0-3 the first time, 0-1 after that.
+ *
+ * @param {EbayCardLookup} card The card from the Pricing screen
+ * @throws {Error} If a CardSight request fails
+ * @returns {Promise<MarketData | null>} The market data, or null if the card isn't found or has no eBay sales
+ */
+export async function get_ebay_market_data_cached(card: EbayCardLookup): Promise<MarketData | null> {
+  const cardsightId = await resolve_cardsight_id(card);
+  if (!cardsightId) return null;
+
+  const key = `ebay:card:${cardsightId}`;
+  const saved = await db_get_cached<MarketData>(key);
+  if (is_fresh(saved, PRICE_MAX_AGE_MS)) return saved.data;
+
+  const data = await get_ebay_market_data(cardsightId);
+  await db_save_cached(key, data);
+  return data;
+}
