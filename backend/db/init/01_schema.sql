@@ -55,7 +55,14 @@ CREATE TABLE listings (
 CREATE TABLE inventories (
   id      SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  cards   INTEGER[] NOT NULL DEFAULT '{}'
+  card_id   INTEGER[] NOT NULL DEFAULT '{}',
+  card_name TEXT[] NOT NULL DEFAULT '{}',
+  search TEXT[] NOT NULL DEFAULT '{}',
+  game TEXT[] NOT NULL DEFAULT '{}',
+  grade TEXT[] NOT NULL DEFAULT '{}',
+  price INTEGER[] NOT NULL DEFAULT '{}',
+  card_status TEXT[] NOT NULL DEFAULT '{}',
+  sites TEXT[][] DEFAULT '{}'
 );
 
 CREATE TABLE orders (
