@@ -221,10 +221,6 @@ export class TcgapiError extends Error {
   }
 }
 
-// History is the same for the rest of the day, so don't spend another request every time a card is clicked
-const HISTORY_TTL_MS = 6 * 60 * 60 * 1000;
-const historyCache = new Map<string, { expires: number; points: PricePoint[] }>();
-
 async function tcgapi_get<T>(path: string): Promise<T | null> {
   const response = await fetch(`https://api.tcgapi.dev/v1${path}`, {
     headers: {
@@ -275,18 +271,21 @@ function rows_for_printing(rows: TcgapiHistoryRow[], printing: string): TcgapiHi
   return priced.filter((row) => row.printing === best);
 }
 
-// Every daily TCGplayer market price from the last 7 days.
+// Ask TCGAPI for this card's recent daily prices. Pass tcgapiId when we already know it so this is one request.
 // https://tcgapi.dev/api/cards/ — GET /v1/cards/:id/history?range=month
-// The free key only includes about 7 days, so the chart is limited to that.
-export async function get_price_history(tcgplayerId: number, printing: string): Promise<PricePoint[]> {
-  const cacheKey = `${tcgplayerId}:${printing.trim().toLowerCase()}:month`;
-  const cached = historyCache.get(cacheKey);
-  if (cached && cached.expires > Date.now()) return cached.points;
+export async function fetch_price_history(
+  tcgplayerId: number,
+  printing: string,
+  tcgapiId: number | null,
+): Promise<{ tcgapiId: number | null; points: PricePoint[] }> {
+  let cardId = tcgapiId;
+  if (cardId == null) {
+    const card = await tcgapi_get<TcgapiCardLookup>(`/cards/tcgplayer/${tcgplayerId}`);
+    cardId = card?.data?.id ?? null;
+  }
+  if (cardId == null) return { tcgapiId: null, points: [] };
 
-  const card = await tcgapi_get<TcgapiCardLookup>(`/cards/tcgplayer/${tcgplayerId}`);
-  if (!card?.data?.id) return [];
-
-  const history = await tcgapi_get<TcgapiHistoryResponse>(`/cards/${card.data.id}/history?range=month`);
+  const history = await tcgapi_get<TcgapiHistoryResponse>(`/cards/${cardId}/history?range=month`);
   const rows = rows_for_printing(history?.data ?? [], printing);
 
   const byDate = new Map<string, number>();
@@ -303,8 +302,7 @@ export async function get_price_history(tcgplayerId: number, printing: string): 
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, marketPrice]) => ({ date, marketPrice }));
 
-  historyCache.set(cacheKey, { expires: Date.now() + HISTORY_TTL_MS, points });
-  return points;
+  return { tcgapiId: cardId, points };
 }
 
 export {

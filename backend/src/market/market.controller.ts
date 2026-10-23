@@ -3,7 +3,8 @@
 
 import type { Request, Response } from 'express';
 import { portfolio_value, recommend_marketplace } from './market.service.ts';
-import { get_tcgPlayer_market_data, get_price_history, TcgapiError } from '../external/marketplaces/tcgapi-dev.ts';
+import { get_tcgPlayer_market_data, TcgapiError } from '../external/marketplaces/tcgapi-dev.ts';
+import { get_price_history } from './price-history.ts';
 import { get_ebay_market_data } from '../external/marketplaces/ebay.ts';
 import type { MarketData } from '../external/marketplaces/types.ts';
 import { db_get_drafts } from '../drafts/drafts.repo.ts';
