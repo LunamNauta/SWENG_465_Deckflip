@@ -1,6 +1,6 @@
 import type { Express } from 'express';
 import { requireAuth } from '../middleware/auth.ts';
-import { get_market_data, get_market_recommend } from './market.controller.ts';
+import { get_market_data, get_market_recommend, get_price_trends } from './market.controller.ts';
 
 export function register_market_api(app: Express): void {
   // Both routes need a logged-in user. requireAuth checks Authorization: Bearer <access token>.
@@ -10,5 +10,8 @@ export function register_market_api(app: Express): void {
 
   // GET /api/market/data - Get all market data (prices, listings, card details) for a card from one marketplace
   app.get('/api/market/data', requireAuth, get_market_data);
+
+  // GET /api/market/trends - Portfolio value of every saved card. ?tcgplayerId= returns that one card instead
+  app.get('/api/market/trends', requireAuth, get_price_trends);
 }
 1

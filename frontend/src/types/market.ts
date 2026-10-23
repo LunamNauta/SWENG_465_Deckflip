@@ -22,3 +22,32 @@ export interface MarketData {
     tcgplayerId: number | null; // TCGplayer's id for this exact card
   };
 }
+
+// GET /api/market/trends?tcgplayerId=: one day of that card's TCGplayer market price
+export interface PricePoint {
+  date: string; // YYYY-MM-DD
+  marketPrice: number;
+}
+
+// GET /api/market/trends?tcgplayerId=: the clicked card's daily prices
+export interface CardPriceTrend {
+  card: {
+    tcgplayerId: number;
+    name: string;
+    setName: string;
+    printing: string;
+    points: PricePoint[];
+  };
+}
+
+// GET /api/market/trends: one day of the whole collection, the sum of every saved card
+export interface PortfolioPoint {
+  date: string;
+  value: number;
+}
+
+export interface PortfolioTrend {
+  portfolio: {
+    points: PortfolioPoint[];
+  };
+}

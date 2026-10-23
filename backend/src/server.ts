@@ -16,12 +16,17 @@ import { register_cards_api } from './cards/cards.routes.ts';
 import { register_cardsight_ai_identify_card } from './external/cardsight-ai.ts';
 import { register_openapi } from './docs/openapi.ts';
 import { register_ebay_account_deletion } from './external/ebay-deletion.ts';
+import { post_stripe_webhook } from './stripe/stripe.controller.ts';
+import { register_stripe_api } from './stripe/stripe.routes.ts';
 
 // Setup server
 const app = express();
 const PORT = Number(process.env.PORT) || 5050;
 
 // Middleware to handle requests
+// Stripe signs the raw request bytes. This route has to run before express.json().
+app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), post_stripe_webhook);
+
 app.use(express.json());
 
 // GET /api/health
@@ -37,6 +42,7 @@ app.get('/api/health', async (_req: Request, res: Response) => {
 
 // Register API endpoints
 register_users_api(app);
+register_stripe_api(app);
 register_market_api(app);
 register_drafts_api(app);
 register_inventories_api(app);
