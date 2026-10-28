@@ -490,6 +490,7 @@ img { display: block; }
 .mover h3 { margin: 0; font-size: 13px; }
 .mover p { margin: 0; color: var(--muted); font-size: 11px; }
 .up { color: var(--green); font-size: 11px; font-weight: 700; }
+.mover .down { color: var(--rose); font-size: 11px; font-weight: 700; }
 
 .toolbar { padding: 18px; display: flex; flex-direction: column; gap: 14px; }
 .search-row, .filters { display: flex; gap: 12px; }

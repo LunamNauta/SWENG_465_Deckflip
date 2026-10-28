@@ -31,6 +31,41 @@ export function portfolio_value(series: PricePoint[][]): PortfolioPoint[] {
   });
 }
 
+export interface OwnedCardHistory {
+  id: number;
+  name: string;
+  setName: string;
+  points: PricePoint[];
+}
+
+export interface CardMover {
+  id: number;
+  name: string;
+  setName: string;
+  price: number;
+  change: number; // Percent from the first saved day to the last
+}
+
+// The saved cards whose market price moved the most, largest swing first.
+export function top_movers(cards: OwnedCardHistory[], limit = 3): CardMover[] {
+  const movers: CardMover[] = [];
+  for (const card of cards) {
+    const points = [...card.points].sort((a, b) => a.date.localeCompare(b.date));
+    const first = points[0];
+    const last = points[points.length - 1];
+    if (!first || !last || points.length < 2 || first.marketPrice === 0) continue;
+    const change = ((last.marketPrice - first.marketPrice) / first.marketPrice) * 100;
+    movers.push({
+      id: card.id,
+      name: card.name,
+      setName: card.setName,
+      price: last.marketPrice,
+      change: Math.round(change * 10) / 10,
+    });
+  }
+  return movers.sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, limit);
+}
+
 export interface MarketOption extends MarketQuote {
   estimatedFees: number;
   netPayout: number;

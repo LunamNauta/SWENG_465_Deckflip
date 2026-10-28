@@ -46,8 +46,17 @@ export interface PortfolioPoint {
   value: number;
 }
 
+export interface CardMover {
+  id: number;
+  name: string;
+  setName: string;
+  price: number;
+  change: number; // Percent from the first day in the window to the last
+}
+
 export interface PortfolioTrend {
   portfolio: {
     points: PortfolioPoint[];
   };
+  movers: CardMover[];
 }

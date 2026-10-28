@@ -2,7 +2,7 @@
 // Ideally, we should be able to get the same data from each marketplace returned to our frontend, the way we get that data might be different and be done in /src/external/...
 
 import type { Request, Response } from 'express';
-import { portfolio_value, recommend_marketplace } from './market.service.ts';
+import { portfolio_value, recommend_marketplace, top_movers } from './market.service.ts';
 import { get_tcgPlayer_market_data, TcgapiError } from '../external/marketplaces/tcgapi-dev.ts';
 import { get_price_history } from './price-history.ts';
 import { get_ebay_market_data } from '../external/marketplaces/ebay.ts';
@@ -91,8 +91,16 @@ export async function get_price_trends(req: Request, res: Response): Promise<voi
 
   if (rawId === undefined) {
     try {
-      const series = await Promise.all(owned.map((draft) => get_price_history(draft.tcgplayer_id!, draft.printing)));
-      res.status(200).json({ portfolio: { points: portfolio_value(series) } });
+      const series = await Promise.all(owned.map(async (draft) => ({
+        id: draft.id,
+        name: draft.card_name,
+        setName: draft.set_name,
+        points: await get_price_history(draft.tcgplayer_id!, draft.printing),
+      })));
+      res.status(200).json({
+        portfolio: { points: portfolio_value(series.map((card) => card.points)) },
+        movers: top_movers(series),
+      });
     }
     catch (err) {
       history_error(err, res);

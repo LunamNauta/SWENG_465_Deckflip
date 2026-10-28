@@ -7,12 +7,6 @@ import type { PortfolioTrend } from '../../types/market';
 import { errorMessage } from '../../util/errorHelpers';
 import { money } from '../../util/formatHelpers';
 
-const MOVERS = [
-  { name: 'Black Lotus', set: 'Unlimited', price: '$22,400', change: '+18.4%' },
-  { name: 'Luffy Manga', set: 'OP05', price: '$3,180', change: '+12.1%' },
-  { name: 'Charizard ex', set: '151', price: '$184', change: '+7.8%' },
-];
-
 interface AnalyticsSummary {
   activeListings: number;
   salesVolume: number;
@@ -117,13 +111,21 @@ export function Analytics() {
         </article>
         <aside className="card movers">
           <h2>Top movers</h2>
-          {MOVERS.map((mover) => (
-            <div className="mover" key={mover.name}>
+          {loading ? <p className="trend-empty">Loading saved cards…</p> : null}
+          {error ? <p className="trend-empty">{error}</p> : null}
+          {!loading && !error && (trends?.movers?.length ?? 0) === 0 ? (
+            <p className="trend-empty">Save a card with price history to see which prices moved the most.</p>
+          ) : null}
+          {!loading && !error ? trends?.movers?.map((mover) => (
+            <div className="mover" key={mover.id}>
               <h3>{mover.name}</h3>
-              <p>{mover.set}</p>
-              <div className="mover-top"><strong>{mover.price}</strong><span className="up">{mover.change}</span></div>
+              <p>{mover.setName}</p>
+              <div className="mover-top">
+                <strong>{money(mover.price)}</strong>
+                <span className={mover.change < 0 ? 'down' : 'up'}>{formatChange(mover.change)}</span>
+              </div>
             </div>
-          ))}
+          )) : null}
         </aside>
       </div>
     </>
