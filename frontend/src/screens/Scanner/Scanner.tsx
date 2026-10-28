@@ -1,10 +1,50 @@
-// Scanner screen: camera capture or manual entry. Both lead to Editor
+// Scanner screen: camera capture, image upload, or manual entry. A successful scan leads to Editor
 import { useEffect, useState, useRef } from 'react';
+import type { ChangeEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../GlobalComponents/PageHeader';
 import { useUi } from '../../GlobalComponents/UiContext';
-import type { AuthResponse } from '../../types/users';
+
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+
+interface IdentifyResponse {
+  success?: boolean;
+  detectedCount?: number;
+  detections?: unknown[];
+}
+
+// The identify endpoint accepts a JPEG body. Other image types are drawn to a canvas and encoded as JPEG.
+function imageFileToJpeg(file: File): Promise<Blob> {
+  if (file.type === 'image/jpeg') return Promise.resolve(file);
+
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const ctx = canvas.getContext('2d');
+      if (!ctx || canvas.width === 0 || canvas.height === 0) {
+        URL.revokeObjectURL(url);
+        reject(new Error('unreadable'));
+        return;
+      }
+      ctx.drawImage(image, 0, 0);
+      canvas.toBlob((blob) => {
+        URL.revokeObjectURL(url);
+        if (blob) resolve(blob);
+        else reject(new Error('encode'));
+      }, 'image/jpeg', 0.9);
+    };
+    image.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('unreadable'));
+    };
+    image.src = url;
+  });
+}
 
 export function Scanner() {
   const navigate = useNavigate();
@@ -12,10 +52,13 @@ export function Scanner() {
 
   const [captured, setCaptured] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [uploadPreview, setUploadPreview] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Initialize camera
   useEffect(() => {
@@ -75,6 +118,12 @@ export function Scanner() {
     };
   }, [toast]);
 
+  useEffect(() => {
+    return () => {
+      if (uploadPreview) URL.revokeObjectURL(uploadPreview);
+    };
+  }, [uploadPreview]);
+
   // Navigate after successful capture sequence
   useEffect(() => {
     if (!captured) return;
@@ -85,6 +134,38 @@ export function Scanner() {
 
     return () => window.clearTimeout(timer);
   }, [captured, navigate]);
+
+  async function identifyImage(blob: Blob): Promise<boolean> {
+    if (blob.size > MAX_IMAGE_BYTES) {
+      toast('Choose an image smaller than 10 MB.');
+      return false;
+    }
+
+    setScanning(true);
+    try {
+      // The endpoint expects the raw JPEG bytes as the request body.
+      const data = await apiRequest<IdentifyResponse>(
+        '/api/external/cardsight-identify-card',
+        'POST',
+        { 'Content-Type': 'image/jpeg' },
+        blob,
+      );
+      const found = data.detectedCount ?? data.detections?.length ?? (data.success === false ? 0 : 1);
+      if (found < 1) {
+        toast('No card was found in that image.');
+        return false;
+      }
+      console.log('Card identification result:', data);
+      setCaptured(true);
+      return true;
+    } catch (error) {
+      console.error('Error identifying card image:', error);
+      toast('Failed to identify the scanned card.');
+      return false;
+    } finally {
+      setScanning(false);
+    }
+  }
 
   const handleCapture = async () => {
     const video = videoRef.current;
@@ -123,18 +204,45 @@ export function Scanner() {
         return;
       }
 
-      // Your endpoint expects the RAW IMAGE BINARY as req.body.
-      // Do NOT use FormData here.
-      const data = await apiRequest<AuthResponse>('/api/external/cardsight-identify-card', 'POST', {'Content-Type': 'image/jpeg'}, blob);
-      console.log('Card identification result:', data);
-
-      // Trigger the UI transition only after the API succeeds.
-      setCaptured(true);
+      await identifyImage(blob);
     } catch (error) {
-      console.error('Error capturing/uploading image:', error);
-      toast('Failed to identify the scanned card.');
+      console.error('Error capturing image:', error);
+      toast('Unable to capture the camera image.');
     }
   };
+
+  async function handleUpload(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || scanning || captured) return;
+
+    if (!file.type.startsWith('image/')) {
+      toast('Choose an image file.');
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      toast('Choose an image smaller than 10 MB.');
+      return;
+    }
+
+    try {
+      const blob = await imageFileToJpeg(file);
+      setUploadPreview((current) => {
+        if (current) URL.revokeObjectURL(current);
+        return URL.createObjectURL(blob);
+      });
+      const identified = await identifyImage(blob);
+      if (!identified) {
+        setUploadPreview((current) => {
+          if (current) URL.revokeObjectURL(current);
+          return null;
+        });
+      }
+    } catch (error) {
+      console.error('Error reading uploaded image:', error);
+      toast('That image could not be read. Use a JPEG or PNG.');
+    }
+  }
 
   return (
     <>
@@ -178,10 +286,24 @@ export function Scanner() {
                 width: '100%',
                 height: '100%',
                 objectFit: 'contain',
-                display: 'block',
+                display: uploadPreview ? 'none' : 'block',
                 backgroundColor: '#000',
               }}
             />
+            {uploadPreview ? (
+              <img
+                className="camera-photo"
+                src={uploadPreview}
+                alt="Uploaded card"
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'contain',
+                  display: 'block',
+                  backgroundColor: '#000',
+                }}
+              />
+            ) : null}
 
             <canvas
               ref={canvasRef}
@@ -199,7 +321,7 @@ export function Scanner() {
               <div className="track">
                 <span
                   style={
-                    captured
+                    captured || scanning
                       ? { width: '100%' }
                       : undefined
                   }
@@ -217,7 +339,7 @@ export function Scanner() {
               className="btn"
               type="button"
               onClick={handleCapture}
-              disabled={!cameraReady || captured}
+              disabled={!cameraReady || captured || scanning || uploadPreview != null}
             >
               <img
                 src="/assets/camera.svg"
@@ -225,7 +347,7 @@ export function Scanner() {
                 width={16}
                 height={16}
               />
-              {cameraReady ? 'Capture now' : 'Starting camera…'}
+              {scanning && !uploadPreview ? 'Scanning…' : cameraReady ? 'Capture now' : 'Starting camera…'}
             </button>
           </div>
         </section>
@@ -284,10 +406,8 @@ export function Scanner() {
             <button
               className="btn"
               type="button"
-              onClick={() => {
-                toast('Card images added. Review the recognized details.');
-                navigate('/editor');
-              }}
+              onClick={() => fileInputRef.current?.click()}
+              disabled={scanning || captured}
             >
               <img
                 src="/assets/upload.svg"
@@ -295,8 +415,15 @@ export function Scanner() {
                 width={16}
                 height={16}
               />
-              Upload card images
+              {scanning && uploadPreview ? 'Scanning…' : 'Upload card images'}
             </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              hidden
+              onChange={handleUpload}
+            />
           </section>
         </div>
       </div>
