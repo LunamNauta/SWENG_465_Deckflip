@@ -18,6 +18,7 @@ import { register_openapi } from './docs/openapi.ts';
 import { register_ebay_account_deletion } from './external/ebay-deletion.ts';
 import { post_stripe_webhook } from './stripe/stripe.controller.ts';
 import { register_stripe_api } from './stripe/stripe.routes.ts';
+import { register_analytics_api } from './analytics/analytics.routes.ts';
 
 // Setup server
 const app = express();
@@ -45,6 +46,7 @@ register_users_api(app);
 register_stripe_api(app);
 register_market_api(app);
 register_drafts_api(app);
+register_analytics_api(app);
 register_inventories_api(app);
 register_cards_api(app);
 //register_tcgapi_dev_search(app);
