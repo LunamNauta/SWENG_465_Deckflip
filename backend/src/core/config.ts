@@ -43,6 +43,8 @@ export const config = {
   // Third-party API keys. Optional, so the app still starts without them; only that API's requests fail
   tcgapiDevKey: process.env.TCGAPI_DEV_KEY ?? '', // TCGplayer prices, 100 requests a day
   cardsightAiKey: process.env.CARDSIGHT_AI_KEY ?? '', // Card scanning and eBay prices, 750 requests a month
+  // Crop and straighten scanned cards before sending them to CardSight (integrations/cardsight/isolate-card.ts)
+  cardsightIsolateCard: process.env.CARDSIGHT_ISOLATE_CARD !== 'false',
 
   // Stripe payments (integrations/stripe.ts, api/stripe/). Getters, read on every use like the code they replaced,
   // so checkout reports "not set" instead of the server refusing to start

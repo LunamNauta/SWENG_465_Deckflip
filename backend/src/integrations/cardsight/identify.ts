@@ -1,8 +1,10 @@
 // Identifies trading cards in a photo with CardSight AI's computer vision. Used by the Scanner screen
 // through POST /api/external/cardsight-identify-card (src/api/scanner/).
+// Before upload, isolate-card.ts crops and straightens the card so CardSight sees just the card.
 // The response's card.id is CardSight's id for the card, which the Scanner passes along so eBay pricing can skip a search
 
 import { cardsight_post_image } from './client.ts';
+import { ISOLATE_CARD_DEFAULT, isolate_card_image } from './isolate-card.ts';
 
 // Grading company that slabbed the card (e.g. PSA, BGS, SGC)
 type CardSightAI_Company = {
@@ -147,17 +149,41 @@ export type CardSightAI_IdentifyResponse = {
  * Identifies trading cards from an image. Uses 1 CardSight request.
  * Supports both mixed/auto-detect and segment-specific routes.
  *
+ * Before upload the image is cleaned up: the card is located, rotation and perspective are
+ * corrected, and the photo is cropped to just the card (see isolate_card_image). If no confident
+ * card outline is found, or the photo contains several cards, the original image is sent as-is.
+ *
  * Supported values for segment (and the only types of cards that will work with this endpoint) are:
  *   baseball, football, basketball, hockey, mma, soccer, pokemon, mtg, onepiece
  *
  * @param {Buffer} imageBuffer The JPEG image of the card
  * @param {string} [segment] Optional segment for segment-specific identification (e.g. 'pokemon', 'mtg')
+ * @param {boolean} [isolateCard] Crop/straighten the card before upload. Defaults to true unless CARDSIGHT_ISOLATE_CARD=false
  * @throws {Error} If the CardSight request fails
  * @returns {Promise<CardSightAI_IdentifyResponse>} Identification results and metadata
  */
-export async function cardsight_identify_card(imageBuffer: Buffer, segment?: string): Promise<CardSightAI_IdentifyResponse> {
+export async function cardsight_identify_card(
+  imageBuffer: Buffer,
+  segment?: string,
+  isolateCard: boolean = ISOLATE_CARD_DEFAULT,
+): Promise<CardSightAI_IdentifyResponse> {
+  // Isolation is best-effort: any failure falls back to the original image
+  let imageToSend = imageBuffer;
+  if (isolateCard) {
+    try {
+      const isolated = await isolate_card_image(imageBuffer);
+      if (isolated) imageToSend = isolated;
+      else {
+        console.log('CardSight: no confident single-card outline found, sending original image.');
+      }
+    }
+    catch (error) {
+      console.warn('CardSight: card isolation failed, sending original image.', error);
+    }
+  }
+
   const path = segment ? `/identify/card/${encodeURIComponent(segment)}` : '/identify/card';
-  const output = await cardsight_post_image<CardSightAI_IdentifyResponse>(path, imageBuffer);
+  const output = await cardsight_post_image<CardSightAI_IdentifyResponse>(path, imageToSend);
   console.log(JSON.stringify(output, null, 2));
   return output;
 }
