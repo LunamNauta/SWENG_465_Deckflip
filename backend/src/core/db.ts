@@ -56,11 +56,33 @@ export async function initDatabase(): Promise<void> {
   `;
   // Added after drafts was created, so databases made before it get the column too
   const addDraftCardsightIdQuery = `ALTER TABLE drafts ADD COLUMN IF NOT EXISTS cardsight_id TEXT;`;
+  // Daily price points for the charts. Created here so an existing database picks them up
+  // without db:reset, which would delete the imported card catalog.
+  const createCardPriceDaysQuery = `
+    CREATE TABLE IF NOT EXISTS card_price_days (
+      tcgplayer_id INTEGER NOT NULL,
+      printing TEXT NOT NULL,
+      price_date TEXT NOT NULL,
+      market_price NUMERIC(12, 2) NOT NULL,
+      PRIMARY KEY (tcgplayer_id, printing, price_date)
+    );
+  `;
+  const createCardPriceFetchesQuery = `
+    CREATE TABLE IF NOT EXISTS card_price_fetches (
+      tcgplayer_id INTEGER NOT NULL,
+      printing TEXT NOT NULL,
+      tcgapi_id INTEGER,
+      fetched_on TEXT NOT NULL,
+      PRIMARY KEY (tcgplayer_id, printing)
+    );
+  `;
   try {
     await query(createUsersTableQuery);
     await query(createRefreshTokensTableQuery);
     await query(createMarketDataCacheTableQuery);
     await query(addDraftCardsightIdQuery);
+    await query(createCardPriceDaysQuery);
+    await query(createCardPriceFetchesQuery);
     console.log('Database tables verified/initialized successfully.');
   }
   catch (err) {

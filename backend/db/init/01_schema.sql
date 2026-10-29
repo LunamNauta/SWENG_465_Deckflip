@@ -56,7 +56,33 @@ CREATE TABLE listings (
 CREATE TABLE inventories (
   id      SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  cards   INTEGER[] NOT NULL DEFAULT '{}'
+  card_id   INTEGER[] NOT NULL DEFAULT '{}',
+  card_name TEXT[] NOT NULL DEFAULT '{}',
+  search TEXT[] NOT NULL DEFAULT '{}',
+  game TEXT[] NOT NULL DEFAULT '{}',
+  grade TEXT[] NOT NULL DEFAULT '{}',
+  price INTEGER[] NOT NULL DEFAULT '{}',
+  card_status TEXT[] NOT NULL DEFAULT '{}',
+  sites TEXT[][] DEFAULT '{}'
+);
+
+-- One row per day of a card's market price. The server also creates these on startup (db.ts),
+-- so an existing database gets them without db:reset.
+CREATE TABLE IF NOT EXISTS card_price_days (
+  tcgplayer_id INTEGER NOT NULL,
+  printing     TEXT NOT NULL,
+  price_date   TEXT NOT NULL, -- YYYY-MM-DD
+  market_price NUMERIC(12, 2) NOT NULL,
+  PRIMARY KEY (tcgplayer_id, printing, price_date)
+);
+
+-- The UTC day we last asked TCGAPI for this card. Same day means the saved points are reused.
+CREATE TABLE IF NOT EXISTS card_price_fetches (
+  tcgplayer_id INTEGER NOT NULL,
+  printing     TEXT NOT NULL,
+  tcgapi_id    INTEGER, -- Saved so the next refresh can skip the id lookup
+  fetched_on   TEXT NOT NULL, -- YYYY-MM-DD UTC
+  PRIMARY KEY (tcgplayer_id, printing)
 );
 
 CREATE TABLE orders (

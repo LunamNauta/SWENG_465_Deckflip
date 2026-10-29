@@ -1,5 +1,6 @@
-// TCGplayer prices from TCGAPI.dev, which mirrors TCGplayer's data. Used by GET /api/market/data (market.controller.ts).
-// Our free plan allows 100 requests a day, so every lookup is a single search request
+// TCGplayer prices from TCGAPI.dev, which mirrors TCGplayer's data. Our free plan allows 100 requests a day.
+//   get_tcgPlayer_market_data: current price, for GET /api/market/data. 1 search request
+//   fetch_price_history:       last week of daily prices, for GET /api/market/trends. 1-2 requests, saved by price-history.ts
 
 import { config } from '../core/config.ts';
 import type { MarketData } from '../core/market-data.ts';
@@ -157,6 +158,121 @@ async function get_tcgPlayer_market_data(cardName: string, game: string): Promis
   return to_market_data(card);
 }
 
+
+// One day of a card's market price, oldest first
+export interface PricePoint {
+  date: string; // YYYY-MM-DD
+  marketPrice: number;
+}
+
+type TcgapiCardLookup = {
+  data: { id: number } | null;
+};
+
+type TcgapiHistoryRow = {
+  date: string;
+  printing: string;
+  market_price: number | null;
+};
+
+type TcgapiHistoryResponse = {
+  data: TcgapiHistoryRow[];
+};
+
+// TCGAPI answers 429 when the daily limit is used up
+export class TcgapiError extends Error {
+  status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = 'TcgapiError';
+    this.status = status;
+  }
+}
+
+async function tcgapi_get<T>(path: string): Promise<T | null> {
+  const response = await fetch(`https://api.tcgapi.dev/v1${path}`, {
+    headers: {
+      'X-API-Key': config.tcgapiDevKey,
+      'Accept': 'application/json',
+    },
+  });
+
+  // The card isn't in TCGAPI's catalog
+  if (response.status === 404) return null;
+
+  if (!response.ok) {
+    throw new TcgapiError(response.status, `TCGAPI history failed (HTTP ${response.status})`);
+  }
+
+  return await response.json() as T;
+}
+
+// Keep the rows for the printing the user owns. Holofoil and Reverse Holofoil are foil prices.
+function rows_for_printing(rows: TcgapiHistoryRow[], printing: string): TcgapiHistoryRow[] {
+  const priced = rows.filter((row) => typeof row.market_price === 'number' && row.market_price > 0 && row.date);
+  const wanted = printing.trim().toLowerCase();
+  const exact = priced.filter((row) => row.printing.trim().toLowerCase() === wanted);
+  if (exact.length > 0) return exact;
+
+  if (wanted.includes('foil') || wanted.includes('holo')) {
+    const foil = priced.filter((row) => {
+      const name = row.printing.toLowerCase();
+      return name.includes('foil') || name.includes('holo');
+    });
+    if (foil.length > 0) return foil;
+  }
+
+  const counts = new Map<string, number>();
+  for (const row of priced) {
+    counts.set(row.printing, (counts.get(row.printing) ?? 0) + 1);
+  }
+
+  let best = '';
+  let bestCount = -1;
+  for (const [name, count] of counts) {
+    if (count > bestCount) {
+      best = name;
+      bestCount = count;
+    }
+  }
+
+  return priced.filter((row) => row.printing === best);
+}
+
+// Ask TCGAPI for this card's recent daily prices. Pass tcgapiId when we already know it so this is one request.
+// https://tcgapi.dev/api/cards/ — GET /v1/cards/:id/history?range=month
+export async function fetch_price_history(
+  tcgplayerId: number,
+  printing: string,
+  tcgapiId: number | null,
+): Promise<{ tcgapiId: number | null; points: PricePoint[] }> {
+  let cardId = tcgapiId;
+  if (cardId == null) {
+    const card = await tcgapi_get<TcgapiCardLookup>(`/cards/tcgplayer/${tcgplayerId}`);
+    cardId = card?.data?.id ?? null;
+  }
+  if (cardId == null) return { tcgapiId: null, points: [] };
+
+  const history = await tcgapi_get<TcgapiHistoryResponse>(`/cards/${cardId}/history?range=month`);
+  const rows = rows_for_printing(history?.data ?? [], printing);
+
+  const byDate = new Map<string, number>();
+  for (const row of rows) {
+    if (row.market_price != null) byDate.set(row.date, row.market_price);
+  }
+
+  const cutoff = new Date();
+  cutoff.setUTCDate(cutoff.getUTCDate() - 6);
+  const cutoffIso = cutoff.toISOString().slice(0, 10);
+
+  const points = [...byDate.entries()]
+    .filter(([date]) => date >= cutoffIso)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, marketPrice]) => ({ date, marketPrice }));
+
+  return { tcgapiId: cardId, points };
+}
 export {
   tcgapi_dev_search,
   get_tcgPlayer_market_data

@@ -2,12 +2,16 @@
 // Data flow: Pricing.tsx -> GET /api/market/data -> here -> one marketplace's client -> MarketData -> Pricing.tsx
 //   TCGplayer: integrations/tcgapi-dev.ts, asked directly (TCGAPI has a 100 requests a day limit)
 //   eBay:      market.service.ts, which checks the saved results before asking CardSight (750 requests a month)
+// Also GET /api/market/trends: daily TCGplayer prices of the user's saved cards, for the Analytics charts.
+//   Data flow: drafts table -> price-history.ts (saved once a day in card_price_days) -> market.service.ts (totals, movers)
 
 import type { Request, Response } from 'express';
-import { get_tcgPlayer_market_data } from '../../integrations/tcgapi-dev.ts';
+import { get_tcgPlayer_market_data, TcgapiError } from '../../integrations/tcgapi-dev.ts';
 import type { MarketData } from '../../core/market-data.ts';
 import { is_uuid } from '../../core/validation.ts';
-import { get_ebay_market_data_cached } from './market.service.ts';
+import { db_get_drafts } from '../drafts/drafts.repo.ts';
+import { get_ebay_market_data_cached, portfolio_value, top_movers } from './market.service.ts';
+import { get_price_history } from './price-history.ts';
 
 // GET /api/market/recommend?card_name=...&game_name=... - Where to sell a card for the best net payout. Not built yet
 export async function get_market_recommend(_req: Request, res: Response): Promise<void> {
@@ -74,5 +78,73 @@ export async function get_market_data(req: Request, res: Response): Promise<void
     // The marketplace API failed (bad API key, rate limit, API down, ...)
     console.error('Failed to get market data:', err);
     res.status(500).json({ error: 'Failed to get market data from the marketplace.' });
+  }
+}
+
+// Price history failures: 429 when TCGAPI's daily limit is used up, 502 for anything else it got wrong
+function history_error(err: unknown, res: Response): void {
+  console.error('Failed to get price history:', err);
+  if (err instanceof TcgapiError && err.status === 429) {
+    res.status(429).json({ error: 'Price history is rate limited. Try again later.' });
+    return;
+  }
+  res.status(502).json({ error: 'Could not load price history.' });
+}
+
+// GET /api/market/trends
+// Daily portfolio value: the sum of every saved card's market price
+// GET /api/market/trends?tcgplayerId=123
+// Daily market price for that one saved card
+export async function get_price_trends(req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId;
+  const drafts = await db_get_drafts(userId);
+  const owned = drafts.filter((draft) => draft.tcgplayer_id != null);
+  const rawId = req.query.tcgplayerId;
+
+  if (rawId === undefined) {
+    try {
+      const series = await Promise.all(owned.map(async (draft) => ({
+        id: draft.id,
+        name: draft.card_name,
+        setName: draft.set_name,
+        points: await get_price_history(draft.tcgplayer_id!, draft.printing),
+      })));
+      res.status(200).json({
+        portfolio: { points: portfolio_value(series.map((card) => card.points)) },
+        movers: top_movers(series),
+      });
+    }
+    catch (err) {
+      history_error(err, res);
+    }
+    return;
+  }
+
+  const tcgplayerId = Number(rawId);
+  if (!Number.isInteger(tcgplayerId) || tcgplayerId < 1) {
+    res.status(400).json({ error: 'Missing or invalid tcgplayerId.' });
+    return;
+  }
+
+  const selected = owned.find((draft) => draft.tcgplayer_id === tcgplayerId);
+  if (!selected || selected.tcgplayer_id == null) {
+    res.status(404).json({ error: 'That card is not in your inventory.' });
+    return;
+  }
+
+  try {
+    const points = await get_price_history(selected.tcgplayer_id, selected.printing);
+    res.status(200).json({
+      card: {
+        tcgplayerId: selected.tcgplayer_id,
+        name: selected.card_name,
+        setName: selected.set_name,
+        printing: selected.printing,
+        points,
+      },
+    });
+  }
+  catch (err) {
+    history_error(err, res);
   }
 }
