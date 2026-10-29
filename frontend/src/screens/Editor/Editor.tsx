@@ -1,5 +1,5 @@
-// Editor screen: the form for a card's details. The card is picked from TCGplayer's catalog (name -> set -> number),
-// then saved as a draft or sent to Pricing
+// Editor screen: the form for a card's details. The card is picked from TCGplayer's catalog by name, set and number,
+// filled in any order: each field only suggests what fits the others. Then it's saved as a draft or sent to Pricing
 import { useCallback, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -104,7 +104,7 @@ export function Editor() {
     setCard((current) => ({ ...current, [field]: value }));
   }
 
-  // Each card field depends on the ones before it (game -> name -> set -> number), so changing one clears the rest
+  // The game decides which catalog the other fields search, so changing it starts every card field over
   function changeGame(game: Game) {
     setPicked(null);
     setCard((current) => ({
@@ -118,45 +118,69 @@ export function Editor() {
     }));
   }
 
+  // Name, set and number can be picked in any order. Picking or clearing a name or set keeps the other one,
+  // but the picked number belongs to one exact card, so it's cleared if that card no longer fits
   function pickName(cardName: string) {
-    setPicked(null);
-    setCard((current) => ({ ...current, cardName, setName: '', ...NO_VERSION }));
+    if (picked && picked.cardName !== cardName) setPicked(null);
+    setCard((current) => ({
+      ...current,
+      cardName,
+      ...(picked && picked.cardName !== cardName ? NO_VERSION : {}),
+    }));
   }
 
   function pickSet(setName: string) {
-    setPicked(null);
-    setCard((current) => ({ ...current, setName, ...NO_VERSION }));
+    if (picked && picked.setName !== setName) setPicked(null);
+    setCard((current) => ({
+      ...current,
+      setName,
+      ...(picked && picked.setName !== setName ? NO_VERSION : {}),
+    }));
   }
 
+  // An exact card also decides the name and set, so picking the number first fills both in
   function pickVersion(version: CardVersion | null) {
     setPicked(version);
     setCard((current) => (version === null ? { ...current, ...NO_VERSION } : {
       ...current,
+      cardName: version.cardName,
+      setName: version.setName,
       cardNumber: version.cardNumber ?? '',
       tcgplayerId: version.tcgplayerId,
       printing: printingsOf(version)[0] ?? 'Normal',
     }));
   }
 
-  // Options for each card field, from the card catalog. useCallback so a field only searches again when the fields
-  // it depends on change
-  const searchNames = useCallback(
-    (text: string) => apiRequest<string[]>(`/api/cards/names?${new URLSearchParams({ game: card.game, q: text })}`),
-    [card.game]
-  );
+  // Options for each card field, from the card catalog, narrowed by whatever the other fields have picked.
+  // useCallback so a field only searches again when those other fields change
+  const searchNames = useCallback((text: string) => {
+    const params = new URLSearchParams({ game: card.game });
+    if (text) params.set('q', text);
+    if (card.setName) params.set('set', card.setName);
+    return apiRequest<string[]>(`/api/cards/names?${params}`);
+  }, [card.game, card.setName]);
 
-  const searchSets = useCallback(
-    (text: string) => apiRequest<CardSet[]>(`/api/cards/sets?${new URLSearchParams({ game: card.game, name: card.cardName, q: text })}`),
-    [card.game, card.cardName]
-  );
+  const searchSets = useCallback((text: string) => {
+    const params = new URLSearchParams({ game: card.game });
+    if (card.cardName) params.set('name', card.cardName);
+    if (text) params.set('q', text);
+    return apiRequest<CardSet[]>(`/api/cards/sets?${params}`);
+  }, [card.game, card.cardName]);
 
-  // A set only has a few versions of a card, so get them all and filter by what's typed here
   const searchVersions = useCallback(async (text: string) => {
-    const versions = await apiRequest<CardVersion[]>(
-      `/api/cards/versions?${new URLSearchParams({ game: card.game, name: card.cardName, set: card.setName })}`
-    );
-    const typed = text.toLowerCase();
-    return versions.filter((version) => `${versionLabel(version)} ${version.rarity ?? ''}`.toLowerCase().includes(typed));
+    const params = new URLSearchParams({ game: card.game });
+    if (card.cardName) params.set('name', card.cardName);
+    if (card.setName) params.set('set', card.setName);
+
+    // With a name and set picked there are only a few versions, so get them all and filter here,
+    // which also matches the variant and rarity ('borderless', 'secret rare'). Otherwise search by number
+    if (card.cardName && card.setName) {
+      const versions = await apiRequest<CardVersion[]>(`/api/cards/versions?${params}`);
+      const typed = text.toLowerCase();
+      return versions.filter((version) => `${versionLabel(version)} ${version.rarity ?? ''}`.toLowerCase().includes(typed));
+    }
+    if (text) params.set('q', text);
+    return apiRequest<CardVersion[]>(`/api/cards/versions?${params}`);
   }, [card.game, card.cardName, card.setName]);
 
   const isGraded = card.gradingAuthority !== 'None';
@@ -207,7 +231,7 @@ export function Editor() {
         </section>
         <form className="panel" onSubmit={save}>
           <h2 className="lg">Card Identification</h2>
-          <p className="hint" style={{ margin: 0 }}>Pick each field from its list. Only cards sold on TCGplayer can be saved.</p>
+          <p className="hint" style={{ margin: 0 }}>Start with any of name, set or number; the others only suggest what fits. Only cards sold on TCGplayer can be saved.</p>
           {scan ? (
             <p className="hint" style={{ margin: 0 }}>
               Scanned: <strong>{[scan.cardName, scan.setName, scan.cardNumber && `#${scan.cardNumber}`].filter(Boolean).join(' · ')}</strong>
@@ -224,26 +248,28 @@ export function Editor() {
                   <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
                 </span>
               </label>
-              {/* A new key empties a field, so each one starts over when a field before it changes */}
+              {/* key={card.game}: a new game empties every card field. value: picking a number fills in name and set.
+                minLength 0 lists options as soon as the field is focused, once another field has narrowed them */}
               <SearchField
                 key={card.game}
                 label="CARD NAME"
-                placeholder="e.g. Charizard ex"
-                minLength={2}
+                placeholder={card.setName ? 'Pick a card in this set' : 'e.g. Charizard ex'}
+                minLength={card.setName ? 0 : 2}
                 search={searchNames}
                 optionKey={(name) => name}
                 optionText={(name) => name}
                 renderOption={(name) => name}
                 onPick={pickName}
                 onClear={() => pickName('')}
+                value={card.cardName}
               />
             </div>
             <div className="row-2">
               <SearchField
-                key={`${card.game}|${card.cardName}`}
+                key={card.game}
                 label="EXPANSION SET"
-                placeholder={card.cardName ? 'e.g. Obsidian Flames' : 'Pick a card name first'}
-                disabled={card.cardName === ''}
+                placeholder={card.cardName ? 'Pick a set with this card' : 'e.g. Obsidian Flames'}
+                minLength={card.cardName ? 0 : 2}
                 search={searchSets}
                 optionKey={(set) => set.setName}
                 optionText={(set) => set.setName}
@@ -255,23 +281,32 @@ export function Editor() {
                 )}
                 onPick={(set) => pickSet(set.setName)}
                 onClear={() => pickSet('')}
+                value={card.setName}
               />
               <SearchField
-                key={`${card.game}|${card.cardName}|${card.setName}`}
+                key={card.game}
                 label="CARD NUMBER"
-                placeholder={card.setName ? 'e.g. 125/197' : 'Pick a set first'}
-                disabled={card.setName === ''}
+                placeholder="e.g. 125/197"
+                minLength={card.cardName || card.setName ? 0 : 1}
                 search={searchVersions}
                 optionKey={(version) => version.tcgplayerId}
                 optionText={versionLabel}
                 renderOption={(version) => (
                   <>
                     {version.imageUrl ? <img src={version.imageUrl} alt="" loading="lazy" /> : null}
-                    <span>{versionLabel(version)}<small>{version.rarity ?? 'Unknown rarity'}</small></span>
+                    <span>
+                      {versionLabel(version)}
+                      {/* Name and set too, unless both are already picked */}
+                      <small>
+                        {[card.cardName && card.setName ? null : `${version.cardName} · ${version.setName}`, version.rarity ?? 'Unknown rarity']
+                          .filter(Boolean).join(' · ')}
+                      </small>
+                    </span>
                   </>
                 )}
                 onPick={pickVersion}
                 onClear={() => pickVersion(null)}
+                value={picked ? versionLabel(picked) : ''}
               />
             </div>
             <label className="field">PRINTING

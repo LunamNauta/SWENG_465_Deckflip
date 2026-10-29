@@ -15,11 +15,14 @@ interface SearchFieldProps<T> {
   renderOption: (option: T) => ReactNode; // How the option looks in the list
   onPick: (option: T) => void;
   onClear: () => void; // The user edited the text after picking, so the pick no longer counts
+  // The picked text, set by the parent. Changing it fills or empties the field from outside,
+  // e.g. picking a card number fills in the name and set fields. Leave it out to let the field manage itself
+  value?: string;
 }
 
-// To empty the field (e.g. when an earlier field changes), give it a new key so it starts over
+// To start over completely (e.g. when the game changes), give the field a new key
 export function SearchField<T>({ label, placeholder, disabled = false, minLength = 0, search, optionKey, optionText,
-  renderOption, onPick, onClear }: SearchFieldProps<T>) {
+  renderOption, onPick, onClear, value }: SearchFieldProps<T>) {
   const id = useId();
   const [text, setText] = useState(''); // What's in the input
   const [picked, setPicked] = useState(''); // optionText of the picked option, '' if nothing is picked
@@ -29,6 +32,14 @@ export function SearchField<T>({ label, placeholder, disabled = false, minLength
   const [status, setStatus] = useState<Status>('idle');
 
   const tooShort = text.trim().length < minLength;
+
+  // The parent changed the picked value (filled it in, or emptied it). Only when it differs from this field's own pick,
+  // so a pick made here, or the user typing after a pick, is never overwritten
+  useEffect(() => {
+    if (value === undefined || value === picked) return;
+    setText(value);
+    setPicked(value);
+  }, [value]); // eslint-disable-line react-hooks/exhaustive-deps -- only react to the parent's value, not to picked
 
   // Search a moment after the user stops typing, so every keystroke doesn't send a request
   useEffect(() => {

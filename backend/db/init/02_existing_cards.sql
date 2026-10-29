@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS existing_cards (
 
 -- Name field: fuzzy search over card names
 CREATE INDEX IF NOT EXISTS existing_cards_card_name_trgm ON existing_cards USING GIN (card_name gin_trgm_ops);
+-- Set search when no card name is picked yet (the Editor's fields can be filled in any order)
+CREATE INDEX IF NOT EXISTS existing_cards_set_name_trgm ON existing_cards USING GIN (set_name gin_trgm_ops);
 
 -- Set and number fields: every version of a picked card, then every card in a picked set
 CREATE INDEX IF NOT EXISTS existing_cards_lookup ON existing_cards (game, card_name, set_name);

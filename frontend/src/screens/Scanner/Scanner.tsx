@@ -122,7 +122,7 @@ export function Scanner() {
       }
     };
 
-//        startCamera();
+    startCamera();
 
     return () => {
       cancelled = true;

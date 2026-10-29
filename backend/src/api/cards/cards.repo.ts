@@ -60,9 +60,12 @@ export interface CardSet {
   versions: number; // How many versions of the card the set has
 }
 
-// An exact card in the Editor's number field. Picking one gives the draft its tcgplayerId
+// An exact card in the Editor's number field. Picking one gives the draft its tcgplayerId,
+// and its cardName and setName fill in those fields if the user picked the number first
 export interface CardVersion {
   tcgplayerId: number;
+  cardName: string;
+  setName: string;
   cardNumber: string | null;
   variant: string | null;
   rarity: string | null;
@@ -71,29 +74,36 @@ export interface CardVersion {
   fullName: string;
 }
 
-// Name field: up to 20 card names that fuzzy match what the user typed. `<%` uses the 0.4 threshold set in db.ts
-export async function db_search_card_names(game: ExistingCard['game'], text: string): Promise<string[]> {
-  // Names that start with the typed text come first, then the closest overall matches.
-  // \ % and _ are escaped so ILIKE matches them literally
-  const startsWith = `${text.replace(/[\\%_]/g, '\\$&')}%`;
+// The Editor's name, set and number fields can be filled in any order. Each search below takes whatever the user
+// already picked in the other fields as optional filters (null = not picked yet), so its options always fit them.
 
+// \ % and _ escaped, so ILIKE matches what the user typed literally
+function like_prefix(text: string): string {
+  return `${text.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+// Name field: card names. text = what the user typed (fuzzy, `<%` uses the 0.4 threshold set in db.ts), up to 50,
+// names that start with the typed text first. Without text (only a set is picked), up to 300 names in the set A-Z
+export async function db_search_card_names(game: ExistingCard['game'], text: string | null, setName: string | null): Promise<string[]> {
   const rows = await query<{ card_name: string }>(
     `SELECT card_name FROM existing_cards
-     WHERE game = $1 AND $2 <% card_name
+     WHERE game = $1 AND ($2::text IS NULL OR $2 <% card_name) AND ($4::text IS NULL OR set_name = $4)
      GROUP BY card_name
-     ORDER BY card_name ILIKE $3 DESC, similarity($2, card_name) DESC, card_name
-     LIMIT 20`,
-    [game, text, startsWith]
+     ORDER BY coalesce(card_name ILIKE $3, false) DESC, similarity(coalesce($2, ''), card_name) DESC, card_name
+     LIMIT $5`,
+    [game, text, text === null ? null : like_prefix(text), setName, text === null ? 300 : 50]
   );
   return rows.map((row) => row.card_name);
 }
 
-// Set field: the sets that have this card, newest first. text (what the user typed, or null) narrows them down
-export async function db_get_card_sets(game: ExistingCard['game'], cardName: string, text: string | null): Promise<CardSet[]> {
+// Set field: up to 50 sets, newest first. Narrowed by the picked card name and/or what the user typed
+// (fuzzy on the name, or an exact set code like 'obf')
+export async function db_get_card_sets(game: ExistingCard['game'], cardName: string | null, text: string | null): Promise<CardSet[]> {
   return await query<CardSet>(
     `SELECT set_name AS "setName", set_code AS "setCode", count(*)::int AS versions
      FROM existing_cards
-     WHERE game = $1 AND card_name = $2 AND ($3::text IS NULL OR $3 <% set_name OR lower(set_code) = lower($3))
+     WHERE game = $1 AND ($2::text IS NULL OR card_name = $2)
+      AND ($3::text IS NULL OR $3 <% set_name OR lower(set_code) = lower($3))
      GROUP BY set_name, set_code
      -- Typing a set code exactly ('obf') puts that set first. TCGplayer ids go up over time, so a higher id = newer set
      ORDER BY coalesce(lower(set_code) = lower($3), false) DESC, word_similarity(coalesce($3, ''), set_name) DESC,
@@ -103,15 +113,24 @@ export async function db_get_card_sets(game: ExistingCard['game'], cardName: str
   );
 }
 
-// Number field: every version of the card in one set, in collector number order
-export async function db_get_card_versions(game: ExistingCard['game'], cardName: string, setName: string): Promise<CardVersion[]> {
+// Number field: up to 100 exact cards, narrowed by the picked name and/or set and/or the typed number.
+// '4' and '004' both match '004/102', since TCGplayer pads some numbers with zeros
+export async function db_get_card_versions(
+  game: ExistingCard['game'],
+  cardName: string | null,
+  setName: string | null,
+  numberText: string | null,
+): Promise<CardVersion[]> {
+  const numberPrefix = numberText === null ? null : like_prefix(numberText.replace(/^0+(?=\d)/, ''));
   return await query<CardVersion>(
-    `SELECT tcgplayer_id AS "tcgplayerId", card_number AS "cardNumber", variant, rarity, printings,
-            image_url AS "imageUrl", full_name AS "fullName"
+    `SELECT tcgplayer_id AS "tcgplayerId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber",
+        variant, rarity, printings, image_url AS "imageUrl", full_name AS "fullName"
      FROM existing_cards
-     WHERE game = $1 AND card_name = $2 AND set_name = $3
+     WHERE game = $1 AND ($2::text IS NULL OR card_name = $2) AND ($3::text IS NULL OR set_name = $3)
+      AND ($4::text IS NULL OR ltrim(card_number, '0') ILIKE $4)
      -- length() first so '36' comes before '183'. Cards without a number go last
-     ORDER BY card_number IS NULL, length(card_number), card_number, variant NULLS FIRST`,
-    [game, cardName, setName]
+     ORDER BY card_number IS NULL, length(card_number), card_number, card_name, set_name, variant NULLS FIRST
+     LIMIT 100`,
+    [game, cardName, setName, numberPrefix]
   );
 }

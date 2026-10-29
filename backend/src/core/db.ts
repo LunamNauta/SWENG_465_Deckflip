@@ -76,6 +76,8 @@ export async function initDatabase(): Promise<void> {
       PRIMARY KEY (tcgplayer_id, printing)
     );
   `;
+  // The Editor can search sets before a card name is picked. Without this, that search reads every card (~300 ms)
+  const createSetNameIndexQuery = `CREATE INDEX IF NOT EXISTS existing_cards_set_name_trgm ON existing_cards USING GIN (set_name gin_trgm_ops);`;
   try {
     await query(createUsersTableQuery);
     await query(createRefreshTokensTableQuery);
@@ -83,6 +85,7 @@ export async function initDatabase(): Promise<void> {
     await query(addDraftCardsightIdQuery);
     await query(createCardPriceDaysQuery);
     await query(createCardPriceFetchesQuery);
+    await query(createSetNameIndexQuery);
     console.log('Database tables verified/initialized successfully.');
   }
   catch (err) {
