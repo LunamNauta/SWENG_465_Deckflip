@@ -1,13 +1,14 @@
 // Editor screen: the form for a card's details. The card is picked from TCGplayer's catalog (name -> set -> number),
 // then saved as a draft or sent to Pricing
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { useNavigate } from 'react-router';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { useUi } from '../../GlobalComponents/UiContext';
+import { useLocation, useNavigate } from 'react-router';
+import { PageHeader } from '../../components/PageHeader';
+import { useUi } from '../../components/UiContext';
 import { apiRequest } from '../../api/apiHelper';
 import type { CardSet, CardVersion } from '../../types/cards';
 import type { Condition, DraftInput, Game, GradingAuthority } from '../../types/drafts';
+import type { ScannedCard } from '../../types/scanner';
 import { errorMessage } from '../../util/errorHelpers';
 import { SearchField } from './components/SearchField';
 
@@ -31,6 +32,7 @@ const EMPTY_CARD: DraftInput = {
   cardName: '',
   setName: '',
   ...NO_VERSION,
+  cardsightId: null,
   condition: 'Near Mint',
   language: 'English',
   gradingAuthority: 'None',
@@ -52,6 +54,31 @@ function printingsOf(version: CardVersion): string[] {
   return version.printings.length > 0 ? version.printings : ['Normal'];
 }
 
+// The card Scanner sent with navigate('/editor', { state: { scan } }), or null if it was typed in
+function readScan(state: unknown): ScannedCard | null {
+  if (typeof state !== 'object' || state === null || !('scan' in state)) return null;
+  const scan = state.scan as ScannedCard | null;
+  return scan && typeof scan.cardsightId === 'string' && typeof scan.cardName === 'string' ? scan : null;
+}
+
+// Lowercase letters and digits only. Sets also drop a code prefix and the word 'Set' ('SWSH07: Evolving Skies', 'Base Set')
+const simplify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+const simplifySet = (set: string) => simplify(set.slice(set.indexOf(':') + 1).replace(/\bset\b/gi, ''));
+const simplifyNumber = (number: string) => simplify(number.split('/')[0] ?? '').replace(/^0+(?=\d)/, '');
+
+// True if the card picked in the form is the one that was scanned, so CardSight's id belongs to it.
+// CardSight and TCGplayer write sets and numbers differently ('Base' vs 'Base Set', '4' vs '4/102')
+function matchesScan(card: DraftInput, scan: ScannedCard): boolean {
+  if (scan.game !== null && scan.game !== card.game) return false;
+  if (simplify(card.cardName) !== simplify(scan.cardName)) return false;
+  if (scan.setName && card.setName) {
+    const picked = simplifySet(card.setName);
+    const scanned = simplifySet(scan.setName);
+    if (!picked.includes(scanned) && !scanned.includes(picked)) return false;
+  }
+  return !scan.cardNumber || !card.cardNumber || simplifyNumber(card.cardNumber) === simplifyNumber(scan.cardNumber);
+}
+
 // TCGplayer's 400px wide image instead of the 200px one, so the preview isn't blurry
 function largeImage(imageUrl: string): string {
   return imageUrl.replace('_200w.', '_400w.');
@@ -63,8 +90,12 @@ function largeImage(imageUrl: string): string {
 
 export function Editor() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useUi();
-  const [card, setCard] = useState<DraftInput>(EMPTY_CARD);
+  // Only re-read when the history entry changes
+  const scan = useMemo(() => readScan(location.state), [location.state]);
+  // A scan picks the game. The user still picks the exact card below, since drafts need TCGplayer's id
+  const [card, setCard] = useState<DraftInput>(() => ({ ...EMPTY_CARD, game: scan?.game ?? EMPTY_CARD.game }));
   const [picked, setPicked] = useState<CardVersion | null>(null); // The exact card picked in the number field
   const [saving, setSaving] = useState(false);
 
@@ -130,13 +161,16 @@ export function Editor() {
 
   const isGraded = card.gradingAuthority !== 'None';
 
+  // What gets saved and priced. CardSight's id is only kept while the picked card is the scanned one
+  const cardToSend: DraftInput = { ...card, cardsightId: scan && matchesScan(card, scan) ? scan.cardsightId : null };
+
   // Send the card to the backend to save it as a draft
   async function save(event: FormEvent) {
     event.preventDefault();
     setSaving(true);
 
     try {
-      await apiRequest('/api/drafts/addDraft', 'POST', { 'Content-Type': 'application/json' }, card);
+      await apiRequest('/api/drafts/addDraft', 'POST', { 'Content-Type': 'application/json' }, cardToSend);
       toast('Draft saved.');
       setCard(EMPTY_CARD);
       setPicked(null);
@@ -174,6 +208,11 @@ export function Editor() {
         <form className="panel" onSubmit={save}>
           <h2 className="lg">Card Identification</h2>
           <p className="hint" style={{ margin: 0 }}>Pick each field from its list. Only cards sold on TCGplayer can be saved.</p>
+          {scan ? (
+            <p className="hint" style={{ margin: 0 }}>
+              Scanned: <strong>{[scan.cardName, scan.setName, scan.cardNumber && `#${scan.cardNumber}`].filter(Boolean).join(' · ')}</strong>
+            </p>
+          ) : null}
           <div className="stack">
             <div className="row-2">
               <label className="field">GAME
@@ -303,7 +342,7 @@ export function Editor() {
             {/* Strict: nothing can be saved or priced until an exact card is picked */}
             <div className="group">
               <button className="btn" type="submit" disabled={saving || picked === null}>{saving ? 'Saving…' : 'Save Draft'}</button>
-              <button className="btn btn-primary" type="button" disabled={picked === null} onClick={() => navigate('/pricing', { state: { card } })}>
+              <button className="btn btn-primary" type="button" disabled={picked === null} onClick={() => navigate('/pricing', { state: { card: cardToSend } })}>
                 Proceed to Pricing
               </button>
             </div>

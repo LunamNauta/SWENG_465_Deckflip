@@ -3,16 +3,11 @@ import { useEffect, useState, useRef } from 'react';
 import type { ChangeEvent } from 'react';
 import { useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { useUi } from '../../GlobalComponents/UiContext';
+import { PageHeader } from '../../components/PageHeader';
+import { useUi } from '../../components/UiContext';
+import type { IdentifyResponse, ScannedCard } from '../../types/scanner';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-
-interface IdentifyResponse {
-  success?: boolean;
-  detectedCount?: number;
-  detections?: unknown[];
-}
 
 // The identify endpoint accepts a JPEG body. Other image types are drawn to a canvas and encoded as JPEG.
 function imageFileToJpeg(file: File): Promise<Blob> {
@@ -46,11 +41,32 @@ function imageFileToJpeg(file: File): Promise<Blob> {
   });
 }
 
+// CardSight's attributes start with the game, e.g. 'pokemon-holo-rare' or 'mtg-rare'
+function gameOf(attributes: string[] = []): ScannedCard['game'] {
+  if (attributes.some((attribute) => attribute.startsWith('pokemon-'))) return 'Pokemon';
+  if (attributes.some((attribute) => attribute.startsWith('mtg-'))) return 'Magic';
+  return null;
+}
+
+// The best match from the identify response, or null if CardSight didn't recognize a card
+function readScan(data: IdentifyResponse): ScannedCard | null {
+  const card = data.detections?.[0]?.card;
+  if (!card?.id || !card.name) return null;
+  return {
+    cardsightId: card.id,
+    game: gameOf(card.attributes),
+    cardName: card.name,
+    setName: card.releaseName ?? '',
+    cardNumber: card.number ?? '',
+  };
+}
+
 export function Scanner() {
   const navigate = useNavigate();
   const { toast } = useUi();
 
   const [captured, setCaptured] = useState(false);
+  const [scan, setScan] = useState<ScannedCard | null>(null); // Sent to Editor so Pricing can use CardSight's id
   const [cameraReady, setCameraReady] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [uploadPreview, setUploadPreview] = useState<string | null>(null);
@@ -106,7 +122,7 @@ export function Scanner() {
       }
     };
 
-    startCamera();
+//        startCamera();
 
     return () => {
       cancelled = true;
@@ -129,11 +145,11 @@ export function Scanner() {
     if (!captured) return;
 
     const timer = window.setTimeout(() => {
-      navigate('/editor');
+      navigate('/editor', { state: { scan } });
     }, 700);
 
     return () => window.clearTimeout(timer);
-  }, [captured, navigate]);
+  }, [captured, scan, navigate]);
 
   async function identifyImage(blob: Blob): Promise<boolean> {
     if (blob.size > MAX_IMAGE_BYTES) {
@@ -156,6 +172,12 @@ export function Scanner() {
         return false;
       }
       console.log('Card identification result:', data);
+
+      // Send CardSight's match to the Editor. If it didn't recognize the card, the Editor starts empty
+      const scanned = readScan(data);
+      if (!scanned) toast('Could not recognize the card. Enter it in the Editor.');
+      setScan(scanned);
+
       setCaptured(true);
       return true;
     } catch (error) {

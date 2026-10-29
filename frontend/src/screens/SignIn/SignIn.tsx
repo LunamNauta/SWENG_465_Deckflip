@@ -2,9 +2,9 @@
 import { useState, useRef } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
-import { useAuth } from '../../GlobalComponents/RouteGuards/AuthContext';
+import { useAuth } from '../../auth/AuthContext';
 import type { AuthResponse } from '../../types/users';
-import { ThemeToggle } from '../../GlobalComponents/ThemeToggle';
+import { ThemeToggle } from '../../components/ThemeToggle';
 import { errorMessage } from '../../util/errorHelpers';
 
 export function SignIn() {

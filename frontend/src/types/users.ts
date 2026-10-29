@@ -1,4 +1,4 @@
-// Shapes the backend's /api/users endpoints send (see backend/src/users/users.controller.ts)
+// Shapes the backend's /api/users endpoints send (see backend/src/api/users/users.controller.ts)
 
 // A user, without their password hash
 export interface User {

@@ -22,14 +22,16 @@ Make sure Docker is running (Docker Desktop open, or the `docker` service starte
    ```
    On Windows Command Prompt use `copy backend\.env.example backend\.env`.
 
-3. **Fill in `backend/.env`.** The values are up to you — they're used to create your own local database:
+3. **Fill in `backend/.env`.** Every key is explained in `backend/.env.example`:
    ```env
    POSTGRES_USER=deckflip
    POSTGRES_PASSWORD=anything-you-want
    POSTGRES_DB=deckflip
    POSTGRES_PORT=5432
 
-   TCGAPI_DEV_KEY=your-key-here
+   JWT_SECRET=any-long-random-string   # required, the server won't start without it
+   TCGAPI_DEV_KEY=your-key-here        # TCGplayer prices
+   CARDSIGHT_AI_KEY=your-key-here      # card scanning and eBay prices
    ```
    `backend/.env` is gitignored — never commit it.
 
@@ -75,89 +77,120 @@ The database container keeps running in the background until you stop it or shut
 | `npm run db:psql` | Open a SQL prompt in the database |
 | `npm run db:logs` | Follow the database logs (Ctrl+C to exit) |
 
-## Backend structure
+## Project structure
 
-The backend is organized **by resource**: each group of related routes (users, market, storefronts, …) gets its own folder in `backend/src/`, and that folder holds everything for that resource.
+### How a request flows
 
 ```
-backend/src/
-  server.ts              # creates the Express app and mounts each resource's routes
-  db.ts                  # Postgres connection + query() helper, shared by every repo
-  users/
-    users.routes.ts      # route definitions (URL + HTTP method → controller function)
-    users.controller.ts  # request handling: read req, call repo/APIs, send res
-    users.repo.ts        # SQL queries for this resource
-  market/
-    market.routes.ts
-    market.controller.ts
-    market.repo.ts
-  externalApis/
-    tcgapi-dev.ts        # client code for third-party APIs (no routes)
+ React screen              Express backend                                      Data
+ (frontend/src/screens)    (backend/src)
+
+ Pricing.tsx ── apiRequest ──▶ market.routes ─▶ market.controller ─▶ market.service ─▶ market.repo ─▶ Postgres
+   │  (api/apiHelper.ts)       (URL + login)    (check req,         (logic, e.g.        (SQL)
+   │                                             send res)           caching)
+   │                                                    │
+   │                                                    └──────────▶ integrations/ ─────▶ TCGAPI, CardSight
+   ◀──────────── JSON in the shape of core/market-data.ts ──────────┘
 ```
 
-### What goes in each file
+Every resource in `api/` follows the same path. Not every one needs every layer: most have no service, and only market and scanner call integrations.
+
+### Backend (`backend/src/`)
+
+Four folders, each holding one kind of code:
+
+```
+server.ts             starts Express, registers every resource's routes, serves the built frontend in production
+
+api/                  every resource. Each folder has the same files: routes, controller, (service), repo
+  users/                accounts, sign in, refresh and logout          /api/users/*
+  cards/                Editor's card search over existing_cards       /api/cards/*
+  drafts/               cards saved from the Editor                    /api/drafts/*
+  inventories/          cards a user owns                              /api/inventory/*
+  market/               TCGplayer and eBay prices, price trends        /api/market/*
+                          market.service.ts: eBay caching, portfolio totals and top movers
+                          price-history.ts: daily TCGplayer prices, fetched at most once a day per card
+  analytics/            Analytics screen totals                        /api/analytics/*
+  stripe/               checkout, invoices, payment webhook            /api/stripe/*
+  scanner/              identify a card from a photo                   /api/external/cardsight-identify-card
+
+core/                 support code every resource uses
+  config.ts             every backend/.env value, loaded once. Import config, never read process.env
+  db.ts                 Postgres pool + query(). initDatabase() adds tables/columns db/init/*.sql may not have
+  auth.middleware.ts    requireAuth: checks 'Authorization: Bearer <token>', sets res.locals.userId
+  openapi.ts            Swagger UI at /api/docs, from backend/openapi.yaml
+  games.ts              GAMES list and Game type ('Pokemon' | 'Magic')
+  validation.ts         is_uuid, is_filled, query_text for checking req.query / req.body
+  market-data.ts        MarketData, the one shape every marketplace's prices are turned into
+
+integrations/         clients for other companies' APIs. Plain functions, no routes
+  tcgapi-dev.ts         TCGplayer prices             100 requests / day
+  tcgcsv.ts             TCGplayer's full catalog     used only by scripts/import-cards.ts
+  cardsight/            CardSight AI                 750 requests / month
+    client.ts             shared request helper and API key
+    identify.ts           card scanning
+    ebay.ts               eBay prices
+  stripe.ts             Stripe payments client
+
+scripts/              run from the command line, not by requests
+  import-cards.ts       npm run cards:import, fills existing_cards from tcgcsv.com
+```
+
+To find something: **a URL** → `api/`. **Something every resource uses** → `core/`. **A call to another company** → `integrations/`. **A one-off command** → `scripts/`.
+
+#### What goes in each file
 
 | File | Job | Knows about `req`/`res`? | Talks to the database? |
 |---|---|---|---|
-| `<resource>.routes.ts` | Defines the URLs for this resource and which controller function handles each one. No logic. | No | No |
-| `<resource>.controller.ts` | Validates input, calls repo functions and/or external APIs, decides the status code and response. | **Yes** | Only through the repo |
-| `<resource>.repo.ts` | One function per query, using `query()` from `db.ts`. Returns plain typed data. | No | **Yes** |
+| `<resource>.routes.ts` | URLs for the resource, which controller handles each, and `requireAuth` where a login is needed. No logic | No | No |
+| `<resource>.controller.ts` | Checks input, calls the service/repo/external API, picks the status code and response | **Yes** | Only through a repo |
+| `<resource>.service.ts` | Logic worth keeping out of the controller (combining sources, caching). Optional | No | Only through a repo |
+| `<resource>.repo.ts` | One function per query, using `query()` from `db.ts`. Returns plain typed data | No | **Yes** |
+| `integrations/*.ts` | Calls one outside API and returns typed data. Never registers routes | No | No |
 
-A request flows **routes → controller → repo → database**, and the result comes back the same way.
+### Where the data lives
 
-Not every resource needs all three files. For example, a resource that only calls external APIs has no repo.
+| Data | Where | Written by | Read by |
+|---|---|---|---|
+| Users, refresh tokens | `users`, `refresh_tokens` tables | `api/users/` | `api/users/`, `core/auth.middleware.ts` |
+| Card catalog | `existing_cards` table | `npm run cards:import` | Editor search (`api/cards/`), drafts |
+| Drafts | `drafts` table | Editor → `api/drafts/` | Drafts screen |
+| Inventories | `inventories` table | `api/inventories/` | not used by a screen yet (the Inventory screen lists drafts) |
+| Saved eBay prices | `market_data_cache` table | `api/market/market.service.ts` | same, kept 1 day |
+| Daily TCGplayer prices | `card_price_days`, `card_price_fetches` tables | `api/market/price-history.ts` | Analytics and Inventory charts |
+| TCGplayer prices | TCGAPI.dev, live | — | `api/market/` |
+| Payments | Stripe, live | — | `api/stripe/` |
+| eBay prices, card scans | CardSight AI, live | — | `api/market/`, `api/scanner/` |
+| Session tokens | browser storage (`frontend/src/auth/session.ts`) | sign in | every API request |
+| Theme, profile photo | browser localStorage (`frontend/src/util/`) | Profile, theme toggle | same browser only |
 
-### Example
+### Frontend (`frontend/src/`)
 
-```ts
-// users/users.repo.ts
-import { query } from '../db.ts';
-
-export async function findUserById(id: number) {
-  const [user] = await query<User>('SELECT id, username, email FROM users WHERE id = $1', [id]);
-  return user;
-}
+```
+main.tsx, App.tsx   entry point; App lists every route
+api/apiHelper.ts    apiRequest(): every backend call. Adds the token, refreshes it on a 401, throws ApiError
+auth/               session.ts (where tokens are kept), AuthContext (signed in?), RequireAuth (route guard)
+components/         shared UI: AppLayout, Sidebar, PageHeader, ThemeToggle, UiContext (toasts), TrendChart
+screens/<Name>/     one folder per screen, with its own components/ if it needs them
+types/              shapes the backend sends and receives. Each says which backend file it mirrors
+util/               small helpers: money(), errorMessage(), theme, profile photo
+styles/app.css      all styles
 ```
 
-```ts
-// users/users.controller.ts
-import type { Request, Response } from 'express';
-import { findUserById } from './users.repo.ts';
-
-export async function getUser(req: Request, res: Response) {
-  const user = await findUserById(Number(req.params.id));
-  if (!user) {
-    res.status(404).json({ error: 'User not found' });
-    return;
-  }
-  res.status(200).json(user);
-}
-```
-
-```ts
-// users/users.routes.ts
-import { Router } from 'express';
-import { getUser } from './users.controller.ts';
-
-export const usersRouter = Router();
-usersRouter.get('/:id', getUser);
-```
-
-```ts
-// server.ts
-import { usersRouter } from './users/users.routes.ts';
-
-app.use('/api/users', usersRouter);   // → GET /api/users/:id
-```
+Hardcoded placeholder data is marked with `MOCK DATA:` comments. Search for it to see what isn't wired to the backend yet.
 
 ### Rules of thumb
 
 - **Name files `<resource>.<role>.ts`** (for example `users.repo.ts`, not `repo.ts`). Then editor tabs and file search stay readable.
+- **Backend functions are `snake_case`** (`get_drafts`, `db_create_draft`); **frontend functions are `camelCase`** (`readCard`, `apiRequest`). Database columns are `snake_case`, JSON sent to the frontend is `camelCase`, and controllers convert between them.
 - **Always use parameterized queries** (`$1`, `$2`, …) in repos. Never build SQL by concatenating user input.
-- **Sharing between resources:** a controller may import another resource's **repo** (for example, `listings.controller.ts` calling `findUserById` from `users.repo.ts`). Don't import another resource's controller or routes.
-- **The resource that owns a table owns its queries.** If a query joins several tables, it goes in the resource whose data it mainly returns. For example, "listings with their seller's username" goes in `listings.repo.ts`.
-- **External APIs** live in `externalApis/` as plain functions that fetch and return typed data. Controllers call them the same way they call a repo. Routes for them go in the resource folder that uses them (for example, card price lookups go in `market/`).
-- **Code that belongs to no single resource** (DB connection, auth middleware, shared helpers) stays at the top level of `src/` or in its own folder (like `auth/`).
+- **Sharing between resources:** a controller or service may import another resource's **repo** (for example, `drafts.controller.ts` calls `db_get_existing_card` from `cards.repo.ts`). Don't import another resource's controller or routes. Code several resources need goes in `core/`.
+- **The resource that owns a table owns its queries.** If a query joins several tables, it goes in the resource whose data it mainly returns.
+- **Other companies' APIs** live in `integrations/` as plain functions. Their routes go in the resource that uses them (prices in `api/market/`, scanning in `api/scanner/`). Paid or limited APIs should be cached; see `api/market/market.service.ts`.
+- **Command-line jobs** go in `scripts/` with an npm script in `backend/package.json`, like `cards:import`.
+- **Settings** come from `core/config.ts`. To add one, add it to `core/config.ts` and `backend/.env.example`.
+- **Every file starts with a comment** saying what it's for and where its data comes from and goes.
+- **Shapes shared with the frontend** (`MarketData`, drafts) are copied in `frontend/src/types/`. Change both together.
 
 ## How the database works
 
@@ -169,7 +202,7 @@ app.use('/api/users', usersRouter);   // → GET /api/users/:id
 
 ### Changing the schema or mock data
 
-SQL files in `backend/db/init/` run **only when the database is first created**, in **alphabetical order** — that's why they're numbered (`01_schema.sql` must run before `02_mockData.sql`). Name new files with the next number.
+SQL files in `backend/db/init/` run **only when the database is first created**, in **alphabetical order** — that's why they're numbered (`01_schema.sql` creates the tables before `02_existing_cards.sql` and `99_mockData.sql` use them). Name new files with the next number.
 
 After editing them, rebuild your database (this wipes your local data):
 

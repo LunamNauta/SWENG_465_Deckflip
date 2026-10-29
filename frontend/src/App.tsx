@@ -1,9 +1,9 @@
 // Root component of the frontend: the app-wide providers and every route in one flat list
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
-import { AuthProvider } from './GlobalComponents/RouteGuards/AuthContext';
-import { RequireAuth } from './GlobalComponents/RouteGuards/RequireAuth';
-import { UiProvider } from './GlobalComponents/UiContext';
-import { AppLayout } from './GlobalComponents/AppLayout';
+import { AuthProvider } from './auth/AuthContext';
+import { RequireAuth } from './auth/RequireAuth';
+import { UiProvider } from './components/UiContext';
+import { AppLayout } from './components/AppLayout';
 import { SignIn } from './screens/SignIn/SignIn';
 import { SignUp } from './screens/SignUp/SignUp';
 import { Overview } from './screens/Overview/Overview';

@@ -1,4 +1,4 @@
-// Shapes the backend's /api/market endpoints send (see backend/src/external/marketplaces/types.ts)
+// Shapes the backend's /api/market endpoints send. Copy of backend/src/core/market-data.ts; keep the two in sync
 
 export type MarketplaceName = 'TCGplayer' | 'eBay' | 'CardMarket';
 

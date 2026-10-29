@@ -1,11 +1,12 @@
+// Profile screen: the signed-in user's details and profile photo. The photo is only saved in this browser (util/avatar.tsx)
 import { useRef, useState } from 'react';
 import type { ChangeEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { AvatarFace, clearAvatar, saveAvatar, useAvatar } from '../../avatar';
+import { AvatarFace, clearAvatar, saveAvatar, useAvatar } from '../../util/avatar';
 import { PhotoAdjust } from './PhotoAdjust';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { useUi } from '../../GlobalComponents/UiContext';
-import { readSessionUser, splitName } from '../../session';
+import { PageHeader } from '../../components/PageHeader';
+import { useUi } from '../../components/UiContext';
+import { readSessionUser, splitName } from '../../auth/session';
 
 export function Profile() {
   const navigate = useNavigate();

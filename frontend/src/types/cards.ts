@@ -1,4 +1,4 @@
-// Shapes the backend's /api/cards endpoints send (see backend/src/cards/cards.repo.ts). GET /api/cards/names sends string[]
+// Shapes the backend's /api/cards endpoints send (see backend/src/api/cards/cards.repo.ts). GET /api/cards/names sends string[]
 
 // GET /api/cards/sets: a set that has the picked card
 export interface CardSet {

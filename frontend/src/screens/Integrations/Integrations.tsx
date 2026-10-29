@@ -1,7 +1,7 @@
 // Integrations screen (hidden for now): connect marketplace storefronts (placeholder data for now)
 import { useState } from 'react';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { useUi } from '../../GlobalComponents/UiContext';
+import { PageHeader } from '../../components/PageHeader';
+import { useUi } from '../../components/UiContext';
 
 type Connection = 'disconnected' | 'connected' | 'failed';
 
@@ -13,6 +13,7 @@ interface Platform {
   status: Connection;
 }
 
+// MOCK DATA: made-up connection states. Nothing connects to a storefront yet
 const INITIAL_PLATFORMS: Platform[] = [
   { name: 'CardMarket', blurb: 'Expand listings across Europe', logo: '/assets/cardmarket.png', markClass: 'mark', status: 'disconnected' },
   { name: 'eBay', blurb: 'Sync auctions and Buy It Now listings', logo: '/assets/ebay.png', markClass: 'mark ebay', status: 'connected' },

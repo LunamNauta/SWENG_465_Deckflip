@@ -1,6 +1,7 @@
+// Light / dark switch. The choice is saved by util/theme.ts; the 'deckflip-theme' event keeps every toggle in sync
 import { useEffect, useState } from 'react';
-import { applyTheme, readTheme } from '../theme';
-import type { Theme } from '../theme';
+import { applyTheme, readTheme } from '../util/theme';
+import type { Theme } from '../util/theme';
 
 export function ThemeToggle() {
   const [theme, setTheme] = useState<Theme>(readTheme);

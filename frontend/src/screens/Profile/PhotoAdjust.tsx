@@ -1,6 +1,7 @@
+// Profile photo cropper: drag and zoom the picked image inside a circle, then save it as a small JPEG (util/avatar.tsx)
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
-import { cropAvatar } from '../../avatar';
+import { cropAvatar } from '../../util/avatar';
 
 const FRAME = 280;
 const MIN_ZOOM = 1;

@@ -1,5 +1,7 @@
+// Profile photos. Saved in this browser's localStorage per user ('deckflip-avatar:<userId>'), never sent to the backend.
+// The 'deckflip-avatar' event updates every <AvatarFace> on screen when the photo changes
 import { useEffect, useState } from 'react';
-import { initials } from './session';
+import { initials } from '../auth/session';
 
 const avatarKey = (userId: number) => `deckflip-avatar:${userId}`;
 

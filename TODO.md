@@ -66,7 +66,7 @@ Right now the only way to get a new table is `db:reset`, which wipes everything 
 
 Right now loading is shown as plain text ("Loading drafts…", "Saving…") or not at all.
 
-- [ ] Make a shared `Spinner` component (in `GlobalComponents/`) and CSS in `app.css`, so every screen looks the same.
+- [ ] Make a shared `Spinner` component (in `components/`) and CSS in `app.css`, so every screen looks the same.
 - [ ] **App start:** `RequireAuth` renders nothing while it checks the saved token. Show a full-page spinner instead of a blank screen.
 - [ ] **Drafts:** swap "Loading drafts…" for the spinner. The delete button has no loading state, so disable it and show a spinner while the request runs.
 - [ ] **Editor:** add a spinner to the Save Draft button, and in `SearchField`'s dropdown while it's "Searching…".

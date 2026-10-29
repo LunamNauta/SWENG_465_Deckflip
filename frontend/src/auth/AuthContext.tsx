@@ -1,9 +1,9 @@
 // Tracks whether the user is signed in, and checks the saved token with the backend once on load
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { restoreSession, revokeRefreshToken } from '../../api/apiHelper';
-import { clearSession, hasSession, readRefreshToken, saveSession } from '../../session';
-import type { AuthResponse } from '../../types/users';
+import { restoreSession, revokeRefreshToken } from '../api/apiHelper';
+import { clearSession, hasSession, readRefreshToken, saveSession } from './session';
+import type { AuthResponse } from '../types/users';
 
 interface AuthValue {
   isAuthenticated: boolean;

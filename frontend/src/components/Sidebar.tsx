@@ -1,7 +1,7 @@
 // Left-hand navigation for the logged-in pages. Highlights the item for the current page
 import { useLocation, useNavigate } from 'react-router';
-import { AvatarFace } from '../avatar';
-import { readSessionUser } from '../session';
+import { AvatarFace } from '../util/avatar';
+import { readSessionUser } from '../auth/session';
 
 interface NavItem {
   path: string;

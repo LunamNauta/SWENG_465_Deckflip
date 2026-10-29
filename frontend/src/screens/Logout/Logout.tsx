@@ -1,8 +1,9 @@
+// Logout screen: confirm, then useAuth().logout() clears the session and revokes the refresh token on the backend
 import { useNavigate } from 'react-router';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { useAuth } from '../../GlobalComponents/RouteGuards/AuthContext';
-import { AvatarFace } from '../../avatar';
-import { readSessionUser } from '../../session';
+import { PageHeader } from '../../components/PageHeader';
+import { useAuth } from '../../auth/AuthContext';
+import { AvatarFace } from '../../util/avatar';
+import { readSessionUser } from '../../auth/session';
 
 export function Logout() {
   const navigate = useNavigate();

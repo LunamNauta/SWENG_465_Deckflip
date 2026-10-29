@@ -2,8 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { formatMove, last7Days, shortDate, TrendLine } from '../../GlobalComponents/TrendChart';
+import { PageHeader } from '../../components/PageHeader';
+import { formatMove, last7Days, shortDate, TrendLine } from '../../components/TrendChart';
 import type { Draft, Game } from '../../types/drafts';
 import type { CardPriceTrend } from '../../types/market';
 import { errorMessage } from '../../util/errorHelpers';

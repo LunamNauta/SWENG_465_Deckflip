@@ -1,11 +1,11 @@
-// Pricing screen: TCGplayer's market price for the card from Editor, plus fees and margins per marketplace
+// Pricing screen: TCGplayer and eBay market prices for the card from Editor, plus fees and margins per marketplace
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { PageHeader } from '../../components/PageHeader';
 import { money } from '../../util/formatHelpers';
 import type { DraftInput, Game } from '../../types/drafts';
 import type { MarketData } from '../../types/market';
-import { useUi } from '../../GlobalComponents/UiContext';
+import { useUi } from '../../components/UiContext';
 import { apiRequest } from '../../api/apiHelper';
 import { errorMessage } from '../../util/errorHelpers';
 
@@ -28,7 +28,7 @@ const MARKETS = [
   { name: 'Depop', structure: '10.00% flat fee', fee: (price: number) => price * 0.1 },
 ];
 
-// HARDCODED, this should go as we get market data 
+// MOCK DATA: made-up recent sales. Replace with real sales once the backend returns them
 const SALES = [
   { market: 'eBay', detail: 'PSA 10 • 2 hours ago', price: '$124.50' },
   { market: 'TCGplayer', detail: 'PSA 10 • 5 hours ago', price: '$119.00' },
@@ -41,7 +41,7 @@ const SALES = [
 //-----------------
 
 // The card Editor sent with navigate('/pricing', { state: { card } }), or null if there isn't one
-function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName' | 'setName' | 'cardNumber'> | null {
+function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName' | 'setName' | 'cardNumber' | 'cardsightId'> | null {
   if (typeof state !== 'object' || state === null || !('card' in state)) return null;
 
   const card: unknown = state.card;
@@ -52,7 +52,8 @@ function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName' | 'setNa
 
   const setName = 'setName' in card && typeof card.setName === 'string' ? card.setName : '';
   const cardNumber = 'cardNumber' in card && typeof card.cardNumber === 'string' ? card.cardNumber : '';
-  return { game, cardName, setName, cardNumber };
+  const cardsightId = 'cardsightId' in card && typeof card.cardsightId === 'string' ? card.cardsightId : null;
+  return { game, cardName, setName, cardNumber, cardsightId };
 }
 
 //-------
@@ -81,11 +82,18 @@ export function Pricing() {
     let cancelled = false;
     const gameName = GAME_SLUGS[pricingCard.game];
     const cardName = pricingCard.cardName.trim();
-    // eBay search is a listing title match, so include the set and number when the Editor sent them
-    const ebayQuery = [cardName, pricingCard.setName.trim(), pricingCard.cardNumber.trim()].filter(Boolean).join(' ');
 
     const tcgParams = new URLSearchParams({ marketplace: 'tcgplayer', card_name: cardName, game_name: gameName });
-    const ebayParams = new URLSearchParams({ marketplace: 'ebay', card_name: ebayQuery, game_name: gameName });
+    // eBay prices come from CardSight. A scanned card's id skips the search; otherwise set and number pick the printing.
+    // The backend saves the result for a day, so reopening this page doesn't use more CardSight requests
+    const ebayParams = new URLSearchParams({
+      marketplace: 'ebay',
+      card_name: cardName,
+      game_name: gameName,
+      set_name: pricingCard.setName.trim(),
+      card_number: pricingCard.cardNumber.trim(),
+    });
+    if (pricingCard.cardsightId) ebayParams.set('cardsight_id', pricingCard.cardsightId);
 
     Promise.allSettled([
       apiRequest<MarketData>(`/api/market/data?${tcgParams}`),
@@ -134,6 +142,7 @@ export function Pricing() {
         subtitle="Determine optimal pricing using live trading data and evaluate real-time payout structures."
       />
       <div className="calc">
+        {/* MOCK DATA: this whole panel (card, recommended price, sales) is hardcoded, not the card from Editor */}
         <section className="panel">
           <div className="feed-head">
             <h2>Market pricing live feed</h2>

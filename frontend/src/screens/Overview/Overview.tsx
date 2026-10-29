@@ -1,7 +1,7 @@
 // Overview screen: the orders feed and sales totals (placeholder data until the backend has orders)
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
+import { PageHeader } from '../../components/PageHeader';
 import { money } from '../../util/formatHelpers';
 import { apiRequest } from '../../api/apiHelper';
 
@@ -15,6 +15,7 @@ interface Order {
   netPayout: number;
 }
 
+// MOCK DATA: made-up orders, same as the orders rows in backend/db/init/99_mockData.sql. No orders API yet
 const SEED_ORDERS: Order[] = [
   {
     id: '39204-TCG',

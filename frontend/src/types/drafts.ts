@@ -1,4 +1,4 @@
-// Shapes the backend's /api/drafts endpoints send and receive (see backend/src/drafts/drafts.controller.ts)
+// Shapes the backend's /api/drafts endpoints send and receive (see backend/src/api/drafts/drafts.controller.ts)
 
 export type Game = 'Pokemon' | 'Magic';
 
@@ -16,6 +16,7 @@ export interface Draft {
   cardNumber: string | null; // Null for cards printed without a number (Alpha-era Magic, some promos)
   printing: string;
   tcgplayerId: number | null; // The exact card picked in the Editor. Null on mock drafts
+  cardsightId: string | null; // CardSight's id, from the scanner. Null when the card was typed in
   imageUrl: string | null; // The card's TCGplayer image. Null on mock drafts
   condition: Condition;
   language: string;
@@ -33,6 +34,7 @@ export interface DraftInput {
   cardNumber: string;
   printing: string;
   tcgplayerId: number | null; // The exact card picked in the Editor. Null until one is picked
+  cardsightId: string | null; // CardSight's id when the picked card matches the scan. Lets Pricing skip the eBay card search
 
   // Describes this copy
   condition: Condition;

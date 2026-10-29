@@ -1,8 +1,8 @@
 // Analytics screen: portfolio value from each saved card's price history, plus sales and top movers
 import { useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../../api/apiHelper';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { formatChange, formatMove, last7Days, percentChange, shortDate, TrendLine } from '../../GlobalComponents/TrendChart';
+import { PageHeader } from '../../components/PageHeader';
+import { formatChange, formatMove, last7Days, percentChange, shortDate, TrendLine } from '../../components/TrendChart';
 import type { PortfolioTrend } from '../../types/market';
 import { errorMessage } from '../../util/errorHelpers';
 import { money } from '../../util/formatHelpers';

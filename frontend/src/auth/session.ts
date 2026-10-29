@@ -1,3 +1,7 @@
+// Where the browser keeps the signed-in session (the tokens from POST /api/users/login, see users.controller.ts).
+//   "Stay signed in" checked:   localStorage, kept after the browser closes
+//   "Stay signed in" unchecked: sessionStorage, cleared when the tab closes
+// Keys: authToken (15 minute access token), refreshToken, user ({ id, username, email })
 export interface SessionUser {
   id: number;
   username: string;

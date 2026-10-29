@@ -1,8 +1,8 @@
 // Drafts screen: lists the user's saved drafts from the backend, with publish and delete buttons
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { useUi } from '../../GlobalComponents/UiContext';
+import { PageHeader } from '../../components/PageHeader';
+import { useUi } from '../../components/UiContext';
 import { apiRequest } from '../../api/apiHelper';
 import type { Draft } from '../../types/drafts';
 import { errorMessage } from '../../util/errorHelpers';

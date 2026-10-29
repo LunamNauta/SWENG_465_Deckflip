@@ -1,15 +1,15 @@
-// Calls the backend. Every fetch() in the frontend goes through apiRequest
+// Calls the backend. Every fetch() in the frontend goes through apiRequest, which:
+//   - adds the access token (auth/session.ts) as 'Authorization: Bearer <token>'
+//   - on a 401, trades the refresh token for a new access token once and retries
+//   - throws ApiError with the backend's { error } message on any non-2xx response
 
-import { clearSession, readAccessToken, readRefreshToken, saveSession } from '../session';
-import type { SessionTokens } from '../session';
+import { clearSession, readAccessToken, readRefreshToken, saveSession } from '../auth/session';
+import type { SessionTokens } from '../auth/session';
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 // Where the backend lives. Empty means the same origin (Vite proxies /api to the backend in dev)
 const BASE_URL = import.meta.env.VITE_API_URL ?? '';
-
-// localStorage key for the JWT that sign in / sign up saves
-export const TOKEN_KEY = 'authToken';
 
 let refreshInFlight: Promise<boolean> | null = null;
 

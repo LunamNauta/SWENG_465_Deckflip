@@ -1,8 +1,8 @@
 // Publisher screen: pick marketplaces and policies to cross-list a card (placeholder, publishing isn't wired up)
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { PageHeader } from '../../GlobalComponents/PageHeader';
-import { useUi } from '../../GlobalComponents/UiContext';
+import { PageHeader } from '../../components/PageHeader';
+import { useUi } from '../../components/UiContext';
 
 interface Channel {
   id: string;
@@ -13,6 +13,7 @@ interface Channel {
   on: boolean;
 }
 
+// MOCK DATA: made-up channels and rules. Publishing isn't wired up
 const INITIAL_CHANNELS: Channel[] = [
   { id: 'ebay', name: 'eBay Stores', rule: 'Rule: Adjust price +3%', logo: '/assets/ebay.png', markClass: 'mark ebay sm', on: true },
   { id: 'tcg', name: 'TCGplayer Direct', rule: 'Rule: Real-time inventory sync', logo: '/assets/tcgplayer.png', markClass: 'mark tcg sm', on: true },
