@@ -2,6 +2,7 @@ import type { Express, Request, Response } from 'express';
 import * as dotenv from 'dotenv';
 import express from 'express';
 import { requireAuth } from '../middleware/auth.ts';
+import { ISOLATE_CARD_DEFAULT, isolate_card_image } from './isolate-card.ts';
 dotenv.config();
 
 const CARDSIGHT_AI_KEY = process.env.CARDSIGHT_AI_KEY!;
@@ -139,6 +140,10 @@ type CardSightAI_IdentifyResponse = {
  * Identifies trading cards from image buffers using CardSight AI's computer vision.
  * Supports both mixed/auto-detect and segment-specific routes.
  *
+ * Before upload the image is cleaned up: the card is located, rotation and perspective are
+ * corrected, and the photo is cropped to just the card (see isolate_card_image). If no confident
+ * card outline is found, or the photo contains several cards, the original image is sent as-is.
+ *
  * Supported values for segment (and the only types of cards that will work with this endpoint) are:
  *   baseball
  *   football
@@ -152,17 +157,37 @@ type CardSightAI_IdentifyResponse = {
  *
  * @param {Buffer} imageBuffer The binary buffer of the card image
  * @param {string} [segment] Optional segment name for segment-specific identification (e.g., 'football', 'baseball')
+ * @param {boolean} [isolateCard] Crop/straighten the card before upload. Defaults to true unless CARDSIGHT_ISOLATE_CARD=false
  * @throws {Error} If the fetch request fails
  * @throws {Error} If the HTTP code is not 200
  * @returns {Promise<CardSightAI_IdentifyResponse>} Identification results and metadata
  */
-async function cardsight_ai_identify_card(imageBuffer: Buffer, segment?: string): Promise<CardSightAI_IdentifyResponse> {
+async function cardsight_ai_identify_card(
+  imageBuffer: Buffer,
+  segment?: string,
+  isolateCard: boolean = ISOLATE_CARD_DEFAULT,
+): Promise<CardSightAI_IdentifyResponse> {
   const endpoint = segment 
     ? `https://api.cardsight.ai/v1/identify/card/${encodeURIComponent(segment)}`
     : `https://api.cardsight.ai/v1/identify/card`;
 
+  // Isolation is best-effort: any failure falls back to the original image
+  let imageToSend = imageBuffer;
+  if (isolateCard) {
+    try {
+      const isolated = await isolate_card_image(imageBuffer);
+      if (isolated) imageToSend = isolated;
+      else {
+        console.log('CardSight: no confident single-card outline found, sending original image.');
+      }
+    }
+    catch (error) {
+      console.warn('CardSight: card isolation failed, sending original image.', error);
+    }
+  }
+
   const formData = new FormData();
-  const uint8Array = new Uint8Array(imageBuffer);
+  const uint8Array = new Uint8Array(imageToSend);
   const blob = new Blob([uint8Array], { type: 'image/jpeg' });
   formData.append('image', blob, 'card.jpg');
 
