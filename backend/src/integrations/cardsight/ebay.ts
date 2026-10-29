@@ -73,10 +73,18 @@ function normalize_set(setName: string): string {
   return normalize(withoutCode.replace(/\bset\b/gi, ''));
 }
 
-// Higher = better match. Name and number count the most, then the set
+// Card names keep their case: 'Charizard ex' (Scarlet & Violet) and 'Charizard EX' (XY) are different cards.
+// Spacing and punctuation are still ignored
+function same_card_name(a: string, b: string): boolean {
+  return a.replace(/[^A-Za-z0-9]/g, '') === b.replace(/[^A-Za-z0-9]/g, '');
+}
+
+// Higher = better match. The exact name (case included) counts the most, more than number and set together,
+// so 'Charizard ex' never loses to 'Charizard EX'. A name that only differs by case still counts a little
 function match_score(card: CardSightAI_CatalogCard, cardName: string, setName: string, cardNumber: string): number {
   let score = 0;
-  if (normalize(card.name) === normalize(cardName)) score += 4;
+  if (same_card_name(card.name, cardName)) score += 7;
+  else if (normalize(card.name) === normalize(cardName)) score += 2;
   if (cardNumber && card.number && normalize_number(card.number) === normalize_number(cardNumber)) score += 3;
   if (setName && card.releaseName) {
     const wanted = normalize_set(setName);

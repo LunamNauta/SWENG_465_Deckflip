@@ -1,6 +1,6 @@
 // Editor screen: the form for a card's details. The card is picked from TCGplayer's catalog by name, set and number,
 // filled in any order: each field only suggests what fits the others. Then it's saved as a draft or sent to Pricing
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
@@ -63,6 +63,10 @@ function readScan(state: unknown): ScannedCard | null {
 
 // Lowercase letters and digits only. Sets also drop a code prefix and the word 'Set' ('SWSH07: Evolving Skies', 'Base Set')
 const simplify = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+// Card names are compared WITH case: 'Charizard ex' (Scarlet & Violet) and 'Charizard EX' (XY) are different cards.
+// Spacing and punctuation are still ignored ('Mr. Mime' = 'Mr Mime')
+const sameCardName = (a: string, b: string) => a.replace(/[^A-Za-z0-9]/g, '') === b.replace(/[^A-Za-z0-9]/g, '');
 const simplifySet = (set: string) => simplify(set.slice(set.indexOf(':') + 1).replace(/\bset\b/gi, ''));
 const simplifyNumber = (number: string) => simplify(number.split('/')[0] ?? '').replace(/^0+(?=\d)/, '');
 
@@ -70,13 +74,72 @@ const simplifyNumber = (number: string) => simplify(number.split('/')[0] ?? '').
 // CardSight and TCGplayer write sets and numbers differently ('Base' vs 'Base Set', '4' vs '4/102')
 function matchesScan(card: DraftInput, scan: ScannedCard): boolean {
   if (scan.game !== null && scan.game !== card.game) return false;
-  if (simplify(card.cardName) !== simplify(scan.cardName)) return false;
+  if (!sameCardName(card.cardName, scan.cardName)) return false;
   if (scan.setName && card.setName) {
     const picked = simplifySet(card.setName);
     const scanned = simplifySet(scan.setName);
     if (!picked.includes(scanned) && !scanned.includes(picked)) return false;
   }
   return !scan.cardNumber || !card.cardNumber || simplifyNumber(card.cardNumber) === simplifyNumber(scan.cardNumber);
+}
+
+// How well a TCGplayer set name fits CardSight's set name: 2 = same once simplified ('Base Set' / 'Base'),
+// 1 = one contains the other ('Base Set (Shadowless)' / 'Base'), 0 = no match
+function setScore(catalogSet: string, scannedSet: string): number {
+  const catalog = simplifySet(catalogSet);
+  const scanned = simplifySet(scannedSet);
+  if (!catalog || !scanned) return 0;
+  if (catalog === scanned) return 2;
+  return catalog.includes(scanned) || scanned.includes(catalog) ? 1 : 0;
+}
+
+// What a scan could be matched to in the TCGplayer catalog. Null where it couldn't be decided
+interface ScanMatch {
+  cardName: string | null;
+  setName: string | null;
+  version: CardVersion | null; // Only when exactly one card fits, so the number can be filled in too
+  candidates: number; // How many versions fit the name, number and set. Shown when the user has to pick
+}
+
+/*
+ * Matches a scanned card to the TCGplayer catalog, using the same searches the Editor's fields use.
+ *   1. Name: the catalog name that equals the scanned one, case included (the fields only accept catalog names)
+ *   2. Number: that card's versions whose number equals the scanned one ('4' = '004/102')
+ *   3. Set: the set whose name best fits CardSight's. Only filled in when one set fits best
+ *
+ * @param {ScannedCard} scan What the Scanner sent
+ * @param {Game} game Which catalog to search
+ * @returns {Promise<ScanMatch>} As much of the card as could be decided
+ */
+async function matchScan(scan: ScannedCard, game: Game): Promise<ScanMatch> {
+  const none: ScanMatch = { cardName: null, setName: null, version: null, candidates: 0 };
+
+  const names = await apiRequest<string[]>(`/api/cards/names?${new URLSearchParams({ game, q: scan.cardName })}`);
+  // The exact name, case included. If the scan's case fits no name, accept a case-insensitive match only when there's
+  // just one, so 'Charizard ex' never turns into 'Charizard EX'
+  const exact = names.find((name) => sameCardName(name, scan.cardName));
+  const ignoringCase = names.filter((name) => simplify(name) === simplify(scan.cardName));
+  const cardName = exact ?? (ignoringCase.length === 1 ? ignoringCase[0]! : null);
+  if (!cardName) return none;
+
+  // The backend matches number prefixes ('4' also finds '40'), so keep only exact numbers here
+  const params = new URLSearchParams({ game, name: cardName });
+  const number = (scan.cardNumber.split('/')[0] ?? '').trim();
+  if (number) params.set('q', number);
+  const versions = (await apiRequest<CardVersion[]>(`/api/cards/versions?${params}`))
+    .filter((version) => !number || (version.cardNumber !== null && simplifyNumber(version.cardNumber) === simplifyNumber(number)));
+  if (versions.length === 0) return { ...none, cardName };
+
+  // The best fitting set, if exactly one set fits best. With no scanned set, only when every version is in one set
+  const sets = [...new Set(versions.map((version) => version.setName))];
+  const scored = sets.map((set) => ({ set, score: scan.setName ? setScore(set, scan.setName) : 1 }));
+  const best = Math.max(...scored.map((entry) => entry.score));
+  const winners = scored.filter((entry) => entry.score === best);
+  const setName = best > 0 && winners.length === 1 ? winners[0]!.set : sets.length === 1 ? sets[0]! : null;
+  if (!setName) return { ...none, cardName, candidates: versions.length };
+
+  const inSet = versions.filter((version) => version.setName === setName);
+  return { cardName, setName, version: inSet.length === 1 ? inSet[0]! : null, candidates: inSet.length };
 }
 
 // TCGplayer's 400px wide image instead of the 200px one, so the preview isn't blurry
@@ -98,6 +161,10 @@ export function Editor() {
   const [card, setCard] = useState<DraftInput>(() => ({ ...EMPTY_CARD, game: scan?.game ?? EMPTY_CARD.game }));
   const [picked, setPicked] = useState<CardVersion | null>(null); // The exact card picked in the number field
   const [saving, setSaving] = useState(false);
+  // Filling the fields from a scan: what happened, shown under the "Scanned:" line
+  const [scanFill, setScanFill] = useState<string | null>(scan ? 'Filling in the scanned card…' : null);
+  // Set once the user picks or clears anything, so a slow scan lookup never overwrites them
+  const userEdited = useRef(false);
 
   // Update one field of the card, keeping the rest
   function update<K extends keyof DraftInput>(field: K, value: DraftInput[K]) {
@@ -106,6 +173,7 @@ export function Editor() {
 
   // The game decides which catalog the other fields search, so changing it starts every card field over
   function changeGame(game: Game) {
+    userEdited.current = true;
     setPicked(null);
     setCard((current) => ({
       ...current,
@@ -121,6 +189,7 @@ export function Editor() {
   // Name, set and number can be picked in any order. Picking or clearing a name or set keeps the other one,
   // but the picked number belongs to one exact card, so it's cleared if that card no longer fits
   function pickName(cardName: string) {
+    userEdited.current = true;
     if (picked && picked.cardName !== cardName) setPicked(null);
     setCard((current) => ({
       ...current,
@@ -130,6 +199,7 @@ export function Editor() {
   }
 
   function pickSet(setName: string) {
+    userEdited.current = true;
     if (picked && picked.setName !== setName) setPicked(null);
     setCard((current) => ({
       ...current,
@@ -140,6 +210,7 @@ export function Editor() {
 
   // An exact card also decides the name and set, so picking the number first fills both in
   function pickVersion(version: CardVersion | null) {
+    userEdited.current = true;
     setPicked(version);
     setCard((current) => (version === null ? { ...current, ...NO_VERSION } : {
       ...current,
@@ -182,6 +253,51 @@ export function Editor() {
     if (text) params.set('q', text);
     return apiRequest<CardVersion[]>(`/api/cards/versions?${params}`);
   }, [card.game, card.cardName, card.setName]);
+
+  // Coming from the Scanner: fill in as much of the card as the scan decides, once, when the Editor opens
+  useEffect(() => {
+    if (!scan) return;
+    let cancelled = false;
+
+    matchScan(scan, scan.game ?? EMPTY_CARD.game)
+      .then((match) => {
+        if (cancelled || userEdited.current) return;
+
+        if (match.version) {
+          setPicked(match.version);
+          setCard((current) => ({
+            ...current,
+            cardName: match.version!.cardName,
+            setName: match.version!.setName,
+            cardNumber: match.version!.cardNumber ?? '',
+            tcgplayerId: match.version!.tcgplayerId,
+            printing: printingsOf(match.version!)[0] ?? 'Normal',
+          }));
+          setScanFill('Filled in from the scan. Check it matches your card, then pick the printing.');
+        }
+        else if (match.setName) {
+          setCard((current) => ({ ...current, cardName: match.cardName ?? '', setName: match.setName ?? '' }));
+          setScanFill(`Filled in the name and set. Pick the number: ${match.candidates} versions match.`);
+        }
+        else if (match.cardName) {
+          setCard((current) => ({ ...current, cardName: match.cardName ?? '' }));
+          setScanFill(match.candidates > 1
+            ? `Filled in the name. Pick the set: ${match.candidates} sets have this number.`
+            : 'Filled in the name. Pick the set; only sets with this card are listed.');
+        }
+        else {
+          setScanFill("Couldn't match the scanned name to one card in the TCGplayer catalog. Search for it below.");
+        }
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setScanFill(`Could not look up the scanned card: ${errorMessage(err)}`);
+      });
+
+    // React runs effects twice in development; the first run's result is ignored
+    return () => {
+      cancelled = true;
+    };
+  }, [scan]);
 
   const isGraded = card.gradingAuthority !== 'None';
 
@@ -235,6 +351,7 @@ export function Editor() {
           {scan ? (
             <p className="hint" style={{ margin: 0 }}>
               Scanned: <strong>{[scan.cardName, scan.setName, scan.cardNumber && `#${scan.cardNumber}`].filter(Boolean).join(' · ')}</strong>
+              {scanFill ? <><br />{scanFill}</> : null}
             </p>
           ) : null}
           <div className="stack">

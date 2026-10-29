@@ -41,7 +41,8 @@ function is_fresh<T>(saved: CachedResult<T> | undefined, maxAgeMs: number): save
 async function resolve_cardsight_id(card: EbayCardLookup): Promise<string | null> {
   if (card.cardsightId) return card.cardsightId;
 
-  const key = `ebay:match:${[card.game, card.cardName, card.setName, card.cardNumber].map((part) => part.trim().toLowerCase()).join('|')}`;
+  // The name keeps its case ('Charizard ex' and 'Charizard EX' are different cards); the rest is lowercased
+  const key = `ebay:match:${[card.game.toLowerCase(), card.cardName.trim(), card.setName.trim().toLowerCase(), card.cardNumber.trim().toLowerCase()].join('|')}`;
   const saved = await db_get_cached<string>(key);
   if (is_fresh(saved, MATCH_MAX_AGE_MS)) return saved.data;
 
