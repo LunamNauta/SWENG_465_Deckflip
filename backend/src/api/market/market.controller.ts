@@ -10,7 +10,12 @@ import { get_tcgPlayer_market_data, TcgapiError } from '../../integrations/tcgap
 import type { MarketData } from '../../core/market-data.ts';
 import { is_uuid } from '../../core/validation.ts';
 import { db_get_drafts } from '../drafts/drafts.repo.ts';
-import { get_ebay_market_data_cached, portfolio_value, top_movers } from './market.service.ts';
+import {
+  get_ebay_market_data_cached,
+  get_tcgPlayer_market_data_by_id_cached,
+  portfolio_value,
+  top_movers,
+} from './market.service.ts';
 import { get_price_history } from './price-history.ts';
 
 // GET /api/market/recommend?card_name=...&game_name=... - Where to sell a card for the best net payout. Not built yet
@@ -25,7 +30,7 @@ export async function get_market_recommend(_req: Request, res: Response): Promis
 // eBay also takes &set_name=...&card_number=...&cardsight_id=... to find the right printing
 // Returns everything we know about a card on one marketplace (prices, listings, card details)
 export async function get_market_data(req: Request, res: Response): Promise<void> {
-  const { marketplace, card_name, game_name, set_name, card_number, cardsight_id } = req.query;
+  const { marketplace, card_name, game_name, set_name, card_number, cardsight_id, tcgplayer_id, printing } = req.query;
 
   // Required for every marketplace
   if (!marketplace || typeof marketplace !== 'string') {
@@ -33,20 +38,12 @@ export async function get_market_data(req: Request, res: Response): Promise<void
     return;
   }
 
-  if (!card_name || typeof card_name !== 'string') {
-    res.status(400).json({ error: 'Missing or invalid card_name.' });
-    return;
-  }
-
-  if (!game_name || typeof game_name !== 'string') {
-    res.status(400).json({ error: 'Missing or invalid game_name.' });
-    return;
-  }
-
   // Optional, eBay only. cardsight_id comes from the scanner and skips the card search
   const setName = typeof set_name === 'string' ? set_name : '';
   const cardNumber = typeof card_number === 'string' ? card_number : '';
   const cardsightId = typeof cardsight_id === 'string' ? cardsight_id : '';
+  const printingName = typeof printing === 'string' ? printing : '';
+  const tcgplayerId = typeof tcgplayer_id === 'string' ? Number(tcgplayer_id) : NaN;
 
   if (cardsightId && !is_uuid(cardsightId)) {
     res.status(400).json({ error: 'Invalid cardsight_id.' });
@@ -56,10 +53,32 @@ export async function get_market_data(req: Request, res: Response): Promise<void
   try {
     let marketData: MarketData | null = null;
     switch (marketplace.toLowerCase()) {
-      case 'tcgplayer':
+      case 'tcgplayer': {
+        // Inventory passes tcgplayer_id so we price the exact saved product, not a cheap wrong match
+        if (Number.isInteger(tcgplayerId) && tcgplayerId > 0) {
+          marketData = await get_tcgPlayer_market_data_by_id_cached(tcgplayerId, printingName || undefined);
+          break;
+        }
+        if (!card_name || typeof card_name !== 'string') {
+          res.status(400).json({ error: 'Missing or invalid card_name.' });
+          return;
+        }
+        if (!game_name || typeof game_name !== 'string') {
+          res.status(400).json({ error: 'Missing or invalid game_name.' });
+          return;
+        }
         marketData = await get_tcgPlayer_market_data(card_name, game_name);
         break;
+      }
       case 'ebay':
+        if (!card_name || typeof card_name !== 'string') {
+          res.status(400).json({ error: 'Missing or invalid card_name.' });
+          return;
+        }
+        if (!game_name || typeof game_name !== 'string') {
+          res.status(400).json({ error: 'Missing or invalid game_name.' });
+          return;
+        }
         marketData = await get_ebay_market_data_cached({ cardsightId, cardName: card_name, game: game_name, setName, cardNumber });
         break;
       default:

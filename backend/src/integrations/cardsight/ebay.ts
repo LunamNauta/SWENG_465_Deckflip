@@ -154,6 +154,7 @@ function to_market_data(pricing: CardSightAI_PricingResponse, sales: CardSightAI
     lowestWithShipping: null,
     listingsCount: null,
     marketPriceAsOf: sales[0]?.date?.slice(0, 10) ?? null,
+    priceLevels: [],
     card: {
       name: card.name,
       setName: card.set.release,

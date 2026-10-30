@@ -482,8 +482,45 @@ img { display: block; }
 .trend-panel { margin-top: 16px; }
 .trend-panel .chart-card { min-height: 0; }
 .trend-chart { width: 100%; height: 280px; display: block; }
+.detail-chart .trend-chart { height: 420px; }
 .trend-empty { margin: 0; color: var(--muted); font-size: 13px; }
 .trend-change.down { color: var(--rose); }
+
+.detail-nav { margin-bottom: 16px; }
+.detail-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+.detail-header h1 { margin: 0 0 6px; font-size: 28px; font-weight: 800; }
+.detail-header p { margin: 0; color: var(--muted); font-size: 14px; }
+.detail-price { text-align: right; }
+.detail-price strong { display: block; font-size: 28px; font-weight: 800; color: var(--cyan); }
+.detail-price span { color: var(--muted); font-size: 13px; font-weight: 700; }
+.detail-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(260px, 0.9fr);
+  gap: 20px;
+  align-items: start;
+}
+.detail-chart { padding: 22px; min-height: 0; }
+.detail-side { padding: 22px; display: flex; flex-direction: column; gap: 12px; }
+.detail-side h2 { margin: 0; font-size: 15px; }
+.price-list { display: flex; flex-direction: column; gap: 8px; }
+.price-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--elevated);
+  font-size: 13px;
+}
+.price-row strong { color: var(--cyan); display: block; }
+.price-row .cell-sub { margin: 4px 0 0; }
 
 .mover { border-bottom: 1px solid var(--line); padding: 12px 0; display: flex; flex-direction: column; gap: 7px; }
 .mover-top { display: flex; justify-content: space-between; align-items: flex-end; }
@@ -1078,7 +1115,9 @@ button.account.is-active {
 .logout-secure { margin: 0; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
 
 @media (max-width: 1100px) {
-  .editor, .calc, .publish, .ship, .split, .workspace, .kpi-row, .card-grid { grid-template-columns: 1fr; }
+  .editor, .calc, .publish, .ship, .split, .workspace, .kpi-row, .card-grid, .detail-layout { grid-template-columns: 1fr; }
+  .detail-header { flex-direction: column; }
+  .detail-price { text-align: left; }
   .side-stack, .draft-actions { width: 100%; }
   .sidebar { width: 84px; padding-inline: 12px; }
   .brand-copy, .nav-item span, .account div { display: none; }

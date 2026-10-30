@@ -10,7 +10,7 @@
 
 import { find_cardsight_card_id, get_ebay_market_data } from '../../integrations/cardsight/ebay.ts';
 import type { MarketData } from '../../core/market-data.ts';
-import type { PricePoint } from '../../integrations/tcgapi-dev.ts';
+import { get_tcgPlayer_market_data_by_id, type PricePoint } from '../../integrations/tcgapi-dev.ts';
 import { db_get_cached, db_save_cached } from './market.repo.ts';
 import type { CachedResult } from './market.repo.ts';
 
@@ -68,6 +68,23 @@ export async function get_ebay_market_data_cached(card: EbayCardLookup): Promise
   if (is_fresh(saved, PRICE_MAX_AGE_MS)) return saved.data;
 
   const data = await get_ebay_market_data(cardsightId);
+  await db_save_cached(key, data);
+  return data;
+}
+
+/*
+ * TCGplayer market data for one exact product, saved for a day so reopening Inventory
+ * doesn't spend another of the 100 daily TCGAPI requests.
+ */
+export async function get_tcgPlayer_market_data_by_id_cached(
+  tcgplayerId: number,
+  printing?: string,
+): Promise<MarketData | null> {
+  const key = `tcgplayer:card:${tcgplayerId}:${(printing ?? '').trim().toLowerCase() || 'any'}`;
+  const saved = await db_get_cached<MarketData>(key);
+  if (is_fresh(saved, PRICE_MAX_AGE_MS)) return saved.data;
+
+  const data = await get_tcgPlayer_market_data_by_id(tcgplayerId, printing);
   await db_save_cached(key, data);
   return data;
 }

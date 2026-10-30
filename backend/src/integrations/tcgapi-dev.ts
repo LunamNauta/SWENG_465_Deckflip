@@ -95,8 +95,19 @@ type TCGAPISearch_Response = {
  * @throws {Error} If the HTTP code is not 200
  * @returns {Promise<TCGAPISearch_Response>} Info about the card
  */
-async function tcgapi_dev_search(cardName: string, game: string, perPage: number = 1): Promise<TCGAPISearch_Response> {
-  const API_URL = `https://api.tcgapi.dev/v1/search?q=${encodeURIComponent(cardName)}&game=${encodeURIComponent(game)}&per_page=${perPage}`;
+async function tcgapi_dev_search(
+  cardName: string,
+  game: string,
+  perPage: number = 1,
+  sort: 'relevance' | 'price_asc' | 'price_desc' | 'name' = 'relevance',
+): Promise<TCGAPISearch_Response> {
+  const params = new URLSearchParams({
+    q: cardName,
+    game,
+    per_page: String(perPage),
+    sort,
+  });
+  const API_URL = `https://api.tcgapi.dev/v1/search?${params}`;
 
   try {
     const response = await fetch(API_URL, {
@@ -120,7 +131,7 @@ async function tcgapi_dev_search(cardName: string, game: string, perPage: number
 }
 
 // Convert one TCGAPI search result into our MarketData shape
-function to_market_data(card: TCGAPISearch_Data): MarketData {
+function to_market_data(card: TCGAPISearch_Data, priceLevels: MarketData['priceLevels'] = []): MarketData {
   return {
     marketplace: 'TCGplayer',
     marketPrice: card.market_price ?? null,
@@ -129,6 +140,7 @@ function to_market_data(card: TCGAPISearch_Data): MarketData {
     lowestWithShipping: card.lowest_with_shipping ?? null,
     listingsCount: card.total_listings ?? null,
     marketPriceAsOf: card.market_price_as_of ?? null,
+    priceLevels,
     card: {
       name: card.name,
       setName: card.set_name ?? null,
@@ -142,20 +154,116 @@ function to_market_data(card: TCGAPISearch_Data): MarketData {
   };
 }
 
-// Function to get all TCGplayer market data for a card
-// One search gives us every field, so this only uses 1 of our 100 daily requests
+// Name search for Pricing. Uses relevance so the first hit is the best match, not the cheapest junk product.
 async function get_tcgPlayer_market_data(cardName: string, game: string): Promise<MarketData | null>{
-  // Search TCGAPI for cards
-  const cardResult = await tcgapi_dev_search(cardName, game);
-
-  // Get the first card for now, might not be the right one
+  const cardResult = await tcgapi_dev_search(cardName, game, 1, 'relevance');
   const card = cardResult.data[0];
+  if (!card) return null;
+  return to_market_data(card);
+}
 
-  if(!card){
-    return null;
+type TcgapiPriceRow = {
+  printing: string;
+  market_price: number | null;
+  low_price: number | null;
+  median_price: number | null;
+  lowest_with_shipping: number | null;
+  market_price_as_of: string | null;
+};
+
+type TcgapiCardByTcgplayer = {
+  data: {
+    id: number;
+    name: string;
+    number: string | null;
+    rarity: string | null;
+    image_url: string | null;
+    tcgplayer_id: number;
+    total_listings: number;
+    set_name: string;
+    prices?: TcgapiPriceRow[];
+  } | null;
+};
+
+// Exact product from inventory (tcgplayer id). priceLevels are this card's current lows, not other products.
+async function get_tcgPlayer_market_data_by_id(tcgplayerId: number, printing?: string): Promise<MarketData | null> {
+  const lookup = await tcgapi_get<TcgapiCardByTcgplayer>(`/cards/tcgplayer/${tcgplayerId}`);
+  const card = lookup?.data;
+  if (!card) return null;
+
+  const prices = card.prices ?? [];
+  const wanted = printing?.trim().toLowerCase() ?? '';
+  const matched = wanted
+    ? prices.find((row) => row.printing.trim().toLowerCase() === wanted) ?? prices[0]
+    : prices[0];
+
+  // One row per printing that has a low listing price, cheapest first
+  const priceLevels = prices
+    .filter((row) => typeof row.low_price === 'number' && row.low_price > 0)
+    .sort((a, b) => (a.low_price ?? 0) - (b.low_price ?? 0))
+    .map((row) => ({
+      price: row.low_price as number,
+      listingsCount: card.total_listings ?? 0,
+      label: row.printing,
+    }));
+
+  // If only one printing, still show useful current prices for this exact card
+  if (priceLevels.length <= 1 && matched) {
+    const levels: MarketData['priceLevels'] = [];
+    if (matched.low_price != null && matched.low_price > 0) {
+      levels.push({ price: matched.low_price, listingsCount: card.total_listings, label: `Lowest listing · ${matched.printing}` });
+    }
+    if (matched.lowest_with_shipping != null && matched.lowest_with_shipping > 0) {
+      levels.push({ price: matched.lowest_with_shipping, listingsCount: card.total_listings, label: `Lowest with shipping · ${matched.printing}` });
+    }
+    if (matched.median_price != null && matched.median_price > 0) {
+      levels.push({ price: matched.median_price, listingsCount: card.total_listings, label: `Median listing · ${matched.printing}` });
+    }
+    if (matched.market_price != null && matched.market_price > 0) {
+      levels.push({ price: matched.market_price, listingsCount: card.total_listings, label: `Market price · ${matched.printing}` });
+    }
+    return {
+      marketplace: 'TCGplayer',
+      marketPrice: matched.market_price,
+      lowPrice: matched.low_price,
+      medianPrice: matched.median_price,
+      lowestWithShipping: matched.lowest_with_shipping,
+      listingsCount: card.total_listings,
+      marketPriceAsOf: matched.market_price_as_of,
+      priceLevels: levels,
+      card: {
+        name: card.name,
+        setName: card.set_name,
+        number: card.number,
+        rarity: card.rarity,
+        printing: matched.printing,
+        imageUrl: card.image_url,
+        url: `https://www.tcgplayer.com/product/${card.tcgplayer_id}`,
+        tcgplayerId: card.tcgplayer_id,
+      },
+    };
   }
 
-  return to_market_data(card);
+  return {
+    marketplace: 'TCGplayer',
+    marketPrice: matched?.market_price ?? null,
+    lowPrice: matched?.low_price ?? null,
+    medianPrice: matched?.median_price ?? null,
+    lowestWithShipping: matched?.lowest_with_shipping ?? null,
+    listingsCount: card.total_listings,
+    marketPriceAsOf: matched?.market_price_as_of ?? null,
+    priceLevels,
+    card: {
+      name: card.name,
+      setName: card.set_name,
+      number: card.number,
+      rarity: card.rarity,
+      printing: matched?.printing ?? null,
+      imageUrl: card.image_url,
+      url: `https://www.tcgplayer.com/product/${card.tcgplayer_id}`,
+      tcgplayerId: card.tcgplayer_id,
+    },
+  };
 }
 
 
@@ -275,5 +383,6 @@ export async function fetch_price_history(
 }
 export {
   tcgapi_dev_search,
-  get_tcgPlayer_market_data
+  get_tcgPlayer_market_data,
+  get_tcgPlayer_market_data_by_id,
 };

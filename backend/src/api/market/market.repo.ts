@@ -1,4 +1,4 @@
-// SQL for market_data_cache: saved API results, keyed like 'ebay:card:<cardsight id>'. Used by market.service.ts
+// SQL for market_data_cache: saved API results, keyed like 'ebay:card:<id>' or 'tcgplayer:card:<id>:<printing>'. Used by market.service.ts
 import { query } from '../../core/db.ts';
 
 // A saved API result. data is null when the API had nothing for the card

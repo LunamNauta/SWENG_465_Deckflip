@@ -11,6 +11,8 @@ export interface MarketData {
   lowestWithShipping: number | null; // USD, cheapest listing including shipping
   listingsCount: number | null; // How many copies are listed right now
   marketPriceAsOf: string | null; // Date the market price was last updated
+  // Cheapest current TCGplayer matches for this search (low listing price). Empty when the marketplace doesn't provide them
+  priceLevels: { price: number; listingsCount: number; label: string }[];
   card: {
     name: string;
     setName: string | null;

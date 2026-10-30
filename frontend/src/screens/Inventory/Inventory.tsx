@@ -1,13 +1,10 @@
-// Inventory screen: the cards the user saved, and each card's price history when one is clicked
-import { useEffect, useMemo, useRef, useState } from 'react';
+// Inventory screen: the cards the user saved. Click a card to open its price history page.
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../components/PageHeader';
-import { formatMove, last7Days, shortDate, TrendLine } from '../../components/TrendChart';
 import type { Draft, Game } from '../../types/drafts';
-import type { CardPriceTrend } from '../../types/market';
 import { errorMessage } from '../../util/errorHelpers';
-import { money } from '../../util/formatHelpers';
 
 type GameFilter = 'All games' | Game;
 type GradeFilter = 'All conditions' | 'Graded' | 'Raw';
@@ -29,11 +26,6 @@ export function Inventory() {
   const [query, setQuery] = useState('');
   const [game, setGame] = useState<GameFilter>('All games');
   const [grade, setGrade] = useState<GradeFilter>('All conditions');
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [trends, setTrends] = useState<CardPriceTrend | null>(null);
-  const [trendsError, setTrendsError] = useState<string | null>(null);
-  const [trendsLoading, setTrendsLoading] = useState(false);
-  const requestId = useRef(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -63,44 +55,11 @@ export function Inventory() {
     return matchesQuery && matchesGame && matchesGrade;
   }), [drafts, query, game, grade]);
 
-  const cardPoints = useMemo(
-    () => last7Days(trends?.card.points ?? []),
-    [trends]
-  );
-  const cardValues = cardPoints.map((point) => point.marketPrice);
-  const latestCard = cardPoints[cardPoints.length - 1];
-
-  function openCard(card: Draft) {
-    const id = ++requestId.current;
-    setSelectedId(card.id);
-    setTrends(null);
-    setTrendsError(null);
-
-    if (card.tcgplayerId == null) {
-      setTrendsLoading(false);
-      setTrendsError('This card was saved without a TCGplayer id, so there is no price history for it.');
-      return;
-    }
-
-    setTrendsLoading(true);
-    const params = new URLSearchParams({ tcgplayerId: String(card.tcgplayerId) });
-    apiRequest<CardPriceTrend>(`/api/market/trends?${params}`)
-      .then((data) => {
-        if (requestId.current === id) setTrends(data);
-      })
-      .catch((err: unknown) => {
-        if (requestId.current === id) setTrendsError(errorMessage(err));
-      })
-      .finally(() => {
-        if (requestId.current === id) setTrendsLoading(false);
-      });
-  }
-
   return (
     <>
       <PageHeader
         title="Inventory management"
-        subtitle="Click a card to see its market price on each of the last 7 days."
+        subtitle="Click a card to open its price history."
       />
       <div className="card toolbar">
         <div className="search-row">
@@ -156,14 +115,14 @@ export function Inventory() {
         {visible.map((card) => (
           <div
             key={card.id}
-            className={selectedId === card.id ? 'table-row inventory-grid is-selected' : 'table-row inventory-grid'}
+            className="table-row inventory-grid"
             tabIndex={0}
             role="button"
-            onClick={() => openCard(card)}
+            onClick={() => navigate(`/inventory/${card.id}`)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
-                openCard(card);
+                navigate(`/inventory/${card.id}`);
               }
             }}
           >
@@ -182,39 +141,6 @@ export function Inventory() {
           </div>
         ))}
       </section>
-      {selectedId !== null ? (
-        <section className="trend-panel" aria-live="polite">
-          <article className="card chart-card">
-            <div className="chart-head">
-              <div>
-                <h2>{trends?.card.name ?? 'Card price'}</h2>
-                <p>
-                  {latestCard ? `${money(latestCard.marketPrice)} latest` : 'Each daily market price'}
-                  {cardPoints.length > 0 ? ` · ${cardPoints.length} days` : ''}
-                  {trends ? ` · ${trends.card.printing}` : ''}
-                </p>
-              </div>
-              {cardValues.length > 0 ? (
-                <span className={cardValues.length > 1 && cardValues[cardValues.length - 1]! < cardValues[0]! ? 'trend-change down' : 'up'}>{formatMove(cardValues)}</span>
-              ) : null}
-            </div>
-            {trendsLoading ? <p className="trend-empty">Loading each day's price…</p> : null}
-            {trendsError ? <p className="trend-empty">{trendsError}</p> : null}
-            {!trendsLoading && !trendsError && trends ? (
-              <TrendLine
-                points={cardPoints.map((point) => ({ date: point.date, value: point.marketPrice }))}
-                stroke="var(--cyan)"
-                empty="No daily prices for this card in the last 7 days. History is available for cards with a market price of at least $1."
-              />
-            ) : null}
-            {cardPoints.length > 0 ? (
-              <div className="legend">
-                <span className="pill pill-cyan"><img src="/assets/dot-cyan.svg" alt="" width={6} height={6} />{shortDate(cardPoints[0]!.date)} – {shortDate(cardPoints[cardPoints.length - 1]!.date)}</span>
-              </div>
-            ) : null}
-          </article>
-        </section>
-      ) : null}
     </>
   );
 }
