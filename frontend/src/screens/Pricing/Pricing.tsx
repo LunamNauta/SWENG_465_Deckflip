@@ -24,7 +24,7 @@ const MARKETS = [
   // Simple placeholder for now. TCGplayer's real fees (Feb 2026) are 10.75% commission + 2.5% + $0.30 payment processing:
   // https://help.tcgplayer.com/hc/en-us/articles/201357836-Fees
   { name: 'TCGplayer', structure: '5.00% flat fee', fee: (price: number) => price * 0.05 },
-  { name: 'CardMarket', structure: '5.00% flat fee', fee: (price: number) => price * 0.05 },
+  { name: 'CardMarket', structure: '-', fee: (price: number) => price * 0.0 },
   { name: 'Depop', structure: '10.00% flat fee', fee: (price: number) => price * 0.1 },
 ];
 
