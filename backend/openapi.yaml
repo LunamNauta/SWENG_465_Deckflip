@@ -188,12 +188,13 @@ paths:
     get:
       summary: Get market data for a card from one marketplace
       description: >
-        Returns prices, listing count, and card details for the best match of a card name on one marketplace.
+        Returns prices, listing count, and card details for a card on one marketplace.
         TCGplayer data comes from TCGAPI.dev, and each call uses 1 of TCGAPI's 100 free daily requests.
+        TCGplayer needs tcgplayer_id and printing. eBay needs card_name and game_name.
         eBay data comes from CardSight AI: marketPrice is the median of the 10 most recent sold auctions,
         base card, ungraded. lowPrice, medianPrice, and listingsCount are null for eBay.
         eBay results are saved for a day. A new card uses 1 CardSight request with cardsight_id, or 2-3 without it.
-        The best match may not be the exact card if the name matches several cards.
+        TCGplayer always returns the exact card and printing. eBay's best match may differ for a typed card.
       tags:
         - Market
       parameters:
@@ -204,20 +205,35 @@ paths:
             type: string
             enum: [tcgplayer, ebay]
           description: Which marketplace to ask. Not case sensitive.
+        - name: tcgplayer_id
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+          example: 42382
+          description: TCGplayer's id for the exact card. Required for TCGplayer.
+        - name: printing
+          in: query
+          required: false
+          schema:
+            type: string
+          example: Holofoil
+          description: The card's printing. Required for TCGplayer.
         - name: card_name
           in: query
-          required: true
+          required: false
           schema:
             type: string
           example: Charizard
-          description: The name of the card to look up.
+          description: The name of the card to look up. Required for eBay.
         - name: game_name
           in: query
-          required: true
+          required: false
           schema:
             type: string
           example: pokemon
-          description: The game the card is from (e.g. 'pokemon', 'magic').
+          description: The game the card is from (e.g. 'pokemon', 'magic'). Required for eBay.
         - name: set_name
           in: query
           required: false
@@ -241,7 +257,7 @@ paths:
           description: CardSight's id for the card, from the scanner. eBay skips the card search when it's sent.
       responses:
         '200':
-          description: Market data for the best matching card.
+          description: Market data for the card.
           content:
             application/json:
               schema:
@@ -253,7 +269,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
-          description: No card found matching the name.
+          description: No card found, or that printing has no price.
           content:
             application/json:
               schema:

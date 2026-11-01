@@ -41,7 +41,7 @@ const SALES = [
 //-----------------
 
 // The card Editor sent with navigate('/pricing', { state: { card } }), or null if there isn't one
-function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName' | 'setName' | 'cardNumber' | 'cardsightId'> | null {
+function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName' | 'setName' | 'cardNumber' | 'printing' | 'tcgplayerId' | 'cardsightId'> | null {
   if (typeof state !== 'object' || state === null || !('card' in state)) return null;
 
   const card: unknown = state.card;
@@ -52,8 +52,14 @@ function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName' | 'setNa
 
   const setName = 'setName' in card && typeof card.setName === 'string' ? card.setName : '';
   const cardNumber = 'cardNumber' in card && typeof card.cardNumber === 'string' ? card.cardNumber : '';
+  const printing = 'printing' in card && typeof card.printing === 'string' ? card.printing : 'Normal';
   const cardsightId = 'cardsightId' in card && typeof card.cardsightId === 'string' ? card.cardsightId : null;
-  return { game, cardName, setName, cardNumber, cardsightId };
+
+  // Editor only opens Pricing once an exact card is picked, and TCGplayer prices need that card's id
+  const tcgplayerId = 'tcgplayerId' in card && typeof card.tcgplayerId === 'number' ? card.tcgplayerId : null;
+  if (tcgplayerId === null) return null;
+
+  return { game, cardName, setName, cardNumber, printing, tcgplayerId, cardsightId };
 }
 
 //-------
@@ -83,7 +89,11 @@ export function Pricing() {
     const gameName = GAME_SLUGS[pricingCard.game];
     const cardName = pricingCard.cardName.trim();
 
-    const tcgParams = new URLSearchParams({ marketplace: 'tcgplayer', card_name: cardName, game_name: gameName });
+    const tcgParams = new URLSearchParams({
+      marketplace: 'tcgplayer',
+      tcgplayer_id: String(pricingCard.tcgplayerId),
+      printing: pricingCard.printing,
+    });
     // eBay prices come from CardSight. A scanned card's id skips the search; otherwise set and number pick the printing.
     // The backend saves the result for a day, so reopening this page doesn't use more CardSight requests
     const ebayParams = new URLSearchParams({

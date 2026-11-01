@@ -171,13 +171,13 @@
             "auth": { "type": "noauth" },
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/market/data?marketplace=tcgplayer&card_name=Charizard&game_name=Pokemon",
+              "raw": "{{baseUrl}}/api/market/data?marketplace=tcgplayer&tcgplayer_id=42382&printing=Holofoil",
               "host": ["{{baseUrl}}"],
               "path": ["api", "market", "data"],
               "query": [
-                { "key": "marketplace", "value": "tcgplayer", "description": "Only tcgplayer is supported right now" },
-                { "key": "card_name", "value": "Charizard" },
-                { "key": "game_name", "value": "Pokemon" }
+                { "key": "marketplace", "value": "tcgplayer" },
+                { "key": "tcgplayer_id", "value": "42382", "description": "TCGplayer's id for the exact card" },
+                { "key": "printing", "value": "Holofoil" }
               ]
             },
             "description": "Needs TCGAPI_DEV_KEY in backend/.env."

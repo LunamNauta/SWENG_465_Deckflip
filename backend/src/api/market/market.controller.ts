@@ -21,11 +21,12 @@ export async function get_market_recommend(_req: Request, res: Response): Promis
   res.status(501).json({ error: 'Not implemented yet.' });
 }
 
-// GET /api/market/data?marketplace=tcgplayer&card_name=...&game_name=...
+// GET /api/market/data?marketplace=tcgplayer&tcgplayer_id=...&printing=...
+// GET /api/market/data?marketplace=ebay&card_name=...&game_name=...
 // eBay also takes &set_name=...&card_number=...&cardsight_id=... to find the right printing
 // Returns everything we know about a card on one marketplace (prices, listings, card details)
 export async function get_market_data(req: Request, res: Response): Promise<void> {
-  const { marketplace, card_name, game_name, set_name, card_number, cardsight_id } = req.query;
+  const { marketplace, tcgplayer_id, printing, card_name, game_name, set_name, card_number, cardsight_id } = req.query;
 
   // Required for every marketplace
   if (!marketplace || typeof marketplace !== 'string') {
@@ -33,35 +34,48 @@ export async function get_market_data(req: Request, res: Response): Promise<void
     return;
   }
 
-  if (!card_name || typeof card_name !== 'string') {
-    res.status(400).json({ error: 'Missing or invalid card_name.' });
-    return;
-  }
-
-  if (!game_name || typeof game_name !== 'string') {
-    res.status(400).json({ error: 'Missing or invalid game_name.' });
-    return;
-  }
-
-  // Optional, eBay only. cardsight_id comes from the scanner and skips the card search
-  const setName = typeof set_name === 'string' ? set_name : '';
-  const cardNumber = typeof card_number === 'string' ? card_number : '';
-  const cardsightId = typeof cardsight_id === 'string' ? cardsight_id : '';
-
-  if (cardsightId && !is_uuid(cardsightId)) {
-    res.status(400).json({ error: 'Invalid cardsight_id.' });
-    return;
-  }
-
   try {
     let marketData: MarketData | null = null;
     switch (marketplace.toLowerCase()) {
-      case 'tcgplayer':
-        marketData = await get_tcgPlayer_market_data(card_name, game_name);
+      case 'tcgplayer': {
+        const tcgplayerId = Number(tcgplayer_id);
+        if (!Number.isInteger(tcgplayerId) || tcgplayerId < 1) {
+          res.status(400).json({ error: 'Missing or invalid tcgplayer_id.' });
+          return;
+        }
+
+        if (!printing || typeof printing !== 'string') {
+          res.status(400).json({ error: 'Missing or invalid printing.' });
+          return;
+        }
+
+        marketData = await get_tcgPlayer_market_data(tcgplayerId, printing);
         break;
-      case 'ebay':
+      }
+      case 'ebay': {
+        if (!card_name || typeof card_name !== 'string') {
+          res.status(400).json({ error: 'Missing or invalid card_name.' });
+          return;
+        }
+
+        if (!game_name || typeof game_name !== 'string') {
+          res.status(400).json({ error: 'Missing or invalid game_name.' });
+          return;
+        }
+
+        // Optional. cardsight_id comes from the scanner and skips the card search
+        const setName = typeof set_name === 'string' ? set_name : '';
+        const cardNumber = typeof card_number === 'string' ? card_number : '';
+        const cardsightId = typeof cardsight_id === 'string' ? cardsight_id : '';
+
+        if (cardsightId && !is_uuid(cardsightId)) {
+          res.status(400).json({ error: 'Invalid cardsight_id.' });
+          return;
+        }
+
         marketData = await get_ebay_market_data_cached({ cardsightId, cardName: card_name, game: game_name, setName, cardNumber });
         break;
+      }
       default:
         res.status(400).json({ error: `Unsupported marketplace: ${marketplace}` });
         return;
