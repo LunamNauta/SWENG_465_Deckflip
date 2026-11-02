@@ -183,7 +183,5 @@ export async function cardsight_identify_card(
   }
 
   const path = segment ? `/identify/card/${encodeURIComponent(segment)}` : '/identify/card';
-  const output = await cardsight_post_image<CardSightAI_IdentifyResponse>(path, imageToSend);
-  console.log(JSON.stringify(output, null, 2));
-  return output;
+  return await cardsight_post_image<CardSightAI_IdentifyResponse>(path, imageToSend);
 }

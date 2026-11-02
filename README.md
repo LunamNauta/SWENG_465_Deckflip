@@ -69,6 +69,7 @@ The database container keeps running in the background until you stop it or shut
 | `npm run dev` | Run backend (port 5050) and frontend (port 3000) together, with auto-reload |
 | `npm run dev:backend` / `dev:frontend` | Run just one of them |
 | `npm run build` | Build the frontend into `frontend/dist` |
+| `npm run typecheck` | Check the TypeScript in the backend and frontend |
 | `npm start` | Build, then serve everything from the backend in production mode on port 5050 |
 | `npm run db:up` | Start the database and wait until it's ready |
 | `npm run db:down` | Stop the database. **Data is kept.** |
@@ -76,6 +77,37 @@ The database container keeps running in the background until you stop it or shut
 | `npm run cards:import` | Fill `existing_cards` with every Pokémon and Magic card from TCGCSV (~7–10 min). Add `-- Pokemon` or `-- Magic` for one game |
 | `npm run db:psql` | Open a SQL prompt in the database |
 | `npm run db:logs` | Follow the database logs (Ctrl+C to exit) |
+| `npm run api:check` | Check `openapi.yaml` and the Postman collection match the backend's routes. Needs no server |
+| `npm run api:test` | Run the Postman collection against a running backend. Spends no API quota |
+
+## Trying the API
+
+Most endpoints need a sign-in. The backend runs on **http://localhost:5050** (`npm run dev`).
+
+### Swagger
+
+Open **http://localhost:5050/api/docs** to read every endpoint and try them in the browser.
+
+1. Run `POST /api/users` (sign up) or `POST /api/users/login`, and copy `token` from the response.
+2. Click **Authorize** at the top of the page and paste the token in, without the word Bearer.
+
+Access tokens last 15 minutes. Swagger reads `backend/openapi.yaml`, so restart the backend after editing it. Use port 5050 here and not the Vite port (3000): the page sends its requests to 5050, and the browser blocks that from another port.
+
+### Postman
+
+1. **Import** `backend/postman/Deckflip.postman_collection.json`.
+2. Run **Users > Sign Up**. It makes a new user and saves the tokens, and every other request uses them.
+3. Run **Users > Refresh Token** or **Sign In** when requests start answering 401.
+
+Run the whole collection with the Collection Runner, or with `npm run api:test` while the backend and database are running. Every request has tests. **Error Examples** shows what the failures look like. Each run adds a `postman_...` user to your local database.
+
+Some requests spend something, and say so in their name: TCGAPI allows 100 requests a day, CardSight 750 a month, and Stripe requests create real objects in the account of `STRIPE_SECRET_KEY` (so use a test key). `api:test` skips all of those. You can also import `http://localhost:5050/api/docs/openapi.json` for a plain copy with no tests.
+
+### Changing an endpoint
+
+Update `backend/openapi.yaml` and the Postman collection in the same change, then run `npm run api:check`. It fails if a route is missing from either one, if they list a route that doesn't exist, or if they disagree with the code about needing a login. It compares routes, not request and response shapes, so check those by hand.
+
+All `/api` errors are JSON in the shape `{ "error": "..." }`, including unknown URLs and malformed bodies.
 
 ## Project structure
 
@@ -118,9 +150,9 @@ core/                 support code every resource uses
   config.ts             every backend/.env value, loaded once. Import config, never read process.env
   db.ts                 Postgres pool + query(). initDatabase() adds tables/columns db/init/*.sql may not have
   auth.middleware.ts    requireAuth: checks 'Authorization: Bearer <token>', sets res.locals.userId
-  openapi.ts            Swagger UI at /api/docs, from backend/openapi.yaml
+  openapi.ts            Swagger UI at /api/docs and the spec at /api/docs/openapi.json, from backend/openapi.yaml
   games.ts              GAMES list and Game type ('Pokemon' | 'Magic')
-  validation.ts         is_uuid, is_filled, query_text for checking req.query / req.body
+  validation.ts         is_db_id, is_uuid, is_filled, query_text for checking req.query / req.body
   market-data.ts        MarketData, the one shape every marketplace's prices are turned into
 
 integrations/         clients for other companies' APIs. Plain functions, no routes
@@ -129,12 +161,16 @@ integrations/         clients for other companies' APIs. Plain functions, no rou
   cardsight/            CardSight AI                 750 requests / month
     client.ts             shared request helper and API key
     identify.ts           card scanning
+    isolate-card.ts       crops and straightens the card in a photo before scanning
     ebay.ts               eBay prices
   stripe.ts             Stripe payments client
 
 scripts/              run from the command line, not by requests
   import-cards.ts       npm run cards:import, fills existing_cards from tcgcsv.com
+  check-api-docs.ts     npm run api:check, compares the routes to the API docs
 ```
+
+Next to `src/`: `openapi.yaml` (the API description), `postman/` (the Postman collection), and `db/init/` (the SQL that creates the database).
 
 To find something: **a URL** → `api/`. **Something every resource uses** → `core/`. **A call to another company** → `integrations/`. **A one-off command** → `scripts/`.
 
@@ -191,6 +227,7 @@ Hardcoded placeholder data is marked with `MOCK DATA:` comments. Search for it t
 - **Settings** come from `core/config.ts`. To add one, add it to `core/config.ts` and `backend/.env.example`.
 - **Every file starts with a comment** saying what it's for and where its data comes from and goes.
 - **Shapes shared with the frontend** (`MarketData`, drafts) are copied in `frontend/src/types/`. Change both together.
+- **Every endpoint is documented** in `openapi.yaml` and the Postman collection. See [Changing an endpoint](#changing-an-endpoint).
 
 ## How the database works
 
@@ -204,11 +241,14 @@ Hardcoded placeholder data is marked with `MOCK DATA:` comments. Search for it t
 
 SQL files in `backend/db/init/` run **only when the database is first created**, in **alphabetical order** — that's why they're numbered (`01_schema.sql` creates the tables before `02_existing_cards.sql` and `99_mockData.sql` use them). Name new files with the next number.
 
-After editing them, rebuild your database (this wipes your local data):
+After editing them, rebuild your database. This wipes your local data, including the card catalog, so run `npm run cards:import` again afterwards:
 
 ```bash
 npm run db:reset
+npm run cards:import
 ```
+
+To add a table or column without a reset, also add it to `initDatabase()` in `core/db.ts`, which runs on every server start.
 
 The same applies if you change `POSTGRES_USER`, `POSTGRES_PASSWORD` or `POSTGRES_DB` in `.env` — they're only applied when the database is created.
 
@@ -238,5 +278,3 @@ If you run `docker compose` directly instead of through npm, add `--env-file bac
 | `docker volume ls` | List volumes (data storage) |
 | `docker exec -it deckflip-db sh` | Open a shell inside the container |
 | `docker system df` | See how much disk space Docker is using |
-
-

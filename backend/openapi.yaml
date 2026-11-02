@@ -1,73 +1,78 @@
 openapi: 3.0.3
 info:
-  title: TCG Seller Workspace API
+  title: Deckflip API
   version: 1.0.0
-  description: API documentation for TCG Seller Workspace, including external integrations, users, listings, and drafts.
+  description: >
+    Backend for Deckflip, a seller workspace for trading cards.
+
+
+    **Signing in:** call `POST /api/users` or `POST /api/users/login`, copy `token` from the response, click
+    **Authorize** and paste it in (without the word Bearer). Access tokens last 15 minutes. `POST /api/users/refresh`
+    trades a refresh token for a new pair.
+
+
+    **Errors:** every error response from `/api` is JSON in the shape `{ "error": "..." }`, apart from `GET /api/health`.
+
+
+    **Limited APIs:** requests marked *Uses API quota* spend requests on a limited outside API. TCGAPI allows 100 a day,
+    CardSight 750 a month.
 servers:
   - url: http://localhost:5050
-    description: Development server
+    description: Local backend (npm run dev)
 
 tags:
-  - name: External
-    description: External third-party integrations (CardSight AI)
+  - name: Health
+    description: Is the server up
   - name: Users
-    description: User account management
-  - name: Market
-    description: Card prices and marketplace data
-  - name: Listings
-    description: Marketplace card listings
+    description: Accounts and sign-in sessions
+  - name: Cards
+    description: Search the card catalog, for the Editor's name, set and number fields
   - name: Drafts
-    description: Listing drafts and prep work
+    description: Cards a user saved from the Editor
+  - name: Inventory
+    description: Lists of card ids a user owns. No screen uses these yet
+  - name: Market
+    description: TCGplayer and eBay prices, and price trends
+  - name: Analytics
+    description: Totals for the Analytics screen
+  - name: Stripe
+    description: Checkout, invoices, and the payment webhook
+  - name: Scanner
+    description: Identify a card from a photo
+  - name: Docs
+    description: This API description
 
 paths:
-  /api/external/cardsight-identify-card:
-    post:
-      summary: Identify trading cards from image
-      description: Uploads an image buffer to CardSight AI's computer vision API for card identification and grading detection.
+  /api/health:
+    get:
+      operationId: getHealth
+      summary: Check the server can reach the database
       tags:
-        - External
-      parameters:
-        - name: segment
-          in: query
-          required: false
-          schema:
-            type: string
-          description: Optional segment name for segment-specific identification (e.g., 'football', 'pokemon').
-      requestBody:
-        required: true
-        content:
-          image/jpeg:
-            schema:
-              type: string
-              format: binary
-          image/png:
-            schema:
-              type: string
-              format: binary
-          multipart/form-data:
-            schema:
-              type: object
-              properties:
-                image:
-                  type: string
-                  format: binary
+        - Health
+      security: []
       responses:
         '200':
-          description: Card successfully identified.
+          description: The server and database are up.
           content:
             application/json:
               schema:
-                type: object
-        '400':
-          description: Missing or invalid image binary data.
-        '500':
-          description: Failed to identify card image.
+                $ref: '#/components/schemas/Health'
+        '503':
+          description: The server can't reach the database.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
 
   /api/users:
     get:
+      operationId: getUsers
       summary: Retrieve all users
+      description: Returns every user, newest first. Any logged-in user can call this.
       tags:
         - Users
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: A list of users.
@@ -76,69 +81,150 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/User'
+                  $ref: '#/components/schemas/UserRecord'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
     post:
+      operationId: signUp
       summary: Create a new user (Sign Up)
       tags:
         - Users
+      security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - username
-                - email
-                - password
-              properties:
-                username:
-                  type: string
-                email:
-                  type: string
-                password:
-                  type: string
+              $ref: '#/components/schemas/SignUpInput'
       responses:
         '201':
-          description: User created successfully. Returns user object and JWT token.
+          description: User created. Returns the new session.
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  user:
-                    $ref: '#/components/schemas/User'
-                  token:
-                    type: string
+                $ref: '#/components/schemas/Session'
         '400':
-          description: Missing or invalid fields.
+          $ref: '#/components/responses/BadRequest'
         '409':
           description: Username or email already exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
-          description: Failed to create user account.
+          $ref: '#/components/responses/ServerError'
 
   /api/users/login:
     post:
-      summary: Authenticate user (Sign In)
+      operationId: signIn
+      summary: Authenticate a user (Sign In)
       tags:
         - Users
+      security: []
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
-              required:
-                - username
-                - password
-              properties:
-                username:
-                  type: string
-                password:
-                  type: string
+              $ref: '#/components/schemas/SignInInput'
       responses:
         '200':
-          description: Sign in successful. Returns JWT token and user info.
+          description: Signed in. Returns the new session.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - type: object
+                    properties:
+                      message:
+                        type: string
+                        example: Sign in successful
+                  - $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid username or password.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/users/verify:
+    get:
+      operationId: verifyToken
+      summary: Check an access token
+      description: The frontend calls this on page load. Returns what's inside the token.
+      tags:
+        - Users
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The token is valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /api/users/refresh:
+    post:
+      operationId: refreshSession
+      summary: Trade a refresh token for a new session
+      description: >
+        Returns a new access token and a new refresh token. The old refresh token stops working, so save the new one.
+        The new refresh token expires at the same time the old one would have.
+      tags:
+        - Users
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+      responses:
+        '200':
+          description: A new session.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          description: Invalid or expired refresh token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/users/logout:
+    post:
+      operationId: signOut
+      summary: Revoke this device's refresh token
+      description: >
+        Always answers 200, even with no token or one that's already gone. The access token keeps working until it
+        expires, at most 15 minutes later.
+      tags:
+        - Users
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshInput'
+      responses:
+        '200':
+          description: Signed out.
           content:
             application/json:
               schema:
@@ -146,190 +232,145 @@ paths:
                 properties:
                   message:
                     type: string
-                  token:
-                    type: string
-                  user:
-                    $ref: '#/components/schemas/User'
-        '400':
-          description: Missing or invalid username or password.
-        '401':
-          description: Invalid username or password.
+                    example: Signed out.
         '500':
-          description: Internal server error during sign in.
+          $ref: '#/components/responses/ServerError'
 
-  /api/users/verify:
+  /api/cards/names:
     get:
-      summary: Verify JWT session on page load
-      tags:
-        - Users
-      parameters:
-        - name: Authorization
-          in: header
-          required: true
-          schema:
-            type: string
-          description: Bearer token format (e.g., 'Bearer <token>')
-      responses:
-        '200':
-          description: Token is valid.
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  valid:
-                    type: boolean
-                  user:
-                    type: object
-        '401':
-          description: Missing, malformed, invalid, or expired token.
-
-  /api/market/data:
-    get:
-      summary: Get market data for a card from one marketplace
+      operationId: searchCardNames
+      summary: Search card names
       description: >
-        Returns prices, listing count, and card details for a card on one marketplace.
-        TCGplayer data comes from TCGAPI.dev, and each call uses 1 of TCGAPI's 100 free daily requests.
-        TCGplayer needs tcgplayer_id and printing. eBay needs card_name and game_name.
-        eBay data comes from CardSight AI: marketPrice is the median of the 10 most recent sold auctions,
-        base card, ungraded. lowPrice, medianPrice, and listingsCount are null for eBay.
-        eBay results are saved for a day. A new card uses 1 CardSight request with cardsight_id, or 2-3 without it.
-        TCGplayer always returns the exact card and printing. eBay's best match may differ for a typed card.
+        Fuzzy search, so typos still match, with names that start with the typed text first. Send q, set, or both.
+        Returns up to 50 names when searching with q, or up to 300 when only set is sent.
       tags:
-        - Market
+        - Cards
+      security:
+        - bearerAuth: []
       parameters:
-        - name: marketplace
+        - $ref: '#/components/parameters/Game'
+        - name: q
           in: query
-          required: true
           schema:
             type: string
-            enum: [tcgplayer, ebay]
-          description: Which marketplace to ask. Not case sensitive.
-        - name: tcgplayer_id
+          example: charz
+          description: What the user typed. Required unless set is sent.
+        - name: set
           in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-          example: 42382
-          description: TCGplayer's id for the exact card. Required for TCGplayer.
-        - name: printing
-          in: query
-          required: false
-          schema:
-            type: string
-          example: Holofoil
-          description: The card's printing. Required for TCGplayer.
-        - name: card_name
-          in: query
-          required: false
-          schema:
-            type: string
-          example: Charizard
-          description: The name of the card to look up. Required for eBay.
-        - name: game_name
-          in: query
-          required: false
-          schema:
-            type: string
-          example: pokemon
-          description: The game the card is from (e.g. 'pokemon', 'magic'). Required for eBay.
-        - name: set_name
-          in: query
-          required: false
           schema:
             type: string
           example: Base Set
-          description: The card's set. Used by eBay to pick the right printing.
-        - name: card_number
-          in: query
-          required: false
-          schema:
-            type: string
-          example: 4/102
-          description: The card's number in its set. Used by eBay to pick the right printing.
-        - name: cardsight_id
-          in: query
-          required: false
-          schema:
-            type: string
-            format: uuid
-          description: CardSight's id for the card, from the scanner. eBay skips the card search when it's sent.
+          description: Only names in this exact set. Required unless q is sent.
       responses:
         '200':
-          description: Market data for the card.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MarketData'
-        '400':
-          description: Missing or invalid query parameter, or unsupported marketplace.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: No card found, or that printing has no price.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-        '500':
-          description: The marketplace API failed (bad API key, rate limit, API down).
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
-
-  /api/listings:
-    get:
-      summary: Retrieve all listings
-      tags:
-        - Listings
-      responses:
-        '200':
-          description: A list of listings.
+          description: Matching card names.
           content:
             application/json:
               schema:
                 type: array
                 items:
-                  $ref: '#/components/schemas/Listing'
-    post:
-      summary: Create a new listing
+                  type: string
+                example: [Charizard, Charizard ex]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/cards/sets:
+    get:
+      operationId: searchCardSets
+      summary: Search card sets
+      description: >
+        Up to 50 sets, newest first. Send name, q, or both. A q that exactly matches a set code, like 'obf', puts that
+        set first.
       tags:
-        - Listings
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required:
-                - cardId
-                - userId
-                - price
-              properties:
-                cardId:
-                  type: integer
-                userId:
-                  type: integer
-                price:
-                  type: number
+        - Cards
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Game'
+        - name: name
+          in: query
+          schema:
+            type: string
+          example: Charizard
+          description: Only sets that have this exact card name. Required unless q is sent.
+        - name: q
+          in: query
+          schema:
+            type: string
+          example: base
+          description: What the user typed. Required unless name is sent.
       responses:
-        '201':
-          description: Listing created successfully.
+        '200':
+          description: Matching sets.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Listing'
+                type: array
+                items:
+                  $ref: '#/components/schemas/CardSet'
         '400':
-          description: Missing or invalid fields.
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/cards/versions:
+    get:
+      operationId: searchCardVersions
+      summary: Search exact cards
+      description: >
+        Up to 100 exact cards, each with the tcgplayerId that POST /api/drafts/addDraft needs. Send at least one of name,
+        set, or q. Leading zeros in q are ignored, so '4' and '004' both match '004/102'.
+      tags:
+        - Cards
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Game'
+        - name: name
+          in: query
+          schema:
+            type: string
+          example: Charizard
+          description: Only cards with this exact name.
+        - name: set
+          in: query
+          schema:
+            type: string
+          example: Base Set
+          description: Only cards in this exact set.
+        - name: q
+          in: query
+          schema:
+            type: string
+          example: '4'
+          description: The start of the card number.
+      responses:
+        '200':
+          description: Matching cards.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CardVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
 
   /api/drafts/getUserDrafts:
     get:
+      operationId: getDrafts
       summary: Get the logged-in user's drafts
-      description: Returns every draft belonging to the logged-in user, newest first. Requires a login token (click Authorize).
+      description: Returns every draft belonging to the logged-in user, newest first.
       tags:
         - Drafts
       security:
@@ -344,24 +385,17 @@ paths:
                 items:
                   $ref: '#/components/schemas/Draft'
         '401':
-          description: Missing, invalid, or expired login token.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Unauthorized'
         '500':
-          description: Failed to get drafts.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/ServerError'
 
   /api/drafts/addDraft:
     post:
+      operationId: addDraft
       summary: Save a card as a draft
       description: >
-        Saves a card entered in the Editor as a draft for the logged-in user. The body matches DraftInput in
-        frontend/src/types/drafts.ts. Requires a login token (click Authorize).
+        Saves a card for the logged-in user. The card must exist in the catalog, so find its tcgplayerId with
+        GET /api/cards/versions. Its name, set, number and image are copied from the catalog.
       tags:
         - Drafts
       security:
@@ -380,30 +414,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/Draft'
         '400':
-          description: Missing or invalid field (e.g. unsupported game, or a graded card without a grade).
+          description: >
+            Missing or invalid field, for example an unsupported game, a tcgplayerId that isn't in the catalog, a printing
+            the card doesn't come in, a non-English Pokemon card, or a graded card without a grade.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '401':
-          description: Missing, invalid, or expired login token.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/Unauthorized'
         '500':
-          description: Failed to save draft.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/ServerError'
 
   /api/drafts/deleteDraft/{id}:
     delete:
+      operationId: deleteDraft
       summary: Delete one of the logged-in user's drafts
-      description: >
-        Deletes a draft by id. Users can only delete their own drafts; someone else's draft returns 404,
-        the same as a draft that doesn't exist. Requires a login token (click Authorize).
+      description: Someone else's draft returns 404, the same as a draft that doesn't exist.
       tags:
         - Drafts
       security:
@@ -425,29 +452,541 @@ paths:
               schema:
                 $ref: '#/components/schemas/Draft'
         '400':
-          description: The id isn't a positive whole number.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
+          $ref: '#/components/responses/BadRequest'
         '401':
-          description: Missing, invalid, or expired login token.
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/inventory:
+    get:
+      operationId: getInventories
+      summary: Retrieve all inventories
+      description: Returns every user's inventory, newest first. Any logged-in user can call this.
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: A list of inventories.
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Error'
-        '404':
-          description: No draft with that id belongs to the logged-in user.
+                type: array
+                items:
+                  $ref: '#/components/schemas/Inventory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      operationId: createInventory
+      summary: Create the logged-in user's inventory
+      description: Each user has one inventory, so a second call returns 409.
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryInput'
+      responses:
+        '201':
+          description: Inventory created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The user already has an inventory.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '500':
-          description: Failed to delete draft.
+          $ref: '#/components/responses/ServerError'
+
+  /api/inventory/me:
+    get:
+      operationId: getMyInventory
+      summary: Get the logged-in user's inventory
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user's inventory.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inventory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/inventory/add:
+    put:
+      operationId: addToInventory
+      summary: Add one card to the logged-in user's inventory
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryCardInput'
+      responses:
+        '200':
+          description: The updated inventory.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/inventory/remove:
+    put:
+      operationId: removeFromInventory
+      summary: Remove a card from the logged-in user's inventory
+      description: Removes every copy of that card id.
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryCardInput'
+      responses:
+        '200':
+          description: The updated inventory.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Inventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/market/data:
+    get:
+      operationId: getMarketData
+      summary: Get market data for a card from one marketplace
+      description: >
+        *Uses API quota.* Returns prices, listing count, and card details for a card on one marketplace.
+
+
+        **TCGplayer** needs tcgplayer_id and printing. Data comes from TCGAPI.dev, and each call uses 1 of TCGAPI's 100
+        daily requests. It always returns the exact card and printing.
+
+
+        **eBay** needs card_name and game_name. Data comes from CardSight AI: marketPrice is the median of the 10 most
+        recent sold auctions, base card, ungraded. lowPrice, medianPrice, lowestWithShipping and listingsCount are null.
+        Results are saved for a day. A new card uses 1 CardSight request with cardsight_id, or 2-3 without it. The best
+        match may differ from a typed card.
+      tags:
+        - Market
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: marketplace
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [tcgplayer, ebay]
+          example: tcgplayer
+          description: Which marketplace to ask. Not case sensitive.
+        - name: tcgplayer_id
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+          example: 42382
+          description: TCGplayer's id for the exact card. Required for TCGplayer.
+        - name: printing
+          in: query
+          schema:
+            type: string
+          example: Holofoil
+          description: The card's printing. Required for TCGplayer.
+        - name: card_name
+          in: query
+          schema:
+            type: string
+          example: Charizard
+          description: The name of the card to look up. Required for eBay.
+        - name: game_name
+          in: query
+          schema:
+            type: string
+          example: pokemon
+          description: The game the card is from, 'pokemon' or 'magic'. Required for eBay.
+        - name: set_name
+          in: query
+          schema:
+            type: string
+          example: Base Set
+          description: The card's set. Used by eBay to pick the right printing.
+        - name: card_number
+          in: query
+          schema:
+            type: string
+          example: 4/102
+          description: The card's number in its set. Used by eBay to pick the right printing.
+        - name: cardsight_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: CardSight's id for the card, from the scanner. eBay skips the card search when it's sent.
+      responses:
+        '200':
+          description: Market data for the card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MarketData'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          description: The marketplace API failed (bad API key, rate limit, API down).
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /api/market/trends:
+    get:
+      operationId: getPriceTrends
+      summary: Get price trends for the user's saved cards
+      description: >
+        *Uses API quota.* Without tcgplayerId, returns the daily value of all the user's drafts and the cards that moved
+        most. With tcgplayerId, returns the daily prices of that one draft. TCGAPI is asked at most once a day per card
+        and printing (1-2 requests). Everything else comes from saved prices.
+      tags:
+        - Market
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tcgplayerId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+          example: 42382
+          description: Get one saved card instead of the whole portfolio. It has to be one of the user's drafts.
+      responses:
+        '200':
+          description: PortfolioTrend without tcgplayerId, CardPriceTrend with it.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/PortfolioTrend'
+                  - $ref: '#/components/schemas/CardPriceTrend'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: That card isn't one of the user's drafts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: TCGAPI's daily limit is used up.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          description: TCGAPI failed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/market/recommend:
+    get:
+      operationId: recommendMarketplace
+      summary: Recommend where to sell a card (not built yet)
+      description: Always returns 501 for now. It will rank marketplaces by net payout.
+      tags:
+        - Market
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: card_name
+          in: query
+          schema:
+            type: string
+          example: Charizard
+          description: Not read yet.
+        - name: game_name
+          in: query
+          schema:
+            type: string
+          example: pokemon
+          description: Not read yet.
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '501':
+          description: Not implemented yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/analytics/summary:
+    get:
+      operationId: getAnalyticsSummary
+      summary: Get the Analytics screen's totals
+      tags:
+        - Analytics
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user's totals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AnalyticsSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/stripe/checkout:
+    post:
+      operationId: createCheckout
+      summary: Start a Stripe Checkout page for a card sale
+      description: >
+        Needs STRIPE_SECRET_KEY in backend/.env. Open the returned url to pay. Stripe sends the user back to the Pricing
+        screen after, and calls POST /api/stripe/webhook when the payment finishes.
+      tags:
+        - Stripe
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutInput'
+      responses:
+        '200':
+          description: The Checkout page was created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          $ref: '#/components/responses/StripeError'
+        '503':
+          $ref: '#/components/responses/StripeNotConfigured'
+
+  /api/stripe/invoices:
+    post:
+      operationId: createInvoice
+      summary: Email a Stripe invoice for a card sale
+      description: >
+        Needs STRIPE_SECRET_KEY in backend/.env. Creates a Stripe customer for the buyer, then sends them an invoice for
+        one card.
+      tags:
+        - Stripe
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceInput'
+      responses:
+        '200':
+          description: The invoice was sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+        '502':
+          $ref: '#/components/responses/StripeError'
+        '503':
+          $ref: '#/components/responses/StripeNotConfigured'
+
+  /api/stripe/webhook:
+    post:
+      operationId: stripeWebhook
+      summary: Receive payment events from Stripe
+      description: >
+        Called by Stripe, not by people. The stripe-signature header is checked against STRIPE_WEBHOOK_SECRET, so a request
+        made by hand gets a 400. To try it, use `stripe listen --forward-to localhost:5050/api/stripe/webhook` and
+        `stripe trigger checkout.session.completed` from the Stripe CLI.
+      tags:
+        - Stripe
+      security: []
+      parameters:
+        - name: stripe-signature
+          in: header
+          required: true
+          schema:
+            type: string
+          description: Stripe's signature of the raw request body.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: A Stripe event.
+      responses:
+        '200':
+          description: The event was received.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: boolean
+                    example: true
+        '400':
+          description: Missing or invalid Stripe signature.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: STRIPE_WEBHOOK_SECRET is not set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/external/cardsight-identify-card:
+    post:
+      operationId: identifyCard
+      summary: Identify the card in a photo
+      description: >
+        *Uses API quota:* 1 CardSight request. The body is the raw JPEG, not JSON or form data, with the header
+        `Content-Type: image/jpeg`. The limit is 10 MB. The card is cropped and straightened before it's sent to CardSight
+        AI, whose response is returned as is. Each detected card's `card.id` can be passed to GET /api/market/data as
+        cardsight_id.
+      tags:
+        - Scanner
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: segment
+          in: query
+          schema:
+            type: string
+            enum: [baseball, football, basketball, hockey, mma, soccer, pokemon, mtg, onepiece]
+          example: pokemon
+          description: Only look in this kind of card. Without it, CardSight auto-detects.
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: CardSight's answer. success is false or detections is empty if it found no card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IdentifyResponse'
+        '400':
+          description: The body is empty, or isn't sent as image/jpeg.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: The image is over 10 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: CardSight failed (bad API key, rate limit, API down).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/docs/openapi.json:
+    get:
+      operationId: getOpenApi
+      summary: Get this API description as JSON
+      description: Postman can import this URL. The Swagger UI page is at /api/docs.
+      tags:
+        - Docs
+      security: []
+      responses:
+        '200':
+          description: The OpenAPI document.
+          content:
+            application/json:
+              schema:
+                type: object
 
 components:
   # Lets Swagger send 'Authorization: Bearer <token>'. Get a token from POST /api/users/login,
@@ -458,36 +997,378 @@ components:
       scheme: bearer
       bearerFormat: JWT
 
+  parameters:
+    Game:
+      name: game
+      in: query
+      required: true
+      schema:
+        $ref: '#/components/schemas/Game'
+      description: Which game to search.
+
+  responses:
+    BadRequest:
+      description: Missing or invalid input.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Missing, invalid, or expired access token.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          example:
+            error: Invalid or expired token.
+    NotFound:
+      description: Not found, or it belongs to another user.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ServerError:
+      description: Something went wrong on the server. The details are in the server log.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    StripeError:
+      description: Stripe rejected the request. error is Stripe's message.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    StripeNotConfigured:
+      description: STRIPE_SECRET_KEY is not set.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
   schemas:
     Error:
       type: object
+      required: [error]
       properties:
         error:
           type: string
           example: Missing or invalid card_name.
+
+    Game:
+      type: string
+      enum: [Pokemon, Magic]
+      example: Pokemon
+
+    Health:
+      type: object
+      required: [status, database]
+      properties:
+        status:
+          type: string
+          enum: [ok, error]
+        database:
+          type: string
+          description: The Postgres version, or the connection error.
+
+    # Users
     User:
       type: object
+      required: [id, username, email]
       properties:
         id:
           type: integer
+          example: 3
         username:
           type: string
+          example: postman_user
         email:
           type: string
-    Listing:
+          example: postman_user@example.com
+    UserRecord:
+      allOf:
+        - $ref: '#/components/schemas/User'
+        - type: object
+          required: [created_at]
+          properties:
+            created_at:
+              type: string
+              format: date-time
+    SignUpInput:
       type: object
+      required: [username, email, password]
+      properties:
+        username:
+          type: string
+          example: postman_user
+        email:
+          type: string
+          example: postman_user@example.com
+        password:
+          type: string
+          example: password123
+        remember:
+          type: boolean
+          default: false
+          description: Stay signed in. The refresh token lasts 30 days instead of 12 hours.
+    SignInInput:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          description: The username or email.
+          example: postman_user
+        password:
+          type: string
+          example: password123
+        remember:
+          type: boolean
+          default: false
+          description: Stay signed in. The refresh token lasts 30 days instead of 12 hours.
+    RefreshInput:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken:
+          type: string
+    Session:
+      type: object
+      required: [token, refreshToken, user]
+      properties:
+        token:
+          type: string
+          description: Access token (JWT). Lasts 15 minutes. Send it as 'Authorization Bearer <token>'.
+        refreshToken:
+          type: string
+          description: Trade this at POST /api/users/refresh for a new session.
+        user:
+          $ref: '#/components/schemas/User'
+    VerifyResponse:
+      type: object
+      required: [valid, user]
+      properties:
+        valid:
+          type: boolean
+          example: true
+        user:
+          type: object
+          description: What's inside the token.
+          required: [id, username, iat, exp]
+          properties:
+            id:
+              type: integer
+              example: 3
+            username:
+              type: string
+              example: postman_user
+            iat:
+              type: integer
+              description: When the token was issued (seconds since 1970)
+            exp:
+              type: integer
+              description: When the token expires (seconds since 1970)
+
+    # Cards
+    CardSet:
+      type: object
+      required: [setName, setCode, versions]
+      properties:
+        setName:
+          type: string
+          example: 'SV03: Obsidian Flames'
+        setCode:
+          type: string
+          nullable: true
+          example: OBF
+        versions:
+          type: integer
+          description: How many versions of the card the set has
+          example: 4
+    CardVersion:
+      type: object
+      description: One exact card.
+      required: [tcgplayerId, cardName, setName, cardNumber, variant, rarity, printings, imageUrl, fullName]
+      properties:
+        tcgplayerId:
+          type: integer
+          example: 42382
+        cardName:
+          type: string
+          example: Charizard
+        setName:
+          type: string
+          example: Base Set
+        cardNumber:
+          type: string
+          nullable: true
+          description: Null for cards printed without a number
+          example: 004/102
+        variant:
+          type: string
+          nullable: true
+          description: Null for the regular version
+          example: Black Dot Error
+        rarity:
+          type: string
+          nullable: true
+          example: Holo Rare
+        printings:
+          type: array
+          items:
+            type: string
+          description: Empty if TCGplayer hasn't priced the card yet
+          example: [Holofoil]
+        imageUrl:
+          type: string
+          nullable: true
+          example: https://tcgplayer-cdn.tcgplayer.com/product/42382_200w.jpg
+        fullName:
+          type: string
+          description: TCGplayer's product name as is
+          example: Charizard
+
+    # Drafts
+    DraftInput:
+      type: object
+      description: The card to save. Only game and tcgplayerId are required.
+      required: [game, tcgplayerId]
+      properties:
+        game:
+          $ref: '#/components/schemas/Game'
+        tcgplayerId:
+          type: integer
+          minimum: 1
+          description: The exact card, from GET /api/cards/versions. Must match game.
+          example: 42382
+        printing:
+          type: string
+          description: Must be one of the card's printings. Defaults to its first one.
+          example: Holofoil
+        cardsightId:
+          type: string
+          format: uuid
+          nullable: true
+          description: CardSight's id for the card, when it was scanned
+        condition:
+          type: string
+          enum: [Near Mint, Lightly Played, Moderately Played, Heavily Played, Damaged]
+          default: Near Mint
+        language:
+          type: string
+          default: English
+          description: Pokemon cards must be English for now
+        gradingAuthority:
+          type: string
+          enum: [None, PSA, BGS, CGC]
+          default: None
+          description: None means the card isn't graded
+        grade:
+          type: string
+          description: Required when gradingAuthority isn't None. Ignored otherwise
+          example: ''
+        certNumber:
+          type: string
+          description: Grading certificate serial. Ignored when gradingAuthority is None
+          example: ''
+    Draft:
+      type: object
+      description: A saved draft, as returned by the drafts endpoints.
+      required: [id, game, cardName, setName, cardNumber, printing, tcgplayerId, cardsightId, imageUrl, condition, language, gradingAuthority, grade, certNumber]
       properties:
         id:
           type: integer
-        cardId:
+          example: 4
+        game:
+          $ref: '#/components/schemas/Game'
+        cardName:
+          type: string
+          example: Charizard
+        setName:
+          type: string
+          example: Base Set
+        cardNumber:
+          type: string
+          nullable: true
+          description: Null for cards printed without a number
+          example: 004/102
+        printing:
+          type: string
+          example: Holofoil
+        tcgplayerId:
           type: integer
+          nullable: true
+          description: The exact card. Null only on mock drafts
+          example: 42382
+        cardsightId:
+          type: string
+          nullable: true
+          description: CardSight's id for the card, when it was scanned. Null when it was typed in
+        imageUrl:
+          type: string
+          nullable: true
+          description: The card's TCGplayer image. Null on mock drafts
+        condition:
+          type: string
+          enum: [Near Mint, Lightly Played, Moderately Played, Heavily Played, Damaged]
+          example: Near Mint
+        language:
+          type: string
+          example: English
+        gradingAuthority:
+          type: string
+          enum: [None, PSA, BGS, CGC]
+          description: None means the card isn't graded
+        grade:
+          type: string
+          nullable: true
+        certNumber:
+          type: string
+          nullable: true
+
+    # Inventory
+    Inventory:
+      type: object
+      required: [id, userId, cards]
+      properties:
+        id:
+          type: integer
+          example: 1
         userId:
           type: integer
-        price:
-          type: number
+          example: 3
+        cards:
+          type: array
+          description: Card ids. The same id can appear more than once
+          items:
+            type: integer
+          example: [100, 300]
+    InventoryInput:
+      type: object
+      required: [cards]
+      properties:
+        cards:
+          type: array
+          description: The card ids to start with. Can be empty
+          items:
+            type: integer
+            minimum: 1
+          example: [100, 300]
+    InventoryCardInput:
+      type: object
+      required: [card]
+      properties:
+        card:
+          type: integer
+          minimum: 1
+          description: A card id
+          example: 500
+
+    # Market
     MarketData:
       type: object
       description: Everything we know about a card on one marketplace. Fields are null when the marketplace doesn't provide them.
+      required: [marketplace, marketPrice, lowPrice, medianPrice, lowestWithShipping, listingsCount, marketPriceAsOf, card]
       properties:
         marketplace:
           type: string
@@ -524,6 +1405,7 @@ components:
           example: '2026-10-06'
         card:
           type: object
+          required: [name, setName, number, rarity, printing, imageUrl, url, tcgplayerId]
           properties:
             name:
               type: string
@@ -558,100 +1440,253 @@ components:
               nullable: true
               description: TCGplayer's id for this exact card
               example: 226395
-    DraftInput:
+    PricePoint:
       type: object
-      description: A card entered in the Editor. Only game, cardName, setName, and cardNumber are required.
-      required:
-        - game
-        - cardName
-        - setName
-        - cardNumber
+      description: One day of a card's TCGplayer market price
+      required: [date, marketPrice]
       properties:
-        game:
+        date:
           type: string
-          enum: [Pokemon, Magic]
-          example: Pokemon
-        cardName:
-          type: string
-          example: Charizard ex
-        setName:
-          type: string
-          example: Obsidian Flames
-        cardNumber:
-          type: string
-          example: 125/197
-        printing:
-          type: string
-          default: Normal
-          example: Holofoil
-        cardsightId:
-          type: string
-          format: uuid
-          nullable: true
-          description: CardSight's id for the card, when it was scanned
-        condition:
-          type: string
-          enum: [Near Mint, Lightly Played, Moderately Played, Heavily Played, Damaged]
-          default: Near Mint
-        language:
-          type: string
-          default: English
-        gradingAuthority:
-          type: string
-          enum: [None, PSA, BGS, CGC]
-          default: None
-          description: None means the card isn't graded
-        grade:
-          type: string
-          description: Required when gradingAuthority isn't None. Ignored otherwise
-          example: ''
-        certNumber:
-          type: string
-          description: Grading certificate serial. Ignored when gradingAuthority is None
-          example: ''
-    Draft:
+          example: '2026-10-06'
+        marketPrice:
+          type: number
+          example: 3.77
+    PortfolioPoint:
       type: object
-      description: A saved draft, as returned by the drafts endpoints.
+      description: One day of the whole collection, the sum of every saved card
+      required: [date, value]
+      properties:
+        date:
+          type: string
+          example: '2026-10-06'
+        value:
+          type: number
+          example: 412.5
+    CardMover:
+      type: object
+      required: [id, name, setName, price, change]
       properties:
         id:
           type: integer
+          description: The draft's id
           example: 4
-        game:
+        name:
           type: string
-          enum: [Pokemon, Magic]
-        cardName:
-          type: string
-          example: Charizard ex
+          example: Charizard
         setName:
           type: string
-          example: Obsidian Flames
-        cardNumber:
-          type: string
-          example: 125/197
-        printing:
-          type: string
-          example: Holofoil
-        tcgplayerId:
+          example: Base Set
+        price:
+          type: number
+          description: USD, the latest market price
+          example: 310.25
+        change:
+          type: number
+          description: Percent from the first saved day to the last
+          example: -2.4
+    PortfolioTrend:
+      type: object
+      required: [portfolio, movers]
+      properties:
+        portfolio:
+          type: object
+          required: [points]
+          properties:
+            points:
+              type: array
+              items:
+                $ref: '#/components/schemas/PortfolioPoint'
+        movers:
+          type: array
+          description: Up to 3 cards with the largest swing
+          items:
+            $ref: '#/components/schemas/CardMover'
+    CardPriceTrend:
+      type: object
+      required: [card]
+      properties:
+        card:
+          type: object
+          required: [tcgplayerId, name, setName, printing, points]
+          properties:
+            tcgplayerId:
+              type: integer
+              example: 42382
+            name:
+              type: string
+              example: Charizard
+            setName:
+              type: string
+              example: Base Set
+            printing:
+              type: string
+              example: Holofoil
+            points:
+              type: array
+              items:
+                $ref: '#/components/schemas/PricePoint'
+
+    # Analytics
+    AnalyticsSummary:
+      type: object
+      required: [activeListings, salesVolume]
+      properties:
+        activeListings:
           type: integer
+          description: How many drafts the user has
+          example: 12
+        salesVolume:
+          type: number
+          description: USD. Always 0 until sales are stored
+          example: 0
+
+    # Stripe
+    CheckoutInput:
+      type: object
+      required: [cardName, amountCents]
+      properties:
+        cardName:
+          type: string
+          maxLength: 200
+          example: Charizard - Base Set
+        amountCents:
+          type: integer
+          minimum: 50
+          description: The price in US cents
+          example: 1250
+        buyerEmail:
+          type: string
+          maxLength: 320
           nullable: true
-          description: The exact TCGplayer card, once a lookup finds it. Null until then
-        cardsightId:
+          description: Fills in the email on the Checkout page
+          example: buyer@example.com
+    CheckoutResponse:
+      type: object
+      required: [url, sessionId]
+      properties:
+        url:
           type: string
           nullable: true
-          description: CardSight's id for the card, when it was scanned. Null when it was typed in
-        condition:
+          description: Stripe's hosted Checkout page
+        sessionId:
           type: string
-          example: Near Mint
-        language:
+          example: cs_test_a1b2c3
+    InvoiceInput:
+      type: object
+      required: [cardName, amountCents, buyerName, buyerEmail]
+      properties:
+        cardName:
           type: string
-          example: English
-        gradingAuthority:
+          maxLength: 200
+          example: Charizard - Base Set
+        amountCents:
+          type: integer
+          minimum: 50
+          description: The price in US cents
+          example: 1250
+        buyerName:
           type: string
-          enum: [None, PSA, BGS, CGC]
-          description: None means the card isn't graded
-        grade:
+          maxLength: 200
+          example: Sam Buyer
+        buyerEmail:
+          type: string
+          maxLength: 320
+          description: Stripe emails the invoice here
+          example: buyer@example.com
+        daysUntilDue:
+          type: integer
+          minimum: 1
+          maximum: 90
+          default: 30
+    InvoiceResponse:
+      type: object
+      required: [invoiceId, hostedInvoiceUrl, status]
+      properties:
+        invoiceId:
+          type: string
+          example: in_1AbCdE
+        hostedInvoiceUrl:
           type: string
           nullable: true
-        certNumber:
+          description: Stripe's page for paying the invoice
+        status:
           type: string
           nullable: true
+          example: open
+
+    # Scanner
+    IdentifyResponse:
+      type: object
+      description: CardSight AI's response, passed through unchanged.
+      required: [success, requestId]
+      properties:
+        success:
+          type: boolean
+        requestId:
+          type: string
+        detections:
+          type: array
+          description: One entry per card found in the image
+          items:
+            type: object
+            required: [confidence, card]
+            properties:
+              confidence:
+                type: string
+                example: High
+              card:
+                type: object
+                description: The card CardSight matched. These are the fields the app uses; CardSight sends more
+                properties:
+                  id:
+                    type: string
+                    description: Pass this to GET /api/market/data as cardsight_id
+                  name:
+                    type: string
+                    example: Charizard
+                  number:
+                    type: string
+                    example: '4'
+                  releaseName:
+                    type: string
+                    description: For Pokemon and Magic this is the set
+                    example: Base
+                  attributes:
+                    type: array
+                    description: Start with the game, e.g. 'pokemon-holo-rare' or 'mtg-rare'
+                    items:
+                      type: string
+              grading:
+                type: object
+                description: Only present when the card is in a graded slab
+                properties:
+                  confidence:
+                    type: string
+                  company:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                        example: PSA
+                  grade:
+                    type: object
+                    properties:
+                      value:
+                        type: string
+                        example: '10'
+                      condition:
+                        type: string
+                        example: GEM MINT
+                  certNumber:
+                    type: string
+        detectedCount:
+          type: integer
+          description: How many cards CardSight found
+        identifiedCount:
+          type: integer
+          description: How many of those it recognized
+        processingTime:
+          type: integer
+          description: Milliseconds CardSight took
+        error:
+          type: string

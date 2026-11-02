@@ -1,7 +1,8 @@
-// The cards each user owns. Data flow: Inventory screen -> /api/inventory -> here -> inventories.repo.ts -> inventories table
-// TODO: only /me checks the login. The others trust the userId in the body, so anyone can change any inventory
+// The cards each user owns. Data flow: /api/inventory -> here -> inventories.repo.ts -> inventories table
+// No screen uses this yet: the Inventory screen lists drafts. Changes only ever apply to the logged-in user (res.locals.userId)
 
 import type { Request, Response } from 'express';
+import { is_db_id } from '../../core/validation.ts';
 import {
   db_add_card_to_inventory,
   db_create_inventory,
@@ -10,22 +11,7 @@ import {
   db_rmv_card_from_inventory,
 } from './inventories.repo.ts';
 
-// The body for adding or removing one card: { userId: number, card: number }. Sends the 400 and returns null if invalid
-function read_card_change(req: Request, res: Response): { userId: number; card: number } | null {
-  const { userId, card } = req.body;
-
-  if (userId === undefined || typeof userId !== 'number') {
-    res.status(400).json({ error: 'Bad Request: Missing or invalid user ID.' });
-    return null;
-  }
-
-  if (card === undefined || typeof card !== 'number') {
-    res.status(400).json({ error: 'Bad Request: Missing or invalid card ID.' });
-    return null;
-  }
-
-  return { userId, card };
-}
+const NO_INVENTORY = 'You have no inventory yet. Create one with POST /api/inventory.';
 
 // GET /api/inventory - Retrieve all inventories
 export async function get_inventories(_req: Request, res: Response): Promise<void> {
@@ -38,12 +24,18 @@ export async function get_inventories(_req: Request, res: Response): Promise<voi
   }
 }
 
-// GET /api/inventory/me - Get the logged-in user's inventory (requireAuth sets res.locals.userId)
+// GET /api/inventory/me - Get the logged-in user's inventory
 export async function get_user_inventory(_req: Request, res: Response): Promise<void> {
-  const userId: number = res.locals.userId;
+  const userId: number = res.locals.userId; // Set by requireAuth
 
   try {
-    res.status(200).json(await db_get_inventory_by_user_id(userId));
+    const inventory = await db_get_inventory_by_user_id(userId);
+    if (inventory === null) {
+      res.status(404).json({ error: NO_INVENTORY });
+      return;
+    }
+
+    res.status(200).json(inventory);
   }
   catch (err) {
     console.error('Failed to get user inventory:', err);
@@ -51,21 +43,22 @@ export async function get_user_inventory(_req: Request, res: Response): Promise<
   }
 }
 
-// POST /api/inventory - Create a new inventory. Body: { userId: number, cards: number[] }
+// POST /api/inventory - Create the logged-in user's inventory. Body: { cards: number[] }. A user has one inventory
 export async function post_inventories(req: Request, res: Response): Promise<void> {
-  const { userId, cards } = req.body;
+  const userId: number = res.locals.userId; // Set by requireAuth
+  const { cards } = req.body;
 
-  if (userId === undefined || typeof userId !== 'number') {
-    res.status(400).json({ error: 'Bad Request: Missing or invalid user ID.' });
-    return;
-  }
-
-  if (cards === undefined || !Array.isArray(cards)) {
-    res.status(400).json({ error: 'Bad Request: Missing or invalid cards.' });
+  if (!Array.isArray(cards) || !cards.every(is_db_id)) {
+    res.status(400).json({ error: 'Missing or invalid cards. Send a list of card ids.' });
     return;
   }
 
   try {
+    if (await db_get_inventory_by_user_id(userId) !== null) {
+      res.status(409).json({ error: 'You already have an inventory.' });
+      return;
+    }
+
     res.status(201).json(await db_create_inventory(userId, cards));
   }
   catch (err) {
@@ -74,13 +67,24 @@ export async function post_inventories(req: Request, res: Response): Promise<voi
   }
 }
 
-// PUT /api/inventory/add - Add one card id to a user's inventory
-export async function update_inventory(req: Request, res: Response): Promise<void> {
-  const change = read_card_change(req, res);
-  if (!change) return;
+// PUT /api/inventory/add - Add one card id to the logged-in user's inventory. Body: { card: number }
+export async function add_to_inventory(req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId; // Set by requireAuth
+  const { card } = req.body;
+
+  if (!is_db_id(card)) {
+    res.status(400).json({ error: 'Missing or invalid card id.' });
+    return;
+  }
 
   try {
-    res.status(201).json(await db_add_card_to_inventory(change.userId, change.card));
+    const inventory = await db_add_card_to_inventory(userId, card);
+    if (inventory === null) {
+      res.status(404).json({ error: NO_INVENTORY });
+      return;
+    }
+
+    res.status(200).json(inventory);
   }
   catch (err) {
     console.error('Failed to add card to inventory:', err);
@@ -88,13 +92,24 @@ export async function update_inventory(req: Request, res: Response): Promise<voi
   }
 }
 
-// PUT /api/inventory/remove - Remove one card id from a user's inventory
+// PUT /api/inventory/remove - Remove one card id from the logged-in user's inventory. Body: { card: number }
 export async function remove_from_inventory(req: Request, res: Response): Promise<void> {
-  const change = read_card_change(req, res);
-  if (!change) return;
+  const userId: number = res.locals.userId; // Set by requireAuth
+  const { card } = req.body;
+
+  if (!is_db_id(card)) {
+    res.status(400).json({ error: 'Missing or invalid card id.' });
+    return;
+  }
 
   try {
-    res.status(201).json(await db_rmv_card_from_inventory(change.userId, change.card));
+    const inventory = await db_rmv_card_from_inventory(userId, card);
+    if (inventory === null) {
+      res.status(404).json({ error: NO_INVENTORY });
+      return;
+    }
+
+    res.status(200).json(inventory);
   }
   catch (err) {
     console.error('Failed to remove card from inventory:', err);

@@ -6,7 +6,7 @@
 import type { Request, Response } from 'express';
 import { db_get_existing_card } from '../cards/cards.repo.ts';
 import { INVALID_GAME, is_game } from '../../core/games.ts';
-import { is_filled, is_uuid } from '../../core/validation.ts';
+import { is_db_id, is_filled, is_uuid } from '../../core/validation.ts';
 import { db_create_draft, db_delete_draft, db_get_drafts } from './drafts.repo.ts';
 import type { Draft } from './drafts.repo.ts';
 
@@ -51,7 +51,7 @@ export async function post_drafts(req: Request, res: Response): Promise<void> {
   }
 
   // The exact card picked in the Editor's card number field
-  if (!Number.isInteger(tcgplayerId) || tcgplayerId < 1) {
+  if (!is_db_id(tcgplayerId)) {
     res.status(400).json({ error: 'Missing or invalid tcgplayerId. Pick the card from the lists in the Editor.' });
     return;
   }
@@ -153,7 +153,7 @@ export async function delete_draft(req: Request, res: Response): Promise<void> {
 
   // :id in the URL, e.g. /api/drafts/deleteDraft/4 gives req.params.id = '4'
   const draftId = Number(req.params.id);
-  if (!Number.isInteger(draftId) || draftId < 1) {
+  if (!is_db_id(draftId)) {
     res.status(400).json({ error: 'Invalid draft id.' });
     return;
   }

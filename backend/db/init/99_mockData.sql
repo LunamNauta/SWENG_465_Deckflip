@@ -1,4 +1,4 @@
--- Debug data, copied from the in-memory arrays in backend/src/server.ts
+-- Debug data so a new database has something to look at. Runs after the tables exist (see 01_schema.sql)
 
 INSERT INTO users (username, email) VALUES
   ('johndoe', 'johndoe@example.com'),

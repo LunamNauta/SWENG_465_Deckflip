@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "description": "",
   "type": "module",
-  "main": "index.js",
   "scripts": {
     "dev": "node --watch src/server.ts",
+    "typecheck": "tsc --noEmit",
     "cards:import": "node src/scripts/import-cards.ts",
+    "api:check": "node src/scripts/check-api-docs.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
@@ -19,9 +20,7 @@
     "@types/node": "^26.6.2",
     "@types/pg": "^8.23.1",
     "@types/swagger-ui-express": "^4.1.8",
-    "ts-node": "^10.9.2",
-    "typescript": "^7.0.2",
-    "vite": "^8.3.1"
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "@techstark/opencv-js": "^5.0.0-release.1",

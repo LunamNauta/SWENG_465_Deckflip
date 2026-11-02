@@ -8,7 +8,8 @@ const JWT_SECRET = config.jwtSecret;
 
 // Put this before any route that needs a logged-in user, e.g. app.get('/api/drafts', requireAuth, get_drafts)
 // It checks the 'Authorization: Bearer <token>' header from sign in / sign up.
-// If the token is valid, the user's id is saved in res.locals.userId for the controller to use.
+// If the token is valid, the user's id is saved in res.locals.userId for the controller to use,
+// and the whole decoded token in res.locals.tokenPayload.
 // If not, it responds 401 and the controller never runs.
 export function requireAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization;
@@ -29,6 +30,7 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
     }
 
     res.locals.userId = decoded.id;
+    res.locals.tokenPayload = decoded;
     next();
   }
   catch (err) {

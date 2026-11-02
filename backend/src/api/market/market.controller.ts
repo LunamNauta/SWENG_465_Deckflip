@@ -8,7 +8,7 @@
 import type { Request, Response } from 'express';
 import { get_tcgPlayer_market_data, TcgapiError } from '../../integrations/tcgapi-dev.ts';
 import type { MarketData } from '../../core/market-data.ts';
-import { is_uuid } from '../../core/validation.ts';
+import { is_db_id, is_uuid } from '../../core/validation.ts';
 import { db_get_drafts } from '../drafts/drafts.repo.ts';
 import { get_ebay_market_data_cached, portfolio_value, top_movers } from './market.service.ts';
 import { get_price_history } from './price-history.ts';
@@ -39,7 +39,7 @@ export async function get_market_data(req: Request, res: Response): Promise<void
     switch (marketplace.toLowerCase()) {
       case 'tcgplayer': {
         const tcgplayerId = Number(tcgplayer_id);
-        if (!Number.isInteger(tcgplayerId) || tcgplayerId < 1) {
+        if (!is_db_id(tcgplayerId)) {
           res.status(400).json({ error: 'Missing or invalid tcgplayer_id.' });
           return;
         }
@@ -135,7 +135,7 @@ export async function get_price_trends(req: Request, res: Response): Promise<voi
   }
 
   const tcgplayerId = Number(rawId);
-  if (!Number.isInteger(tcgplayerId) || tcgplayerId < 1) {
+  if (!is_db_id(tcgplayerId)) {
     res.status(400).json({ error: 'Missing or invalid tcgplayerId.' });
     return;
   }
