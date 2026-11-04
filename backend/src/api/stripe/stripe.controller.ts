@@ -158,7 +158,7 @@ export async function post_stripe_webhook(req: Request, res: Response): Promise<
 
   const signature = req.headers['stripe-signature'];
   if (typeof signature !== 'string') {
-    res.status(400).send('Missing Stripe signature');
+    res.status(400).json({ error: 'Missing Stripe signature.' });
     return;
   }
 
@@ -168,7 +168,7 @@ export async function post_stripe_webhook(req: Request, res: Response): Promise<
     event = verify_stripe_webhook(body, signature, secret);
   }
   catch {
-    res.status(400).send('Invalid Stripe signature');
+    res.status(400).json({ error: 'Invalid Stripe signature.' });
     return;
   }
 

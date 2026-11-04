@@ -1,7 +1,7 @@
--- Schema for DB. Will run automaticaly the first time DB container starts with empty volume
+-- Schema for DB. Will run automatically the first time DB container starts with empty volume
 -- To run this again use npm run db:reset
 
--- These files are fun alphebetically in db/init so we prefix with 01, 02, ect...
+-- These files are run alphabetically in db/init so we prefix with 01, 02, etc...
 CREATE TABLE users (
   id            SERIAL PRIMARY KEY,
   username      TEXT NOT NULL UNIQUE,
@@ -56,14 +56,7 @@ CREATE TABLE listings (
 CREATE TABLE inventories (
   id      SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  card_id   INTEGER[] NOT NULL DEFAULT '{}',
-  card_name TEXT[] NOT NULL DEFAULT '{}',
-  search TEXT[] NOT NULL DEFAULT '{}',
-  game TEXT[] NOT NULL DEFAULT '{}',
-  grade TEXT[] NOT NULL DEFAULT '{}',
-  price INTEGER[] NOT NULL DEFAULT '{}',
-  card_status TEXT[] NOT NULL DEFAULT '{}',
-  sites TEXT[][] DEFAULT '{}'
+  cards   INTEGER[] NOT NULL DEFAULT '{}'
 );
 
 -- One row per day of a card's market price. The server also creates these on startup (db.ts),

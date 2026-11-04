@@ -1,6 +1,6 @@
 // Analytics screen totals: how many cards the user has saved, and sales volume (0 until sales are stored)
 import type { Request, Response } from 'express';
-import { query } from '../../core/db.ts';
+import { db_count_drafts } from '../drafts/drafts.repo.ts';
 
 // GET /api/analytics/summary
 // Counts and payouts for the logged-in user. Price appreciation is computed on the client
@@ -11,15 +11,12 @@ export async function get_analytics_summary(_req: Request, res: Response): Promi
   try {
     // Saved cards are the user's listings. The listings table is only filled by debug SQL,
     // and publishing does not write to it yet.
-    const [listings] = await query<{ count: number }>(
-      'SELECT COUNT(*)::int AS count FROM drafts WHERE user_id = $1',
-      [userId]
-    );
+    const activeListings = await db_count_drafts(userId);
 
     // Orders in the database are shared debug rows with no owner, so they are not this user's sales.
     // Completed payouts will be summed here once a sale is stored for the user.
     res.status(200).json({
-      activeListings: listings?.count ?? 0,
+      activeListings,
       salesVolume: 0,
     });
   }

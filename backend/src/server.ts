@@ -10,7 +10,7 @@
 //   integrations/     clients for other companies' APIs. No routes
 //   scripts/          run from the command line, not by requests (npm run cards:import)
 
-import type { Request, Response } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import express from 'express';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +37,13 @@ app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), post_
 // Read JSON request bodies into req.body. The scanner's image upload reads its own raw body instead
 app.use(express.json());
 
+// Express leaves req.body undefined when a request has no JSON body. Make it {} so each controller's own checks
+// answer with a 400 instead of crashing on it
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  req.body ??= {};
+  next();
+});
+
 // GET /api/health - Report whether the server can reach the database
 app.get('/api/health', async (_req: Request, res: Response) => {
   try {
@@ -56,7 +63,12 @@ register_market_api(app);       // /api/market/*       TCGplayer and eBay prices
 register_analytics_api(app);    // /api/analytics/*    Analytics screen totals
 register_stripe_api(app);       // /api/stripe/*       checkout and invoices (webhook is above)
 register_scanner_api(app);      // /api/external/cardsight-identify-card   card scanning
-register_openapi(app);          // /api/docs           Swagger UI
+register_openapi(app);          // /api/docs           Swagger UI, /api/docs/openapi.json for Postman
+
+// An /api URL no route matched. JSON, so API clients never get an HTML page back
+app.use('/api', (_req: Request, res: Response) => {
+  res.status(404).json({ error: 'No such API route.' });
+});
 
 // The frontend. In development Vite serves it (port 3000) and forwards /api here.
 // In production the built files in frontend/dist are served from here, and any other GET gets index.html
@@ -72,6 +84,19 @@ if (config.isProduction) {
     res.sendFile(path.join(clientDir, 'index.html'));
   });
 }
+
+// Anything that reached Express as an error: bad JSON in a body, a body over its size limit, or a controller that threw.
+// Needs all four arguments, that's how Express knows it's an error handler
+app.use((err: Error & { status?: number }, _req: Request, res: Response, next: NextFunction) => {
+  if (res.headersSent) {
+    next(err);
+    return;
+  }
+
+  const status = err.status ?? 500;
+  if (status >= 500) console.error('Unhandled request error:', err);
+  res.status(status).json({ error: status >= 500 ? 'Internal server error.' : err.message });
+});
 
 // Make sure the tables exist before taking requests
 const server = createServer(app);

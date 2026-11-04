@@ -54,6 +54,15 @@ export async function db_get_drafts(userId: number): Promise<Draft[]> {
   );
 }
 
+// How many drafts one user has
+export async function db_count_drafts(userId: number): Promise<number> {
+  const rows = await query<{ count: number }>(
+    'SELECT COUNT(*)::int AS count FROM drafts WHERE user_id = $1',
+    [userId]
+  );
+  return rows[0]?.count ?? 0;
+}
+
 // Delete one of the user's drafts and return it, or null if no draft with that id belongs to this user.
 // Checking user_id too means a user can never delete someone else's draft
 export async function db_delete_draft(draftId: number, userId: number): Promise<Draft | null> {

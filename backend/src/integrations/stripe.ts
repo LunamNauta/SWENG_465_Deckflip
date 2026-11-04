@@ -9,10 +9,6 @@ const API_VERSION = '2026-09-30.endive';
 let client: Stripe | undefined;
 let client_key = '';
 
-export function stripe_configured(): boolean {
-  return Boolean(config.stripeSecretKey);
-}
-
 // Signature checks use the webhook secret. They do not need the account API key.
 export function verify_stripe_webhook(body: Buffer | string, signature: string, secret: string): Stripe.Event {
   const key = config.stripeSecretKey || 'sk_test_webhook_verify';

@@ -1,20 +1,68 @@
 {
   "info": {
     "name": "Deckflip API",
-    "description": "All Deckflip backend endpoints, grouped by resource.\n\nRun **Users > Sign Up** (or **Sign In**) first. Its test script saves the JWT into the `token` collection variable, and every request inherits `Bearer {{token}}` from the collection's Auth tab.",
+    "description": "Every Deckflip backend endpoint, grouped by resource. backend/openapi.yaml has the full description of each one.\n\n**Start here:** run **Users > Sign Up**. It makes a new user and saves the tokens, and every other request then uses `Bearer {{token}}` from the collection's Authorization tab. Access tokens last 15 minutes, so run **Users > Refresh Token** or **Users > Sign In** when you start getting 401s.\n\n**Run everything:** use the Collection Runner, or `npm run api:test` from the repo root (which skips the requests below).\n\n**Requests that spend something** say so in their name. Market requests use TCGAPI's 100 a day and CardSight's 750 a month. Stripe requests create real objects in whichever Stripe account STRIPE_SECRET_KEY belongs to, so use a test key.\n\n**Other things to know:** `baseUrl` is the backend directly (port 5050), not the Vite dev server. Card requests need `npm run cards:import` to have been run.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
     "type": "bearer",
-    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
   },
   "variable": [
-    { "key": "baseUrl", "value": "http://localhost:5050" },
-    { "key": "username", "value": "postman_user" },
-    { "key": "email", "value": "postman_user@example.com" },
-    { "key": "password", "value": "password123" },
-    { "key": "token", "value": "" },
-    { "key": "draftId", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5050"
+    },
+    {
+      "key": "username",
+      "value": "postman_user"
+    },
+    {
+      "key": "email",
+      "value": "postman_user@example.com"
+    },
+    {
+      "key": "password",
+      "value": "password123"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "refreshToken",
+      "value": ""
+    },
+    {
+      "key": "draftId",
+      "value": ""
+    },
+    {
+      "key": "game",
+      "value": "Pokemon"
+    },
+    {
+      "key": "cardName",
+      "value": "Charizard"
+    },
+    {
+      "key": "setName",
+      "value": "Base Set"
+    },
+    {
+      "key": "tcgplayerId",
+      "value": "42382"
+    },
+    {
+      "key": "printing",
+      "value": "Holofoil"
+    }
   ],
   "item": [
     {
@@ -22,10 +70,33 @@
       "item": [
         {
           "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Database is reachable', () => pm.expect(pm.response.json().status).to.eql('ok'));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/health", "host": ["{{baseUrl}}"], "path": ["api", "health"] },
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
             "description": "Reports whether the server can reach the database."
           }
         }
@@ -38,31 +109,61 @@
           "name": "Sign Up",
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const username = 'postman_' + Date.now();",
+                  "pm.collectionVariables.set('username', username);",
+                  "pm.collectionVariables.set('email', username + '@example.com');"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
                   "const body = pm.response.json();",
-                  "if (body.token) {",
-                  "  pm.collectionVariables.set('token', body.token);",
-                  "  console.log('Saved token for user', body.user && body.user.username);",
-                  "}",
-                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                  "if (body.token) pm.collectionVariables.set('token', body.token);",
+                  "if (body.refreshToken) pm.collectionVariables.set('refreshToken', body.refreshToken);",
+                  "pm.test('Has a session', () => pm.expect(body).to.include.keys('token', 'refreshToken', 'user'));"
                 ]
               }
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"username\": \"{{username}}\",\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"] },
-            "description": "Creates a user and returns { user, token }. Returns 409 if the username or email already exists; use Sign In instead."
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Creates a user and saves the session. Makes a new username each time, because usernames and emails are unique.\n\nOptional: `remember: true` makes the refresh token last 30 days instead of 12 hours."
           }
         },
         {
@@ -73,58 +174,345 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
                   "const body = pm.response.json();",
-                  "if (body.token) {",
-                  "  pm.collectionVariables.set('token', body.token);",
-                  "  console.log('Saved token for user', body.user && body.user.username);",
-                  "}",
+                  "if (body.token) pm.collectionVariables.set('token', body.token);",
+                  "if (body.refreshToken) pm.collectionVariables.set('refreshToken', body.refreshToken);",
+                  "pm.test('Has a session', () => pm.expect(body).to.include.keys('token', 'refreshToken', 'user'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "login"
+              ]
+            },
+            "description": "Signs in with the user from Sign Up and saves the session. username can also be the email."
+          }
+        },
+        {
+          "name": "Verify Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Token is valid', () => pm.expect(pm.response.json().valid).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users/verify",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "verify"
+              ]
+            },
+            "description": "Checks the access token and returns what's inside it."
+          }
+        },
+        {
+          "name": "Refresh Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "if (body.token) pm.collectionVariables.set('token', body.token);",
+                  "if (body.refreshToken) pm.collectionVariables.set('refreshToken', body.refreshToken);",
+                  "pm.test('Has a session', () => pm.expect(body).to.include.keys('token', 'refreshToken', 'user'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/refresh",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "refresh"
+              ]
+            },
+            "description": "Trades {{refreshToken}} for a new session and saves it. The old refresh token stops working."
+          }
+        },
+        {
+          "name": "Get All Users",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body is a list', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Log Out",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }
           ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"refreshToken\": \"{{refreshToken}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/users/login", "host": ["{{baseUrl}}"], "path": ["api", "users", "login"] },
-            "description": "Returns { message, token, user }. Token expires after 24h."
+            "url": {
+              "raw": "{{baseUrl}}/api/users/logout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "logout"
+              ]
+            },
+            "description": "Revokes {{refreshToken}}. The access token keeps working until it expires, so the requests after this one still run."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cards",
+      "description": "Search the catalog. Needs `npm run cards:import`.",
+      "item": [
+        {
+          "name": "Search Card Names",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Catalog has the card (run npm run cards:import if not)', () => pm.expect(pm.response.json()).to.not.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/names?game={{game}}&q={{cardName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "names"
+              ],
+              "query": [
+                {
+                  "key": "game",
+                  "value": "{{game}}"
+                },
+                {
+                  "key": "q",
+                  "value": "{{cardName}}"
+                }
+              ]
+            },
+            "description": "Fuzzy search, so typos still match. Send q, set, or both."
           }
         },
         {
-          "name": "Verify Token",
+          "name": "Search Card Sets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body is a list', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
           "request": {
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/users/verify", "host": ["{{baseUrl}}"], "path": ["api", "users", "verify"] },
-            "description": "Checks the Bearer token. Returns { valid: true, user } or 401."
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/sets?game={{game}}&name={{cardName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "sets"
+              ],
+              "query": [
+                {
+                  "key": "game",
+                  "value": "{{game}}"
+                },
+                {
+                  "key": "name",
+                  "value": "{{cardName}}"
+                }
+              ]
+            },
+            "description": "Sets that have the card, newest first. Send name, q, or both."
           }
         },
         {
-          "name": "Get All Users",
+          "name": "Search Card Versions",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const [card] = pm.response.json();",
+                  "if (card) {",
+                  "  pm.collectionVariables.set('tcgplayerId', card.tcgplayerId);",
+                  "  if (card.printings[0]) pm.collectionVariables.set('printing', card.printings[0]);",
+                  "}",
+                  "pm.test('Catalog has the card (run npm run cards:import if not)', () => pm.expect(card).to.be.an('object'));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/users", "host": ["{{baseUrl}}"], "path": ["api", "users"] }
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/versions?game={{game}}&name={{cardName}}&set={{setName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "versions"
+              ],
+              "query": [
+                {
+                  "key": "game",
+                  "value": "{{game}}"
+                },
+                {
+                  "key": "name",
+                  "value": "{{cardName}}"
+                },
+                {
+                  "key": "set",
+                  "value": "{{setName}}"
+                }
+              ]
+            },
+            "description": "Exact cards. Saves the first one's tcgplayerId and printing for Add Draft and Get Market Data. Send at least one of name, set, or q (the card number)."
           }
         }
       ]
     },
     {
       "name": "Drafts",
-      "description": "All draft routes require a token (inherited from the collection).",
       "item": [
-        {
-          "name": "Get My Drafts",
-          "request": {
-            "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/drafts/getUserDrafts", "host": ["{{baseUrl}}"], "path": ["api", "drafts", "getUserDrafts"] }
-          }
-        },
         {
           "name": "Add Draft",
           "event": [
@@ -133,8 +521,121 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const body = pm.response.json();",
-                  "if (body.id) pm.collectionVariables.set('draftId', body.id);",
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const draft = pm.response.json();",
+                  "if (draft.id) pm.collectionVariables.set('draftId', draft.id);",
+                  "pm.test('Card details came from the catalog', () => pm.expect(draft.cardName).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"game\": \"{{game}}\",\n  \"tcgplayerId\": {{tcgplayerId}},\n  \"printing\": \"{{printing}}\",\n  \"condition\": \"Near Mint\",\n  \"language\": \"English\",\n  \"gradingAuthority\": \"None\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/addDraft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "addDraft"
+              ]
+            },
+            "description": "Required: game (Pokemon | Magic) and tcgplayerId, which has to be a card in the catalog.\nOptional: printing (one the card comes in), cardsightId, condition (Near Mint | Lightly Played | Moderately Played | Heavily Played | Damaged), language, gradingAuthority (None | PSA | BGS | CGC), grade (required if graded), certNumber.\n\nSaves the new draft's id into {{draftId}}."
+          }
+        },
+        {
+          "name": "Get My Drafts",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the new draft', () => {",
+                  "  const ids = pm.response.json().map((draft) => draft.id);",
+                  "  pm.expect(ids).to.include(Number(pm.collectionVariables.get('draftId')));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/getUserDrafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "getUserDrafts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/deleteDraft/{{draftId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "deleteDraft",
+                "{{draftId}}"
+              ]
+            },
+            "description": "Deletes one of your drafts. Uses {{draftId}} from Add Draft."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Inventory",
+      "description": "Lists of card ids a user owns. Every request acts on the logged-in user. No screen uses these yet.",
+      "item": [
+        {
+          "name": "Create My Inventory",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
                   "pm.test('Status is 201', () => pm.response.to.have.status(201));"
                 ]
               }
@@ -142,22 +643,177 @@
           ],
           "request": {
             "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"game\": \"Pokemon\",\n  \"cardName\": \"Charizard\",\n  \"setName\": \"Base Set\",\n  \"cardNumber\": \"4/102\",\n  \"printing\": \"Unlimited Holofoil\",\n  \"condition\": \"Near Mint\",\n  \"language\": \"English\",\n  \"gradingAuthority\": \"None\"\n}",
-              "options": { "raw": { "language": "json" } }
+              "raw": "{\n  \"cards\": [\n    100,\n    300\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
             },
-            "url": { "raw": "{{baseUrl}}/api/drafts/addDraft", "host": ["{{baseUrl}}"], "path": ["api", "drafts", "addDraft"] },
-            "description": "Required: game (Pokemon | Magic), cardName, setName, cardNumber.\nOptional: printing, condition (Near Mint | Lightly Played | Moderately Played | Heavily Played | Damaged), language, gradingAuthority (None | PSA | BGS | CGC), grade (required if graded), certNumber.\n\nSaves the new draft's id into {{draftId}}."
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory"
+              ]
+            },
+            "description": "Each user has one inventory, so sending this twice returns 409."
           }
         },
         {
-          "name": "Delete Draft",
+          "name": "Get My Inventory",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the starting cards', () => pm.expect(pm.response.json().cards).to.eql([100, 300]));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "method": "DELETE",
-            "url": { "raw": "{{baseUrl}}/api/drafts/deleteDraft/{{draftId}}", "host": ["{{baseUrl}}"], "path": ["api", "drafts", "deleteDraft", "{{draftId}}"] },
-            "description": "Deletes one of your drafts. Uses {{draftId}} from Add Draft."
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "me"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Add Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Card was added', () => pm.expect(pm.response.json().cards).to.include(500));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"card\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "add"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Remove Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Card was removed', () => pm.expect(pm.response.json().cards).to.not.include(500));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"card\": 500\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/remove",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "remove"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Inventories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Body is a list', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory"
+              ]
+            }
           }
         }
       ]
@@ -166,59 +822,493 @@
       "name": "Market",
       "item": [
         {
-          "name": "Get Market Data",
+          "name": "Get Market Data: TCGplayer (uses TCGAPI quota)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 404, 500]));",
+                  "if (pm.response.code === 200) pm.test('Is TCGplayer data', () => pm.expect(pm.response.json().marketplace).to.eql('TCGplayer'));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/market/data?marketplace=tcgplayer&card_name=Charizard&game_name=Pokemon",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "market", "data"],
+              "raw": "{{baseUrl}}/api/market/data?marketplace=tcgplayer&tcgplayer_id={{tcgplayerId}}&printing={{printing}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "market",
+                "data"
+              ],
               "query": [
-                { "key": "marketplace", "value": "tcgplayer", "description": "Only tcgplayer is supported right now" },
-                { "key": "card_name", "value": "Charizard" },
-                { "key": "game_name", "value": "Pokemon" }
+                {
+                  "key": "marketplace",
+                  "value": "tcgplayer"
+                },
+                {
+                  "key": "tcgplayer_id",
+                  "value": "{{tcgplayerId}}"
+                },
+                {
+                  "key": "printing",
+                  "value": "{{printing}}"
+                }
               ]
             },
-            "description": "Needs TCGAPI_DEV_KEY in backend/.env."
+            "description": "Uses 1 of TCGAPI's 100 daily requests. Needs TCGAPI_DEV_KEY in backend/.env."
           }
         },
         {
-          "name": "Recommend Marketplace",
+          "name": "Get Market Data: eBay (uses CardSight quota)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 404, 500]));",
+                  "if (pm.response.code === 200) pm.test('Is eBay data', () => pm.expect(pm.response.json().marketplace).to.eql('eBay'));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/market/recommend?card_name=Charizard&game_name=Pokemon",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "market", "recommend"],
+              "raw": "{{baseUrl}}/api/market/data?marketplace=ebay&card_name={{cardName}}&game_name=pokemon&set_name={{setName}}&card_number=4/102",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "market",
+                "data"
+              ],
               "query": [
-                { "key": "card_name", "value": "Charizard" },
-                { "key": "game_name", "value": "Pokemon" }
+                {
+                  "key": "marketplace",
+                  "value": "ebay"
+                },
+                {
+                  "key": "card_name",
+                  "value": "{{cardName}}"
+                },
+                {
+                  "key": "game_name",
+                  "value": "pokemon"
+                },
+                {
+                  "key": "set_name",
+                  "value": "{{setName}}"
+                },
+                {
+                  "key": "card_number",
+                  "value": "4/102"
+                }
               ]
             },
-            "description": "Not implemented yet; returns 501."
+            "description": "Uses 2-3 CardSight requests for a new card, then none for a day. Add cardsight_id from the scanner to skip the search. Needs CARDSIGHT_AI_KEY in backend/.env."
+          }
+        },
+        {
+          "name": "Price Trends: Portfolio (uses TCGAPI quota)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 429, 502]));",
+                  "if (pm.response.code === 200) pm.test('Has a portfolio', () => pm.expect(pm.response.json()).to.include.keys('portfolio', 'movers'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/market/trends",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "market",
+                "trends"
+              ]
+            },
+            "description": "Daily value of all your drafts, plus the cards that moved most. Uses 1-2 TCGAPI requests per card, at most once a day. Add a draft first, or it comes back empty."
+          }
+        },
+        {
+          "name": "Price Trends: One Card (uses TCGAPI quota)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 404, 429, 502]));",
+                  "if (pm.response.code === 200) pm.test('Has the card', () => pm.expect(pm.response.json().card.points).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/market/trends?tcgplayerId={{tcgplayerId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "market",
+                "trends"
+              ],
+              "query": [
+                {
+                  "key": "tcgplayerId",
+                  "value": "{{tcgplayerId}}"
+                }
+              ]
+            },
+            "description": "Daily prices of one saved card. Answers 404 unless the card is one of your drafts, so run Add Draft first and skip Delete Draft."
+          }
+        },
+        {
+          "name": "Recommend Marketplace (not built yet)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 501', () => pm.response.to.have.status(501));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/market/recommend?card_name={{cardName}}&game_name=pokemon",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "market",
+                "recommend"
+              ],
+              "query": [
+                {
+                  "key": "card_name",
+                  "value": "{{cardName}}"
+                },
+                {
+                  "key": "game_name",
+                  "value": "pokemon"
+                }
+              ]
+            },
+            "description": "Always returns 501 for now."
           }
         }
       ]
     },
     {
-      "name": "External",
+      "name": "Analytics",
       "item": [
         {
-          "name": "CardSight Identify Card",
+          "name": "Get Summary",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the totals', () => pm.expect(pm.response.json()).to.include.keys('activeListings', 'salesVolume'));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "auth": { "type": "noauth" },
-            "method": "POST",
-            "header": [{ "key": "Content-Type", "value": "application/octet-stream" }],
-            "body": { "mode": "file", "file": { "src": "" } },
+            "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/external/cardsight-identify-card",
-              "host": ["{{baseUrl}}"],
-              "path": ["api", "external", "cardsight-identify-card"],
-              "query": [{ "key": "segment", "value": "", "disabled": true }]
+              "raw": "{{baseUrl}}/api/analytics/summary",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "analytics",
+                "summary"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Stripe",
+      "description": "Checkout and invoices need STRIPE_SECRET_KEY in backend/.env, and answer 503 without it. Use a test key: these create real Stripe objects.",
+      "item": [
+        {
+          "name": "Create Checkout (uses Stripe)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
             },
-            "description": "Body: Binary > pick an image file. Needs CARDSIGHT_AI_KEY in backend/.env."
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 502, 503]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardName\": \"Charizard - Base Set\",\n  \"amountCents\": 1250,\n  \"buyerEmail\": \"buyer@example.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stripe/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stripe",
+                "checkout"
+              ]
+            },
+            "description": "Returns the url of Stripe's Checkout page. amountCents is in US cents, at least 50."
+          }
+        },
+        {
+          "name": "Send Invoice (uses Stripe)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 502, 503]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardName\": \"Charizard - Base Set\",\n  \"amountCents\": 1250,\n  \"buyerName\": \"Sam Buyer\",\n  \"buyerEmail\": \"buyer@example.com\",\n  \"daysUntilDue\": 30\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stripe/invoices",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stripe",
+                "invoices"
+              ]
+            },
+            "description": "Emails the buyer an invoice. daysUntilDue is optional, 1 to 90, default 30."
+          }
+        },
+        {
+          "name": "Webhook (unsigned, so it's rejected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([400, 503]));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"checkout.session.completed\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stripe/webhook",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stripe",
+                "webhook"
+              ]
+            },
+            "description": "Stripe calls this, and signs each request. Postman can't sign, so this shows the 400 (or 503 if STRIPE_WEBHOOK_SECRET isn't set). To send real events use the Stripe CLI: `stripe listen --forward-to localhost:5050/api/stripe/webhook`."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Scanner",
+      "item": [
+        {
+          "name": "Identify Card (uses CardSight quota)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 400, 500]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "image/jpeg"
+              }
+            ],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/external/cardsight-identify-card?segment=pokemon",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "external",
+                "cardsight-identify-card"
+              ],
+              "query": [
+                {
+                  "key": "segment",
+                  "value": "pokemon"
+                }
+              ]
+            },
+            "description": "Before sending: **Body > binary > Select File** and pick a JPEG under 10 MB. Without a file this answers 400 and uses no quota. With one it uses 1 CardSight request, and needs CARDSIGHT_AI_KEY in backend/.env.\n\nsegment is optional: baseball, football, basketball, hockey, mma, soccer, pokemon, mtg or onepiece."
           }
         }
       ]
@@ -227,12 +1317,381 @@
       "name": "Docs",
       "item": [
         {
-          "name": "Swagger UI",
+          "name": "OpenAPI JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is an OpenAPI document', () => pm.expect(pm.response.json().openapi).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
           "request": {
-            "auth": { "type": "noauth" },
             "method": "GET",
-            "url": { "raw": "{{baseUrl}}/api/docs", "host": ["{{baseUrl}}"], "path": ["api", "docs"] },
-            "description": "Easier to open in a browser."
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/docs/openapi.json",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "docs",
+                "openapi.json"
+              ]
+            },
+            "description": "The API description. Swagger UI is at /api/docs: open that one in a browser."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Error Examples",
+      "description": "Requests that fail on purpose. Each shows the JSON error the API answers with.",
+      "item": [
+        {
+          "name": "No Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/getUserDrafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "getUserDrafts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Bad Token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "not-a-real-token",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/getUserDrafts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "getUserDrafts"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Empty Body",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users",
+                "login"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Malformed JSON",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{ not json",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Unknown Route",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/no-such-route",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "no-such-route"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Card Not In Catalog",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"game\": \"Pokemon\",\n  \"tcgplayerId\": 2147483647\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/addDraft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "addDraft"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Draft Id Too Large",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/deleteDraft/99999999999",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "deleteDraft",
+                "99999999999"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Amount Too Small",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardName\": \"Charizard\",\n  \"amountCents\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/stripe/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "stripe",
+                "checkout"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Scanner Needs A JPEG",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "image/png"
+              }
+            ],
+            "body": {
+              "mode": "file",
+              "file": {
+                "src": ""
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/external/cardsight-identify-card",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "external",
+                "cardsight-identify-card"
+              ]
+            }
           }
         }
       ]

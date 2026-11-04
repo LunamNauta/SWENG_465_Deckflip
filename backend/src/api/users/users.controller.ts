@@ -19,6 +19,7 @@ import type { User } from './users.repo.ts';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import { config } from '../../core/config.ts';
+import { is_filled } from '../../core/validation.ts';
 
 // Read once at startup, so a missing JWT_SECRET stops the server instead of failing every request
 const JWT_SECRET = config.jwtSecret;
@@ -68,12 +69,12 @@ export async function get_users(_req: Request, res: Response): Promise<void> {
 export async function post_users(req: Request, res: Response): Promise<void> {
   const { username, email, password } = req.body;
 
-  if (!username || typeof username !== 'string') {
+  if (!is_filled(username)) {
     res.status(400).json({ error: 'Missing or invalid username.' });
     return;
   }
 
-  if (!email || typeof email !== 'string') {
+  if (!is_filled(email)) {
     res.status(400).json({ error: 'Missing or invalid email.' });
     return;
   }
@@ -98,6 +99,7 @@ export async function post_users(req: Request, res: Response): Promise<void> {
       res.status(409).json({ error: 'Username or email already exists.' });
       return;
     }
+    console.error('Failed to create user:', err);
     res.status(500).json({ error: 'Failed to create user account.' });
   }
 }
@@ -106,7 +108,7 @@ export async function post_users(req: Request, res: Response): Promise<void> {
 export async function post_users_login(req: Request, res: Response): Promise<void> {
   const { username, password } = req.body;
 
-  if (!username || typeof username !== 'string') {
+  if (!is_filled(username)) {
     res.status(400).json({ error: 'Missing or invalid username.' });
     return;
   }
@@ -136,30 +138,14 @@ export async function post_users_login(req: Request, res: Response): Promise<voi
     res.status(200).json({ message: 'Sign in successful', ...session });
   }
   catch (err) {
+    console.error('Failed to sign in:', err);
     res.status(500).json({ error: 'Internal server error during sign in.' });
   }
 }
 
-// GET /api/users/verify - Verify JWT session on page load
-export function get_users_verify(req: Request, res: Response): void {
-  const authHeader = req.headers.authorization;
-    
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Missing or malformed token.' });
-    return;
-  }
-
-  const token = authHeader.split(' ')[1] || "";
-
-  try {
-    // If this succeeds, the token is valid and not expired
-    const decoded = jwt.verify(token, JWT_SECRET);
-    res.status(200).json({ valid: true, user: decoded });
-  } 
-  catch (err) {
-    // Token is expired, forged, or invalid
-    res.status(401).json({ error: 'Invalid or expired token.' });
-  }
+// GET /api/users/verify - Verify JWT session on page load. requireAuth has already checked the token
+export function get_users_verify(_req: Request, res: Response): void {
+  res.status(200).json({ valid: true, user: res.locals.tokenPayload });
 }
 
 // POST /api/users/refresh - Trade a refresh token for a new access token
@@ -194,6 +180,7 @@ export async function post_users_refresh(req: Request, res: Response): Promise<v
     res.status(200).json(session);
   }
   catch (err) {
+    console.error('Failed to refresh session:', err);
     res.status(500).json({ error: 'Internal server error during token refresh.' });
   }
 }
@@ -207,6 +194,7 @@ export async function post_users_logout(req: Request, res: Response): Promise<vo
       await db_delete_refresh_token(hash_refresh_token(refreshToken));
     }
     catch (err) {
+      console.error('Failed to sign out:', err);
       res.status(500).json({ error: 'Failed to end the session.' });
       return;
     }

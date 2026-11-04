@@ -8,8 +8,10 @@ import { cardsight_get } from './client.ts';
 
 // Market price = median of this many most recent sales
 const RECENT_SALES = 10;
-// Sales asked for in the 1 pricing request. Room to still find RECENT_SALES auctions among Buy It Now sales
+// Sales asked for in the 1 pricing request. Some room in case a record isn't from eBay
 const SALES_LIMIT = 50;
+// Older sales aren't used, so a market price never rests on months-old prices
+const SALES_PERIOD = '90d';
 
 // CardSight tags each card with attributes that start with its game, e.g. 'pokemon-holo-rare' or 'mtg-rare'.
 // Keys are the game names the frontend sends
@@ -31,7 +33,7 @@ type CardSightAI_CatalogResponse = {
   cards: CardSightAI_CatalogCard[];
 };
 
-// One eBay sale from GET /v1/pricing/{card_id}. auction = sold price, fixed = Buy It Now price
+// One eBay record from GET /v1/pricing/{card_id}. auction = final sale price, fixed = Buy It Now asking price, not a sale
 type CardSightAI_Sale = {
   price: number;
   date?: string | null;
@@ -171,29 +173,27 @@ function to_market_data(pricing: CardSightAI_PricingResponse, sales: CardSightAI
 /*
  * Gets a card's eBay market price from CardSight. Uses 1 request.
  * Market price is the median of the most recent auction sales, base card, ungraded, so it lines up with
- * TCGplayer's raw market price. Cheap cards often only sell as Buy It Now, so those are used when there are no auctions.
+ * TCGplayer's raw market price. Only auctions are confirmed sales, so Buy It Now asking prices are never used.
  *
  * @param {string} cardsightId CardSight's id for the card (from the scanner or find_cardsight_card_id)
  * @throws {Error} If the CardSight request fails
- * @returns {Promise<MarketData | null>} The market data, or null if the card has no eBay sales
+ * @returns {Promise<MarketData | null>} The market data, or null if the card has no recent auction sales
  */
 async function get_ebay_market_data(cardsightId: string): Promise<MarketData | null> {
-  // 'null' = base card only (no parallels), ungraded only. 'both' gets auctions and Buy It Now in the same request
+  // 'null' = base card only (no parallels), ungraded only
   const pricing = await cardsight_get<CardSightAI_PricingResponse>(`/pricing/${encodeURIComponent(cardsightId)}`, {
     parallel_id: 'null',
     grade_id: 'null',
-    listing_type: 'both',
+    listing_type: 'auction',
+    period: SALES_PERIOD,
     limit: String(SALES_LIMIT),
   });
 
   // Newest first, so [0] is the latest sale
-  const ebaySales = pricing.raw.records
+  const sales = pricing.raw.records
     .filter((sale) => sale.source === 'ebay' && sale.date)
-    .sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!));
-
-  // Auctions are what a card really sold for. Fall back to Buy It Now when a card has none
-  const auctions = ebaySales.filter((sale) => sale.listing_type === 'auction');
-  const sales = (auctions.length > 0 ? auctions : ebaySales).slice(0, RECENT_SALES);
+    .sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!))
+    .slice(0, RECENT_SALES);
 
   return sales.length > 0 ? to_market_data(pricing, sales) : null;
 }

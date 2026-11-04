@@ -122,6 +122,7 @@ export function Scanner() {
       }
     };
 
+    // Comment this out to not have camera on during testing
     startCamera();
 
     return () => {

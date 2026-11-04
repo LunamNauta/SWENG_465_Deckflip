@@ -9,6 +9,12 @@ import { config } from './config.ts';
 // One shared pool of connections, opened as queries need them
 export const pool = new pg.Pool(config.postgres);
 
+// When Postgres restarts, the pool's idle connections drop. An 'error' event with no listener would crash the whole server,
+// so log it instead. The pool opens new connections by itself once the database is back
+pool.on('error', (err) => {
+  console.error('Lost an idle database connection:', err.message);
+});
+
 // Card search (cards.repo.ts) counts a name as a fuzzy match from 40% similar instead of pg_trgm's default 60%,
 // so a typo like 'charzard' still finds 'Charizard'. The setting only lasts per connection, so set it on each new one
 pool.on('connect', (client) => {

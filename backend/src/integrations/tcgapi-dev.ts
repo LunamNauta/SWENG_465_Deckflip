@@ -1,5 +1,5 @@
 // TCGplayer prices from TCGAPI.dev, which mirrors TCGplayer's data. Our free plan allows 100 requests a day.
-//   get_tcgPlayer_market_data: current price, for GET /api/market/data. 1 search request
+//   get_tcgPlayer_market_data: current price of one exact card and printing, for GET /api/market/data. 1 request
 //   fetch_price_history:       last week of daily prices, for GET /api/market/trends. 1-2 requests, saved by price-history.ts
 
 import { config } from '../core/config.ts';
@@ -194,8 +194,10 @@ async function get_tcgPlayer_market_data_by_id(tcgplayerId: number, printing?: s
   const prices = card.prices ?? [];
   const wanted = printing?.trim().toLowerCase() ?? '';
   const matched = wanted
-    ? prices.find((row) => row.printing.trim().toLowerCase() === wanted) ?? prices[0]
+    ? prices.find((row) => row.printing.trim().toLowerCase() === wanted)
     : prices[0];
+  // A foil can be worth many times the normal card, so a requested printing with no price is a miss
+  if (!matched) return null;
 
   // One row per printing that has a low listing price, cheapest first
   const priceLevels = prices
@@ -266,15 +268,36 @@ async function get_tcgPlayer_market_data_by_id(tcgplayerId: number, printing?: s
   };
 }
 
-
 // One day of a card's market price, oldest first
 export interface PricePoint {
   date: string; // YYYY-MM-DD
   marketPrice: number;
 }
 
+// One printing's prices. A card has one of these for each printing, e.g. 'Normal' and 'Reverse Holofoil'
+type TcgapiPrice = {
+  printing: string;
+  market_price: number | null;
+  market_price_as_of: string | null;
+  low_price: number | null;
+  median_price: number | null;
+  lowest_with_shipping: number | null;
+};
+
+type TcgapiCard = {
+  id: number;
+  name: string;
+  number: string | null;
+  rarity: string | null;
+  image_url: string | null;
+  tcgplayer_id: number;
+  total_listings: number | null;
+  set_name: string | null;
+  prices: TcgapiPrice[];
+};
+
 type TcgapiCardLookup = {
-  data: { id: number } | null;
+  data: TcgapiCard | null;
 };
 
 type TcgapiHistoryRow = {
