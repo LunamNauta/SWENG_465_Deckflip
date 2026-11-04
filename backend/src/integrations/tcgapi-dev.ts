@@ -213,16 +213,16 @@ async function get_tcgPlayer_market_data_by_id(tcgplayerId: number, printing?: s
   if (priceLevels.length <= 1 && matched) {
     const levels: MarketData['priceLevels'] = [];
     if (matched.low_price != null && matched.low_price > 0) {
-      levels.push({ price: matched.low_price, listingsCount: card.total_listings, label: `Lowest listing · ${matched.printing}` });
+      levels.push({ price: matched.low_price, listingsCount: card.total_listings, label: 'Lowest listing' });
     }
     if (matched.lowest_with_shipping != null && matched.lowest_with_shipping > 0) {
-      levels.push({ price: matched.lowest_with_shipping, listingsCount: card.total_listings, label: `Lowest with shipping · ${matched.printing}` });
+      levels.push({ price: matched.lowest_with_shipping, listingsCount: card.total_listings, label: 'Lowest with shipping' });
     }
     if (matched.median_price != null && matched.median_price > 0) {
-      levels.push({ price: matched.median_price, listingsCount: card.total_listings, label: `Median listing · ${matched.printing}` });
+      levels.push({ price: matched.median_price, listingsCount: card.total_listings, label: 'Median listing' });
     }
     if (matched.market_price != null && matched.market_price > 0) {
-      levels.push({ price: matched.market_price, listingsCount: card.total_listings, label: `Market price · ${matched.printing}` });
+      levels.push({ price: matched.market_price, listingsCount: card.total_listings, label: 'Market price' });
     }
     return {
       marketplace: 'TCGplayer',

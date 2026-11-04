@@ -14,6 +14,8 @@ const GAME_LABEL: Record<Game, string> = {
   Magic: 'Magic: The Gathering',
 };
 
+const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
+
 function gameLabel(game: Game): string {
   return GAME_LABEL[game];
 }
@@ -126,9 +128,16 @@ export function Inventory() {
               }
             }}
           >
-            <div>
-              <p className="cell-title">{card.cardName}</p>
-              <p className="cell-sub">{card.setName}{card.cardNumber ? ` · ${card.cardNumber}` : ''}</p>
+            <div className="inventory-card">
+              <img
+                className="card-thumb"
+                src={card.imageUrl ?? PLACEHOLDER_IMAGE}
+                alt={`${card.cardName} card`}
+              />
+              <div>
+                <p className="cell-title">{card.cardName}</p>
+                <p className="cell-sub">{card.setName}{card.cardNumber ? ` · ${card.cardNumber}` : ''}</p>
+              </div>
             </div>
             <span style={{ color: 'var(--muted)', fontSize: 12 }}>{gameLabel(card.game)}</span>
             <span>{card.printing}</span>

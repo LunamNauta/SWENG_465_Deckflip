@@ -13,6 +13,8 @@ const GAME_LABEL: Record<Game, string> = {
   Magic: 'Magic: The Gathering',
 };
 
+const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
+
 export function InventoryCard() {
   const { draftId } = useParams();
   const navigate = useNavigate();
@@ -106,7 +108,14 @@ export function InventoryCard() {
       </div>
 
       <header className="detail-header">
-        <div>
+        {card ? (
+          <img
+            className="detail-art"
+            src={card.imageUrl ?? tcgplayer?.card.imageUrl ?? PLACEHOLDER_IMAGE}
+            alt={`${card.cardName} card`}
+          />
+        ) : null}
+        <div className="detail-title">
           <h1>{card?.cardName ?? (loading ? 'Loading…' : 'Card')}</h1>
           {card ? (
             <p>
@@ -136,7 +145,6 @@ export function InventoryCard() {
                 <p>
                   {latestCard ? `${money(latestCard.marketPrice)} latest` : 'Each daily market price'}
                   {cardPoints.length > 0 ? ` · ${cardPoints.length} days` : ''}
-                  {trends ? ` · ${trends.card.printing}` : ''}
                 </p>
               </div>
             </div>
@@ -172,7 +180,7 @@ export function InventoryCard() {
                   <div key={`${level.label}-${level.price}`} className="price-row">
                     <div>
                       <strong>{money(level.price)}</strong>
-                      <p className="cell-sub">{level.label || 'TCGplayer'}</p>
+                      <p className="cell-sub">{level.label.replace(` · ${card.printing}`, '') || 'TCGplayer'}</p>
                     </div>
                   </div>
                 ))}

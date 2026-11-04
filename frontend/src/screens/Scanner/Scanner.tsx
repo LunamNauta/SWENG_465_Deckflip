@@ -305,26 +305,13 @@ export function Scanner() {
               autoPlay
               playsInline
               muted
-              style={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'contain',
-                display: uploadPreview ? 'none' : 'block',
-                backgroundColor: '#000',
-              }}
+              style={{ display: uploadPreview ? 'none' : 'block' }}
             />
             {uploadPreview ? (
               <img
                 className="camera-photo"
                 src={uploadPreview}
                 alt="Uploaded card"
-                style={{
-                  width: '100%',
-                  height: '100%',
-                  objectFit: 'contain',
-                  display: 'block',
-                  backgroundColor: '#000',
-                }}
               />
             ) : null}
 
@@ -332,25 +319,6 @@ export function Scanner() {
               ref={canvasRef}
               style={{ display: 'none' }}
             />
-
-            <div className="guide" aria-hidden="true" />
-
-            <div className="progress-card">
-              <div className="progress-label">
-                <span>Recognizing card…</span>
-                <b>{captured ? '3.0s / 3s' : '2.1s / 3s'}</b>
-              </div>
-
-              <div className="track">
-                <span
-                  style={
-                    captured || scanning
-                      ? { width: '100%' }
-                      : undefined
-                  }
-                />
-              </div>
-            </div>
           </div>
 
           <div className="capture-foot">
