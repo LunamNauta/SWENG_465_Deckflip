@@ -107,7 +107,7 @@ export function Inventory() {
         </div>
         {loadError ? <p className="trend-empty">Could not load inventory: {loadError}</p> : null}
         {!loading && !loadError && visible.length === 0 ? (
-          <p className="trend-empty">No cards yet. Add a card, then click it to see how its price has moved.</p>
+          <p className="trend-empty" style={{ padding: '16px' }}>No cards yet. Add a card, then click it to see how its price has moved.</p>
         ) : null}
         {visible.length > 0 ? (
           <div className="table-head inventory-grid">
@@ -140,7 +140,7 @@ export function Inventory() {
               </div>
             </div>
             <span style={{ color: 'var(--muted)', fontSize: 12 }}>{gameLabel(card.game)}</span>
-            <span>{card.printing}</span>
+            <span style={{ color: 'var(--muted)', fontSize: 12 }}>{card.printing}</span>
             <span>
               <span className="pill pill-cyan">
                 <img src="/assets/dot-cyan.svg" alt="" width={6} height={6} />
