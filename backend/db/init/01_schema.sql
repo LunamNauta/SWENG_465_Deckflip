@@ -56,8 +56,16 @@ CREATE TABLE listings (
 CREATE TABLE inventories (
   id      SERIAL PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  cards   INTEGER[] NOT NULL DEFAULT '{}'
+  card_id   INTEGER[] NOT NULL DEFAULT '{}',
+  card_image TEXT[] NOT NULL DEFAULT '{}',
+  card_name TEXT[] NOT NULL DEFAULT '{}',
+  game TEXT[] NOT NULL DEFAULT '{}',
+  grade TEXT[] NOT NULL DEFAULT '{}',
+  price NUMERIC(12, 2)[] NOT NULL DEFAULT '{}',
+  card_status TEXT[] NOT NULL DEFAULT '{}',
+  sites TEXT[][] DEFAULT '{}'
 );
+
 
 -- One row per day of a card's market price. The server also creates these on startup (db.ts),
 -- so an existing database gets them without db:reset.

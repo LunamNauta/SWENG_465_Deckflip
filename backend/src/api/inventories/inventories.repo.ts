@@ -1,52 +1,121 @@
 // SQL for the inventories table: one row per user, with the ids of the cards they own in a single array
 import { query } from '../../core/db.ts';
 
-// One row in the inventories table, with user_id renamed to userId for the frontend
-export interface Inventory {
-  id: number;
-  userId: number;
-  cards: number[];
+// What each row will show
+export interface CardInfo {
+  id: string;
+  name: string;
+  image: string;
+  game: string;
+  grade: string;
+  value: number;
+  status: string;
+  sites: string[];
 }
 
-const INVENTORY_COLUMNS = 'id, user_id AS "userId", cards';
+// One row in the inventories table, with user_id renamed to userId for the frontend
+export interface Inventory { 
+    id: number;
+    userId: number;
+    cardId: number[];
+    cardName: string[];
+    cardImage: string[];
+    game: string[];
+    grade: string[];
+    value: number[];
+    status: string[];
+    sites: string[][];
+}
 
 // Every user's inventory, newest first
 export async function db_get_inventories(): Promise<Inventory[]> {
-  return await query<Inventory>(`SELECT ${INVENTORY_COLUMNS} FROM inventories ORDER BY id DESC`);
-}
+    return await query<Inventory>('SELECT id, user_id AS "userId", card_id AS "cardId", card_image AS "cardImage", card_name AS "cardName", game, grade, price AS value, card_status AS status, sites FROM inventories ORDER BY id DESC'); 
+  }
 
 // One user's inventory, or null if they don't have one yet
 export async function db_get_inventory_by_user_id(userId: number): Promise<Inventory | null> {
-  const rows = await query<Inventory>(
-    `SELECT ${INVENTORY_COLUMNS} FROM inventories WHERE user_id = $1`,
-    [userId]
-  );
-  return rows[0] ?? null;
+    const rows = await query<Inventory>(
+        'SELECT id, user_id AS "userId", card_id AS "cardId", card_image AS "cardImage", card_name AS "cardName", game, grade, price AS value, card_status AS status, sites FROM inventories WHERE user_id = $1',
+        [userId]
+      );
+    return rows[0] ?? null;
 }
 
 // Create a user's inventory and return the saved row
-export async function db_create_inventory(user_id: number, cards: number[]): Promise<Inventory> {
-  const rows = await query<Inventory>(
-    `INSERT INTO inventories (user_id, cards) VALUES ($1, $2) RETURNING ${INVENTORY_COLUMNS}`,
-    [user_id, cards]
-  );
-  return rows[0]!;
+export async function db_create_inventory(user_id: number, card_id: number[], card_image: string[], card_name: string[], game: string[], grade: string[], price: number[], card_status: string[], sites: string[][]) {
+    const rows = await query<Inventory>(
+        'INSERT INTO inventories (user_id, card_id, card_image, card_name, game, grade, price, card_status, sites) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id, user_id AS "userId", card_id AS "cardId", card_image AS "cardImage", card_name AS "cardName", game, grade, price AS value, card_status AS status, sites',
+        [user_id, card_id, card_image, card_name, game, grade, price, card_status, sites]
+    );
+    return rows[0]!;
 }
 
 // Add a card id to the end of the user's cards. Null if the user has no inventory
-export async function db_add_card_to_inventory(user_id: number, card: number): Promise<Inventory | null> {
-  const rows = await query<Inventory>(
-    `UPDATE inventories SET cards = array_append(cards, $2) WHERE user_id = $1 RETURNING ${INVENTORY_COLUMNS}`,
-    [user_id, card]
-  );
-  return rows[0] ?? null;
+export async function db_add_card_to_inventory(user_id: number, card_id: number, card_image: string, card_name: string, game: string, grade: string, price: number, card_status: string, sites: string[]) {
+    const rows = await query<Inventory>(
+        'UPDATE inventories SET card_id = array_append(card_id, $2), card_image = array_append(card_image, $3), card_name = array_append(card_name, $4), game = array_append(game, $5), grade = array_append(grade, $6), price = array_append(price, $7), card_status = array_append(card_status, $8), sites = array_append(sites, $9) WHERE user_id = $1 RETURNING user_id AS "userId", card_id AS "cardId", card_name AS "cardName", card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites',
+        [user_id, card_id, card_image, card_name, game, grade, price, card_status, sites]
+      );
+    return rows[0] ?? null;
+}
+
+// Updates a card in case of any changes (such as going from a draft to a listing). Null if the card does not exist
+export async function db_update_card(user_id: number, card_id: number, card_image: string, card_name: string, game: string, grade: string, price: number, card_status: string, sites: string[]) {
+    const rows = await query<Inventory>(
+        `WITH target AS (
+            SELECT user_id, array_position(card_id, $2) as pos
+            FROM inventories
+            WHERE user_id = $1
+        )
+        UPDATE inventories i
+        SET
+            card_image[t.pos] = $3,
+            card_name[t.pos] = $4,
+            game[t.pos] = $5,
+            grade[t.pos] = $6,
+            price[t.pos] = $7,
+            card_status[t.pos] = $8,
+            sites[t.pos] = $9
+        FROM target t
+        WHERE i.user_id = t.user_id AND t.pos IS NOT NULL
+        RETURNING id, user_id AS "userId", card_id AS "cardId", card_image AS "cardImage", card_name AS "cardName", game, grade, price AS value, card_status AS status, sites`,
+        [user_id, card_id, card_image, card_name, game, grade, price, card_status, sites]
+      );
+    return rows[0] ?? null;
 }
 
 // Remove every copy of a card id from the user's cards. Null if the user has no inventory
-export async function db_rmv_card_from_inventory(user_id: number, card: number): Promise<Inventory | null> {
-  const rows = await query<Inventory>(
-    `UPDATE inventories SET cards = array_remove(cards, $2) WHERE user_id = $1 RETURNING ${INVENTORY_COLUMNS}`,
-    [user_id, card]
-  );
-  return rows[0] ?? null;
+export async function db_rmv_card_from_inventory(user_id: number, rem_card_id: number) {
+    const rows = await query<Inventory>(
+        `WITH target AS (
+            SELECT user_id, array_position(card_id, $2) AS pos
+            FROM inventories 
+            WHERE user_id = $1
+        )
+        UPDATE inventories i
+        SET 
+            card_id = card_id[1:t.pos-1] || card_id[t.pos+1:array_length(card_id, 1)],
+            card_image = card_image[1:t.pos-1] || card_image[t.pos+1:array_length(card_id, 1)],
+            card_name = card_name[1:t.pos-1] || card_name[t.pos+1:array_length(card_id, 1)],
+            game = game[1:t.pos-1] || game[t.pos+1:array_length(card_id, 1)],
+            grade = grade[1:t.pos-1] || grade[t.pos+1:array_length(card_id, 1)],
+            price = price[1:t.pos-1] || price[t.pos+1:array_length(card_id, 1)],
+            card_status = card_status[1:t.pos-1] || card_status[t.pos+1:array_length(card_id, 1)],
+            sites = sites[1:t.pos-1] || sites[t.pos+1:array_length(card_id, 1)]
+        FROM target t
+        WHERE i.user_id = t.user_id AND t.pos IS NOT NULL
+        RETURNING 
+            id, 
+            user_id AS "userId", 
+            card_id AS cardId, 
+            card_image AS cardImage, 
+            card_name AS cardName, 
+            game, 
+            grade, 
+            price AS value, 
+            card_status AS status, 
+            sites`,
+        [user_id, rem_card_id]
+      );
+    return rows[0] ?? null;
 }

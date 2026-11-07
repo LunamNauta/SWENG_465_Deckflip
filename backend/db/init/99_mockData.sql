@@ -13,10 +13,11 @@ INSERT INTO listings (card_id, user_id, price) VALUES
   (100, 1, 100),
   (200, 2, 400);
 
+/*
 INSERT INTO inventories (user_id, cards) VALUES
   (1, '{100, 300}'),
   (2, '{200, 400}');
-
+*/
 INSERT INTO orders (id, card_name, buyer_name, buyer_note, marketplace, status, net_payout) VALUES
   ('39204-TCG', 'Monkey D. Luffy Manga', 'Sarah Connor', 'Verified Collector', 'TCGplayer Direct', 'Paid', 3180),
   ('10924-EB', 'Black Lotus (BGS 8.5)', 'Marcus Vance', 'Verified Collector', 'eBay Store', 'Awaiting Shipment', 22400),

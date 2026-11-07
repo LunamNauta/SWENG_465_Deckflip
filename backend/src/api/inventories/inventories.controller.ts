@@ -9,6 +9,7 @@ import {
   db_get_inventories,
   db_get_inventory_by_user_id,
   db_rmv_card_from_inventory,
+  db_update_card,
 } from './inventories.repo.ts';
 
 const NO_INVENTORY = 'You have no inventory yet. Create one with POST /api/inventory.';
@@ -34,7 +35,6 @@ export async function get_user_inventory(_req: Request, res: Response): Promise<
       res.status(404).json({ error: NO_INVENTORY });
       return;
     }
-
     res.status(200).json(inventory);
   }
   catch (err) {
@@ -45,74 +45,207 @@ export async function get_user_inventory(_req: Request, res: Response): Promise<
 
 // POST /api/inventory - Create the logged-in user's inventory. Body: { cards: number[] }. A user has one inventory
 export async function post_inventories(req: Request, res: Response): Promise<void> {
-  const userId: number = res.locals.userId; // Set by requireAuth
-  const { cards } = req.body;
+    const { cardId, cardImage, cardName, game, grade, price, cardStatus, sites } = req.body;
+    const userId: number = res.locals.userId; // Set by requireAuth
 
-  if (!Array.isArray(cards) || !cards.every(is_db_id)) {
-    res.status(400).json({ error: 'Missing or invalid cards. Send a list of card ids.' });
-    return;
-  }
-
-  try {
-    if (await db_get_inventory_by_user_id(userId) !== null) {
-      res.status(409).json({ error: 'You already have an inventory.' });
-      return;
+    if (userId === undefined || typeof userId !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid user ID.' });
+        return;
+    }
+    if (cardId === undefined || typeof cardId !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid cards.' });
+        return;
+    }
+    if (cardImage === undefined || typeof cardImage !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card image url.' });
+        return;
+    }
+    if (cardName === undefined || typeof cardName !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card name.' });
+        return;
+    }
+    if (game === undefined || typeof game !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid trading card game.' });
+        return;
+    }
+    if (grade === undefined || typeof grade !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card grade' });
+        return;
+    }
+    if (price === undefined || typeof price !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card value' });
+        return;
+    }
+    if (cardStatus === undefined || typeof cardStatus !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card status' });
+        return;
+    }
+    if (sites === undefined || !Array.isArray(sites) || typeof sites[0] !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid crosslisted sites' });
+        return;
     }
 
-    res.status(201).json(await db_create_inventory(userId, cards));
-  }
-  catch (err) {
-    console.error('Failed to create inventory:', err);
-    res.status(500).json({ error: 'Failed to create inventory.' });
-  }
+    try {
+        const newInventory = await db_create_inventory(
+            userId, 
+            [cardId], 
+            [cardImage], 
+            [cardName], 
+            [game], 
+            [grade], 
+            [price], 
+            [cardStatus], 
+            [sites]
+        );
+        res.status(201).json(newInventory);
+    }
+    catch (err) {
+        res.status(500).json({ error: 'Failed to create inventory.' });
+    }
 }
 
-// PUT /api/inventory/add - Add one card id to the logged-in user's inventory. Body: { card: number }
+// POST /inventory/me/add - Adds a card to the logged-in user's inventory
 export async function add_to_inventory(req: Request, res: Response): Promise<void> {
-  const userId: number = res.locals.userId; // Set by requireAuth
-  const { card } = req.body;
+    const { cardId, cardImage, cardName, game, grade, price, cardStatus, sites } = req.body;
+    const userId: number = res.locals.userId;
 
-  if (!is_db_id(card)) {
-    res.status(400).json({ error: 'Missing or invalid card id.' });
-    return;
-  }
-
-  try {
-    const inventory = await db_add_card_to_inventory(userId, card);
-    if (inventory === null) {
-      res.status(404).json({ error: NO_INVENTORY });
-      return;
+    if (userId === undefined || typeof userId !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid user ID.' });
+        return;
+    }
+    if (cardId === undefined || typeof cardId !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card ID.' });
+        return;
+    }
+    if (cardName === undefined || typeof cardName !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card name.' });
+        return;
+    }
+    if (cardImage === undefined || typeof cardImage !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card image.' });
+        return;
+    }
+    if (game === undefined || typeof game !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card game' });
+        return;
+    }
+    if (grade === undefined || typeof grade !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card grade' });
+        return;
+    }
+    if (price === undefined || typeof price !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card value' });
+        return;
+    }
+    if (cardStatus === undefined || typeof cardStatus !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card status' });
+        return;
+    }
+    if (sites === undefined || !Array.isArray(sites) || typeof sites[0] !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid crosslisted sites' });
+        return;
     }
 
-    res.status(200).json(inventory);
-  }
-  catch (err) {
-    console.error('Failed to add card to inventory:', err);
-    res.status(500).json({ error: 'Failed to update inventory.' });
-  }
+    try {
+        const updInventory = await db_add_card_to_inventory(
+            userId, 
+            cardId, 
+            cardImage, 
+            cardName, 
+            game, 
+            grade, 
+            price, 
+            cardStatus, 
+            sites
+        );
+        res.status(201).json(updInventory);
+    }
+    catch (err) {
+        res.status(500).json({ error: 'Failed to update inventory.' });
+    }
 }
 
-// PUT /api/inventory/remove - Remove one card id from the logged-in user's inventory. Body: { card: number }
-export async function remove_from_inventory(req: Request, res: Response): Promise<void> {
-  const userId: number = res.locals.userId; // Set by requireAuth
-  const { card } = req.body;
+// PUT /api/inventory/me - Updates the card data for a card in the inventory
+export async function update_inventory(req: Request, res: Response): Promise<void> {
+    const { cardId, cardImage, cardName, game, grade, price, cardStatus, sites } = req.body;
+    const userId: number = res.locals.userId;
 
-  if (!is_db_id(card)) {
-    res.status(400).json({ error: 'Missing or invalid card id.' });
-    return;
-  }
-
-  try {
-    const inventory = await db_rmv_card_from_inventory(userId, card);
-    if (inventory === null) {
-      res.status(404).json({ error: NO_INVENTORY });
-      return;
+    if (userId === undefined || typeof userId !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid user ID.' });
+        return;
+    }
+    if (cardId === undefined || typeof cardId !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card ID.' });
+        return;
+    }
+    if (cardName === undefined || typeof cardName !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card name.' });
+        return;
+    }
+    if (cardImage === undefined || typeof cardImage !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card image.' });
+        return;
+    }
+    if (game === undefined || typeof game !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card game' });
+        return;
+    }
+    if (grade === undefined || typeof grade !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card grade' });
+        return;
+    }
+    if (price === undefined || typeof price !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card value' });
+        return;
+    }
+    if (cardStatus === undefined || typeof cardStatus !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card status' });
+        return;
+    }
+    if (sites === undefined || !Array.isArray(sites) || typeof sites[0] !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid crosslisted sites' });
+        return;
     }
 
-    res.status(200).json(inventory);
-  }
-  catch (err) {
-    console.error('Failed to remove card from inventory:', err);
-    res.status(500).json({ error: 'Failed to remove card from inventory.' });
-  }
+    try {
+        const updInventory = await db_update_card(
+            userId, 
+            cardId, 
+            cardImage, 
+            cardName, 
+            game, 
+            grade, 
+            price, 
+            cardStatus, 
+            sites
+        );
+        res.status(201).json(updInventory);
+    }
+    catch (err) {
+        res.status(500).json({ error: 'Failed to update inventory.' });
+    } 
+}
+
+// DELETE /inventory/me/add - Removes a card from the logged-in user's inventory
+export async function remove_from_inventory(req: Request, res: Response): Promise<void> {
+    const { card } = req.body;
+    const userId: number = res.locals.userId;
+
+    if (userId === undefined || typeof userId !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid user ID.' });
+        return;
+    }
+    if (card === undefined || typeof card !== 'number') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card ID.' });
+        return;
+    }
+    
+    try {
+        const updInventory = await db_rmv_card_from_inventory(userId, card);
+
+        res.status(201).json(updInventory);
+    }
+    catch (err) {
+        res.status(500).json({ error: 'Failed to remove card from inventory.' });
+    }
 }
