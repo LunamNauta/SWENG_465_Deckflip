@@ -1,17 +1,6 @@
 // SQL for the inventories table: one row per user, with the ids of the cards they own in a single array
 import { query } from '../../core/db.ts';
-
-// What each row will show
-export interface CardInfo {
-  id: string;
-  name: string;
-  image: string;
-  game: string;
-  grade: string;
-  value: number;
-  status: string;
-  sites: string[];
-}
+import type { Game } from '../../core/games.ts';
 
 // One row in the inventories table, with user_id renamed to userId for the frontend
 export interface Inventory { 
@@ -20,7 +9,7 @@ export interface Inventory {
     cardId: number[];
     cardName: string[];
     cardImage: string[];
-    game: string[];
+    game: Game[];
     grade: string[];
     value: number[];
     status: string[];
