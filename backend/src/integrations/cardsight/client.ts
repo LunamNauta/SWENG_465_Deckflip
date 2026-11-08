@@ -2,6 +2,7 @@
 // Our plan allows 750 requests a month and about 4 a second, so callers should ask as rarely as they can
 
 import { config } from '../../core/config.ts';
+import { logged_fetch } from '../../core/logged-fetch.ts';
 
 const CARDSIGHT_API = 'https://api.cardsight.ai/v1';
 
@@ -16,7 +17,7 @@ const CARDSIGHT_API = 'https://api.cardsight.ai/v1';
  */
 async function cardsight_request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
-    const response = await fetch(`${CARDSIGHT_API}${path}`, {
+    const response = await logged_fetch('cardsight', `${CARDSIGHT_API}${path}`, {
       ...init,
       headers: {
         'X-Api-Key': config.cardsightAiKey,

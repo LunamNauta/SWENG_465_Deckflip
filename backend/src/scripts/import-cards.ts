@@ -1,10 +1,16 @@
 // Copies every Pokemon and Magic card from tcgcsv.com into the existing_cards table, so the Editor can search them
 // Run it from the repo root with `npm run cards:import` (about 10 minutes), or `npm run cards:import -- Pokemon` for one game.
 
+import { config } from '../core/config.ts';
 import { pool } from '../core/db.ts';
+import { set_log_level } from '../core/logger.ts';
 import { CATEGORY_IDS, get_groups, get_set_cards } from '../integrations/tcgcsv.ts';
 import { db_upsert_existing_cards } from '../api/cards/cards.repo.ts';
 import type { ExistingCard } from '../api/cards/cards.repo.ts';
+
+// The import makes thousands of queries and tcgcsv requests. Log only warnings and errors, unless LOG_LEVEL asks for more,
+// so the progress lines below stay readable
+if (!config.logLevel) set_log_level('warn');
 
 const GAMES = Object.keys(CATEGORY_IDS) as ExistingCard['game'][];
 

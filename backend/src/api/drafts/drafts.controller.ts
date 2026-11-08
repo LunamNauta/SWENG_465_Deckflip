@@ -9,6 +9,9 @@ import { INVALID_GAME, is_game } from '../../core/games.ts';
 import { is_db_id, is_filled, is_uuid } from '../../core/validation.ts';
 import { db_create_draft, db_delete_draft, db_get_drafts } from './drafts.repo.ts';
 import type { Draft } from './drafts.repo.ts';
+import { logger } from '../../core/logger.ts';
+
+const log = logger('drafts');
 
 // Same lists as the Editor's dropdowns and the CHECKs on the drafts table
 const CONDITIONS = ['Near Mint', 'Lightly Played', 'Moderately Played', 'Heavily Played', 'Damaged'];
@@ -128,7 +131,7 @@ export async function post_drafts(req: Request, res: Response): Promise<void> {
     res.status(201).json(to_draft_response(draft));
   }
   catch (err) {
-    console.error('Failed to create draft:', err);
+    log.error('Failed to create draft', err);
     res.status(500).json({ error: 'Failed to save draft.' });
   }
 }
@@ -142,7 +145,7 @@ export async function get_drafts(_req: Request, res: Response): Promise<void> {
     res.status(200).json(drafts.map(to_draft_response));
   }
   catch (err) {
-    console.error('Failed to get drafts:', err);
+    log.error('Failed to get drafts', err);
     res.status(500).json({ error: 'Failed to get drafts.' });
   }
 }
@@ -171,7 +174,7 @@ export async function delete_draft(req: Request, res: Response): Promise<void> {
     res.status(200).json(to_draft_response(deleted));
   }
   catch (err) {
-    console.error('Failed to delete draft:', err);
+    log.error('Failed to delete draft', err);
     res.status(500).json({ error: 'Failed to delete draft.' });
   }
 }

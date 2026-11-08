@@ -3,6 +3,9 @@ import type { Request, Response } from 'express';
 import Stripe from 'stripe';
 import { config } from '../../core/config.ts';
 import { integration_identifier, stripe_client, verify_stripe_webhook } from '../../integrations/stripe.ts';
+import { logger } from '../../core/logger.ts';
+
+const log = logger('stripe');
 
 const MIN_AMOUNT_CENTS = 50;
 
@@ -33,7 +36,7 @@ function stripe_error(res: Response, err: unknown): void {
     res.status(503).json({ error: 'Stripe is not configured. Add STRIPE_SECRET_KEY to the backend environment.' });
     return;
   }
-  console.error(err);
+  log.error('Stripe request failed', err);
   res.status(500).json({ error: 'Stripe request failed.' });
 }
 
@@ -177,18 +180,18 @@ export async function post_stripe_webhook(req: Request, res: Response): Promise<
     case 'checkout.session.async_payment_succeeded': {
       const session = event.data.object;
       if (session.payment_status !== 'unpaid') {
-        console.log(`stripe checkout paid ${session.id}`);
+        log.info(`Checkout paid ${session.id}`);
       }
       break;
     }
     case 'checkout.session.async_payment_failed':
-      console.log(`stripe checkout failed ${event.data.object.id}`);
+      log.warn(`Checkout payment failed ${event.data.object.id}`);
       break;
     case 'invoice.paid':
-      console.log(`stripe invoice paid ${event.data.object.id}`);
+      log.info(`Invoice paid ${event.data.object.id}`);
       break;
     case 'invoice.payment_failed':
-      console.log(`stripe invoice payment failed ${event.data.object.id}`);
+      log.warn(`Invoice payment failed ${event.data.object.id}`);
       break;
     default:
       break;

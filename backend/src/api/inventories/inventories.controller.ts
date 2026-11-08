@@ -11,6 +11,9 @@ import {
   db_rmv_card_from_inventory,
   db_update_card,
 } from './inventories.repo.ts';
+import { logger } from '../../core/logger.ts';
+
+const log = logger('inventories');
 
 const NO_INVENTORY = 'You have no inventory yet. Create one with POST /api/inventory.';
 
@@ -20,7 +23,7 @@ export async function get_inventories(_req: Request, res: Response): Promise<voi
     res.status(200).json(await db_get_inventories());
   }
   catch (err) {
-    console.error('Failed to get inventories:', err);
+    log.error('Failed to get inventories', err);
     res.status(500).json({ error: 'Failed to get inventories.' });
   }
 }
@@ -38,7 +41,7 @@ export async function get_user_inventory(_req: Request, res: Response): Promise<
     res.status(200).json(inventory);
   }
   catch (err) {
-    console.error('Failed to get user inventory:', err);
+    log.error('Failed to get user inventory', err);
     res.status(500).json({ error: "Couldn't retrieve user's inventory" });
   }
 }

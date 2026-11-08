@@ -6,10 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // backend/.env is the source of truth. override replaces keys already set in the shell,
-// so a restarted server never keeps an old value
+// so a restarted server never keeps an old value. quiet stops dotenv printing its own line on every start,
+// which got mixed into the logs (core/logger.ts)
 dotenv.config({
   path: path.join(path.dirname(fileURLToPath(import.meta.url)), '../../.env'),
   override: true,
+  quiet: true,
 });
 
 // The server can't run without these, so stop at startup instead of failing on the first request
@@ -24,6 +26,9 @@ function required(name: string): string {
 export const config = {
   port: Number(process.env.PORT) || 5050,
   isProduction: process.env.NODE_ENV === 'production',
+
+  // Lowest level core/logger.ts writes: debug, info, warn or error. Empty means debug in development, info in production
+  logLevel: process.env.LOG_LEVEL?.trim().toLowerCase() ?? '',
 
   // Signs the 15 minute access tokens (users.controller.ts) and checks them (core/auth.middleware.ts).
   // A getter so scripts that never sign tokens (npm run cards:import) don't need it

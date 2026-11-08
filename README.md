@@ -79,6 +79,7 @@ The database container keeps running in the background until you stop it or shut
 | `npm run db:logs` | Follow the database logs (Ctrl+C to exit) |
 | `npm run api:check` | Check `openapi.yaml` and the Postman collection match the backend's routes. Needs no server |
 | `npm run api:test` | Run the Postman collection against a running backend. Spends no API quota |
+| `npm run logs` | Print today's backend log. Add `-- --follow` to keep watching, `-- --request <id>` for one request. See [Logs](#logs) |
 
 ## Trying the API
 
@@ -108,6 +109,87 @@ Some requests spend something, and say so in their name: TCGAPI allows 100 reque
 Update `backend/openapi.yaml` and the Postman collection in the same change, then run `npm run api:check`. It fails if a route is missing from either one, if they list a route that doesn't exist, or if they disagree with the code about needing a login. It compares routes, not request and response shapes, so check those by hand.
 
 All `/api` errors are JSON in the shape `{ "error": "..." }`, including unknown URLs and malformed bodies.
+
+## Logs
+
+The backend logs what it does: which endpoints were called, which SQL queries and outside APIs each one used, and what the data looked like at each step. Logs go to two places:
+
+- **The terminal running `npm run dev`**, as readable lines.
+- **`backend/logs/<date>.jsonl`**: the same lines as JSON, one per line, with a new file each day. Git ignores the folder. Read it with `npm run logs`.
+
+Here's one sign-up as it shows in the terminal:
+
+```
+16:57:00.534 DEBUG http        57977dd7 → POST /api/users
+16:57:00.606 DEBUG db          57977dd7 INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING id, username, email, created_at → 1 row in 8.7 ms
+                                        params: ["ash","ash@example.com","[60 chars]"]
+                                        rows: { id: number, username: string, email: string, created_at: Date }[1]
+16:57:00.618 DEBUG db          57977dd7 INSERT INTO refresh_tokens (user_id, token_hash, expires_at) VALUES ($1, $2, $3) → 1 row in 10 ms
+                                        params: [5,"[64 chars]","2026-11-09T09:57:00.606Z"]
+16:57:00.618 INFO  http        57977dd7 ← POST /api/users 201 in 84 ms
+                                        body: {"username":"ash","email":"ash@example.com","password":"[hidden]"}
+                                        response: { token: string, refreshToken: string, user: { id: number, username: string, email: string } }
+```
+
+Each line shows the time, level, category, request id, and what happened. The indented lines under it are its data. `→` is a request arriving and `←` is its response. Everything in between with the same id (`57977dd7`) is what that request caused. The browser gets the id too, as the `X-Request-Id` response header in the Network tab.
+
+### What gets logged
+
+All of this happens automatically, so a new endpoint doesn't need any logging code of its own.
+
+| Category | What | Written by |
+|---|---|---|
+| `http` | Every `/api` request: method, URL, status, time taken, the logged-in user. At debug, also the request body and the shape of the response. On a 4xx or 5xx, the error sent back | `core/logging.middleware.ts` |
+| `db` | Every `query()`: the SQL, its params, how many rows, time taken, the shape of the rows. Queries over 500 ms are warnings | `core/db.ts` |
+| `tcgapi`, `cardsight`, `tcgcsv` | Every call to an outside API: URL, status, time taken. At debug, also the shape of the JSON that came back. When the API refuses, its answer | `core/logged-fetch.ts` |
+| `server`, `users`, `drafts`, … | Startup, crashes, and the errors each controller catches | `server.ts`, each controller |
+
+**Inputs are logged as values, outputs as shapes.** A shape is an outline like `{ id: number, cardName: string }[12]` (an array of 12 of those). It shows what a query returned or what a response contained without pages of data.
+
+**Never logged:**
+- Values under keys like `password`, `token`, `refreshToken`, `authorization`, `apiKey`, `secret` or `*_hash`. These show as `[hidden]`.
+- SQL params longer than 40 characters, like bcrypt and token hashes. Only their length is shown.
+- Request headers, where API keys and sign-in tokens go.
+
+### Levels
+
+Set `LOG_LEVEL` in `backend/.env` to write that level and every level louder than it. If you leave it out, it's `debug` in development and `info` in production.
+
+| Level | Used for |
+|---|---|
+| `debug` | Following the data: SQL queries, request bodies, response shapes |
+| `info` | One line per request, outside API calls, startup |
+| `warn` | Problems that were handled: 4xx answers, failed or slow queries, fallbacks |
+| `error` | Failures: 5xx answers, crashes, a lost database connection |
+
+### Reading the logs
+
+```bash
+npm run logs                          # today's log
+npm run logs -- --follow              # keep printing new lines (Ctrl+C to stop)
+npm run logs -- --request 57977dd7    # everything one request did
+npm run logs -- --level warn          # only warnings and errors
+npm run logs -- --category db         # one category
+npm run logs -- --search charizard    # lines containing this text
+npm run logs -- --date 2026-11-07     # another day
+npm run logs -- --tail 50             # only the last 50 matching lines
+```
+
+You can combine options. For example, `npm run logs -- --category tcgapi --follow` lets you watch API quota being spent. `--full` stops long values from being cut short. Each `.jsonl` line is plain JSON, so other tools can search it too.
+
+### Logging something yourself
+
+```ts
+import { logger } from '../../core/logger.ts';
+
+const log = logger('drafts');              // the category: the resource or integration's name
+
+log.info('Saved draft', { draftId: 4 });   // data is optional, any object
+log.warn('No printing given, using Normal');
+log.error('Failed to save draft', err);    // pass a caught error as it is: its message, stack and Postgres code are kept
+```
+
+To see the shape of a value while debugging, log it: `log.debug('Market data', { result: shape(result) })`. `shape` also comes from `core/logger.ts`.
 
 ## Project structure
 
@@ -148,7 +230,10 @@ api/                  every resource. Each folder has the same files: routes, co
 
 core/                 support code every resource uses
   config.ts             every backend/.env value, loaded once. Import config, never read process.env
-  db.ts                 Postgres pool + query(). initDatabase() adds tables/columns db/init/*.sql may not have
+  db.ts                 Postgres pool + query(), which logs every query. initDatabase() adds tables/columns db/init/*.sql may not have
+  logger.ts             logger('category') for writing log lines, plus shape() and preview(). See "Logs" above
+  logging.middleware.ts log_requests: logs every /api request and gives it the id its other log lines share
+  logged-fetch.ts       logged_fetch(): fetch() with a log line, used by every integration
   auth.middleware.ts    requireAuth: checks 'Authorization: Bearer <token>', sets res.locals.userId
   openapi.ts            Swagger UI at /api/docs and the spec at /api/docs/openapi.json, from backend/openapi.yaml
   games.ts              GAMES list and Game type ('Pokemon' | 'Magic')
@@ -168,6 +253,7 @@ integrations/         clients for other companies' APIs. Plain functions, no rou
 scripts/              run from the command line, not by requests
   import-cards.ts       npm run cards:import, fills existing_cards from tcgcsv.com
   check-api-docs.ts     npm run api:check, compares the routes to the API docs
+  view-logs.ts          npm run logs, prints and filters backend/logs/
 ```
 
 Next to `src/`: `openapi.yaml` (the API description), `postman/` (the Postman collection), and `db/init/` (the SQL that creates the database).
@@ -225,6 +311,8 @@ Hardcoded placeholder data is marked with `MOCK DATA:` comments. Search for it t
 - **Other companies' APIs** live in `integrations/` as plain functions. Their routes go in the resource that uses them (prices in `api/market/`, scanning in `api/scanner/`). Paid or limited APIs should be cached; see `api/market/market.service.ts`.
 - **Command-line jobs** go in `scripts/` with an npm script in `backend/package.json`, like `cards:import`.
 - **Settings** come from `core/config.ts`. To add one, add it to `core/config.ts` and `backend/.env.example`.
+- **Log with `logger()` from `core/logger.ts`, not `console.log`**, so lines get a time, level and request id and end up in the log file. Command-line scripts' own progress output (`cards:import`) is the exception.
+- **Call other companies' APIs with `logged_fetch()`** (`core/logged-fetch.ts`) instead of `fetch()`, so every request that uses up quota shows in the logs.
 - **Every file starts with a comment** saying what it's for and where its data comes from and goes.
 - **Shapes shared with the frontend** (`MarketData`, drafts) are copied in `frontend/src/types/`. Change both together.
 - **Every endpoint is documented** in `openapi.yaml` and the Postman collection. See [Changing an endpoint](#changing-an-endpoint).

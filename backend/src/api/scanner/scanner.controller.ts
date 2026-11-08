@@ -3,6 +3,9 @@
 
 import type { Request, Response } from 'express';
 import { cardsight_identify_card } from '../../integrations/cardsight/identify.ts';
+import { logger } from '../../core/logger.ts';
+
+const log = logger('scanner');
 
 // POST /api/external/cardsight-identify-card?segment=pokemon - Identify the card in a JPEG photo
 export async function post_identify_card(req: Request, res: Response): Promise<void> {
@@ -18,7 +21,7 @@ export async function post_identify_card(req: Request, res: Response): Promise<v
     res.status(200).json(await cardsight_identify_card(imageBuffer, segment));
   }
   catch (err) {
-    console.error('Failed to identify card image:', err);
+    log.error('Failed to identify card image', err);
     res.status(500).json({ error: 'Failed to identify card image' });
   }
 }

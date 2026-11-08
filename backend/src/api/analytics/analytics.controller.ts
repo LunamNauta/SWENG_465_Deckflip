@@ -1,6 +1,9 @@
 // Analytics screen totals: how many cards the user has saved, and sales volume (0 until sales are stored)
 import type { Request, Response } from 'express';
 import { db_count_drafts } from '../drafts/drafts.repo.ts';
+import { logger } from '../../core/logger.ts';
+
+const log = logger('analytics');
 
 // GET /api/analytics/summary
 // Counts and payouts for the logged-in user. Price appreciation is computed on the client
@@ -21,7 +24,7 @@ export async function get_analytics_summary(_req: Request, res: Response): Promi
     });
   }
   catch (err) {
-    console.error('Failed to get analytics summary:', err);
+    log.error('Failed to get analytics summary', err);
     res.status(500).json({ error: 'Failed to get analytics summary.' });
   }
 }

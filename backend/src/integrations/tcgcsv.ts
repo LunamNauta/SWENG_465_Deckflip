@@ -3,6 +3,7 @@
 // Used by the card import (src/scripts/import-cards.ts), never by a request from the frontend
 
 import type { ExistingCard } from '../api/cards/cards.repo.ts';
+import { logged_fetch } from '../core/logged-fetch.ts';
 
 const BASE_URL = 'https://tcgcsv.com/tcgplayer';
 
@@ -53,7 +54,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function get_results<T>(path: string): Promise<T[]> {
   for (let attempt = 1; ; attempt++) {
     try {
-      const response = await fetch(`${BASE_URL}${path}`, { headers: { 'User-Agent': USER_AGENT } });
+      const response = await logged_fetch('tcgcsv', `${BASE_URL}${path}`, { headers: { 'User-Agent': USER_AGENT } });
 
       // tcgcsv is a folder of static files, so 404 just means there's no file, e.g. a set with nothing priced yet
       if (response.status === 404) return [];

@@ -17,6 +17,9 @@ import {
   top_movers,
 } from './market.service.ts';
 import { get_price_history } from './price-history.ts';
+import { logger } from '../../core/logger.ts';
+
+const log = logger('market');
 
 // GET /api/market/recommend?card_name=...&game_name=... - Where to sell a card for the best net payout. Not built yet
 export async function get_market_recommend(_req: Request, res: Response): Promise<void> {
@@ -102,14 +105,14 @@ export async function get_market_data(req: Request, res: Response): Promise<void
   }
   catch (err) {
     // The marketplace API failed (bad API key, rate limit, API down, ...)
-    console.error('Failed to get market data:', err);
+    log.error('Failed to get market data', err);
     res.status(500).json({ error: 'Failed to get market data from the marketplace.' });
   }
 }
 
 // Price history failures: 429 when TCGAPI's daily limit is used up, 502 for anything else it got wrong
 function history_error(err: unknown, res: Response): void {
-  console.error('Failed to get price history:', err);
+  log.error('Failed to get price history', err);
   if (err instanceof TcgapiError && err.status === 429) {
     res.status(429).json({ error: 'Price history is rate limited. Try again later.' });
     return;

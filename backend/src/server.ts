@@ -18,6 +18,8 @@ import path from 'node:path';
 
 import { config } from './core/config.ts';
 import { initDatabase, query } from './core/db.ts';
+import { current_log_level, logger } from './core/logger.ts';
+import { log_requests } from './core/logging.middleware.ts';
 import { register_openapi } from './core/openapi.ts';
 import { register_users_api } from './api/users/users.routes.ts';
 import { register_cards_api } from './api/cards/cards.routes.ts';
@@ -30,6 +32,10 @@ import { post_stripe_webhook } from './api/stripe/stripe.controller.ts';
 import { register_stripe_api } from './api/stripe/stripe.routes.ts';
 
 const app = express();
+const log = logger('server');
+
+// Log every /api request and give it an id (core/logging.middleware.ts). First, so it sees and times everything below
+app.use(log_requests);
 
 // Stripe signs the raw request bytes, so its webhook has to read the body before express.json() turns it into JSON
 app.post('/api/stripe/webhook', express.raw({ type: 'application/json' }), post_stripe_webhook);
@@ -94,8 +100,13 @@ app.use((err: Error & { status?: number }, _req: Request, res: Response, next: N
   }
 
   const status = err.status ?? 500;
-  if (status >= 500) console.error('Unhandled request error:', err);
+  if (status >= 500) log.error('Unhandled request error', err);
   res.status(status).json({ error: status >= 500 ? 'Internal server error.' : err.message });
+});
+
+// Write a crash to the log file before Node stops. A monitor only watches: Node still prints the error and exits as usual
+process.on('uncaughtExceptionMonitor', (err) => {
+  log.error('Crashed', err);
 });
 
 // Make sure the tables exist before taking requests
@@ -104,10 +115,11 @@ const server = createServer(app);
 initDatabase()
   .then(() => {
     server.listen(config.port, () => {
-      console.log(`Server is running on http://localhost:${config.port}`);
+      log.info(`Server is running on http://localhost:${config.port}`);
+      log.info(`Logging at level ${current_log_level()} to backend/logs/. Read them with npm run logs`);
     });
   })
   .catch((err) => {
-    console.error('Server failed to start due to database error:', err);
+    log.error('Server failed to start due to database error', err);
     process.exit(1);
   });

@@ -3,6 +3,7 @@
 //   fetch_price_history:       last week of daily prices, for GET /api/market/trends. 1-2 requests, saved by price-history.ts
 
 import { config } from '../core/config.ts';
+import { logged_fetch } from '../core/logged-fetch.ts';
 import type { MarketData } from '../core/market-data.ts';
 
 type TCGAPISearch_Data = {
@@ -110,7 +111,7 @@ async function tcgapi_dev_search(
   const API_URL = `https://api.tcgapi.dev/v1/search?${params}`;
 
   try {
-    const response = await fetch(API_URL, {
+    const response = await logged_fetch('tcgapi', API_URL, {
       method: 'GET',
       headers: {
         'X-API-Key': config.tcgapiDevKey,
@@ -322,7 +323,7 @@ export class TcgapiError extends Error {
 }
 
 async function tcgapi_get<T>(path: string): Promise<T | null> {
-  const response = await fetch(`https://api.tcgapi.dev/v1${path}`, {
+  const response = await logged_fetch('tcgapi', `https://api.tcgapi.dev/v1${path}`, {
     headers: {
       'X-API-Key': config.tcgapiDevKey,
       'Accept': 'application/json',

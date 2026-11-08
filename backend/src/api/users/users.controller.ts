@@ -20,6 +20,9 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import { config } from '../../core/config.ts';
 import { is_filled } from '../../core/validation.ts';
+import { logger } from '../../core/logger.ts';
+
+const log = logger('users');
 
 // Read once at startup, so a missing JWT_SECRET stops the server instead of failing every request
 const JWT_SECRET = config.jwtSecret;
@@ -60,7 +63,7 @@ export async function get_users(_req: Request, res: Response): Promise<void> {
     res.status(200).json(users);
   }
   catch (err) {
-    console.error('Failed to get users:', err);
+    log.error('Failed to get users', err);
     res.status(500).json({ error: 'Failed to get users.' });
   }
 };
@@ -99,7 +102,7 @@ export async function post_users(req: Request, res: Response): Promise<void> {
       res.status(409).json({ error: 'Username or email already exists.' });
       return;
     }
-    console.error('Failed to create user:', err);
+    log.error('Failed to create user', err);
     res.status(500).json({ error: 'Failed to create user account.' });
   }
 }
@@ -138,7 +141,7 @@ export async function post_users_login(req: Request, res: Response): Promise<voi
     res.status(200).json({ message: 'Sign in successful', ...session });
   }
   catch (err) {
-    console.error('Failed to sign in:', err);
+    log.error('Failed to sign in', err);
     res.status(500).json({ error: 'Internal server error during sign in.' });
   }
 }
@@ -180,7 +183,7 @@ export async function post_users_refresh(req: Request, res: Response): Promise<v
     res.status(200).json(session);
   }
   catch (err) {
-    console.error('Failed to refresh session:', err);
+    log.error('Failed to refresh session', err);
     res.status(500).json({ error: 'Internal server error during token refresh.' });
   }
 }
@@ -194,7 +197,7 @@ export async function post_users_logout(req: Request, res: Response): Promise<vo
       await db_delete_refresh_token(hash_refresh_token(refreshToken));
     }
     catch (err) {
-      console.error('Failed to sign out:', err);
+      log.error('Failed to sign out', err);
       res.status(500).json({ error: 'Failed to end the session.' });
       return;
     }

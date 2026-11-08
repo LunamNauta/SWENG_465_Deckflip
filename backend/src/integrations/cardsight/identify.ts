@@ -5,6 +5,9 @@
 
 import { cardsight_post_image } from './client.ts';
 import { ISOLATE_CARD_DEFAULT, isolate_card_image } from './isolate-card.ts';
+import { logger } from '../../core/logger.ts';
+
+const log = logger('cardsight');
 
 // Grading company that slabbed the card (e.g. PSA, BGS, SGC)
 type CardSightAI_Company = {
@@ -174,11 +177,11 @@ export async function cardsight_identify_card(
       const isolated = await isolate_card_image(imageBuffer);
       if (isolated) imageToSend = isolated;
       else {
-        console.log('CardSight: no confident single-card outline found, sending original image.');
+        log.info('No confident single-card outline found, sending the original image');
       }
     }
     catch (error) {
-      console.warn('CardSight: card isolation failed, sending original image.', error);
+      log.warn('Card isolation failed, sending the original image', error);
     }
   }
 

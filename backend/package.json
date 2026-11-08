@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "cards:import": "node src/scripts/import-cards.ts",
     "api:check": "node src/scripts/check-api-docs.ts",
+    "logs": "node src/scripts/view-logs.ts",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "keywords": [],
