@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { money } from '../../util/formatHelpers';
 import type { DraftInput, Game } from '../../types/drafts';
-import type { MarketData } from '../../types/market';
+import type { MarketData, PriceRecommendation } from '../../types/market';
 import { useUi } from '../../components/UiContext';
 import { apiRequest } from '../../api/apiHelper';
 import { errorMessage } from '../../util/errorHelpers';
@@ -73,6 +73,7 @@ export function Pricing() {
   const pricingCard = useMemo(() => readCard(location.state), [location.state]);
   const { toast } = useUi();
   const [listPrice, setListPrice] = useState('120.00');
+  const [recommended, setRecommended] = useState<number | null>(null);
   const [cogs, setCogs] = useState('0');
   const [tcgplayer, setTcgplayer] = useState<MarketData | null>(null);
   const [ebay, setEbay] = useState<MarketData | null>(null);
@@ -83,6 +84,8 @@ export function Pricing() {
     // Clear the last card's data so it never shows next to a different card
     setTcgplayer(null);
     setEbay(null);
+    setRecommended(null);
+
     if (!pricingCard || !pricingCard.cardName.trim()) return;
 
     let cancelled = false;
@@ -105,16 +108,28 @@ export function Pricing() {
     });
     if (pricingCard.cardsightId) ebayParams.set('cardsight_id', pricingCard.cardsightId);
 
-    Promise.allSettled([
-      apiRequest<MarketData>(`/api/market/data?${tcgParams}`),
-      apiRequest<MarketData>(`/api/market/data?${ebayParams}`),
-    ]).then(([tcgResult, ebayResult]) => {
-      if (cancelled) return;
-      if (tcgResult.status === 'fulfilled') setTcgplayer(tcgResult.value);
-      else toast(`Could not get the TCGplayer price: ${errorMessage(tcgResult.reason)}`);
-      if (ebayResult.status === 'fulfilled') setEbay(ebayResult.value);
-      else toast(`Could not get the eBay price: ${errorMessage(ebayResult.reason)}`);
+    // All params each marketplace needs in one request
+    const params = new URLSearchParams({
+    tcgplayer_id: String(pricingCard.tcgplayerId),
+    printing: pricingCard.printing,
+    card_name: cardName,
+    game_name: gameName,
+    set_name: pricingCard.setName.trim(),
+    card_number: pricingCard.cardNumber.trim(),
     });
+    if (pricingCard.cardsightId) params.set('cardsight_id', pricingCard.cardsightId);
+
+    apiRequest<PriceRecommendation>(`/api/market/recommend?${params}`)
+      .then((result) => {
+        if (cancelled) return;
+        setTcgplayer(result.tcgplayer);
+        setEbay(result.ebay);
+        setRecommended(result.price);
+        setListPrice(result.price.toFixed(2));   // start the fee calculator at the recommended price
+      })
+      .catch((err) => {
+        if (!cancelled) toast(`Could not get a recommended price: ${errorMessage(err)}`);
+      });
 
     // If a different card is sent before these requests finish, ignore their results
     return () => {
@@ -164,8 +179,8 @@ export function Pricing() {
           </div>
           <div className="recommend">
             <span>RECOMMENDED LIST PRICE</span>
-            <strong>$120.00</strong>
-            <p>Calculated based on recent NM grade 10 transactions across connected channels.</p>
+            <strong>{recommended === null ? '—' : money(recommended)}</strong>
+            <p>Average of this card's recent TCGplayer and eBay sold prices.</p>
           </div>
           <h2 style={{ fontSize: 13 }}>Recent Marketplace Sales</h2>
           {SALES.map((sale) => (

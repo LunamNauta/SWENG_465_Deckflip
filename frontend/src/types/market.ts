@@ -25,6 +25,13 @@ export interface MarketData {
   };
 }
 
+// What GET /api/market/recommend sends back. Built by get_market_recommend in backend/src/api/market/market.controller.ts
+export interface PriceRecommendation {
+  price: number;               // USD, what to list the card for
+  tcgplayer: MarketData | null; // null if TCGplayer had nothing, or failed
+  ebay: MarketData | null;
+}
+
 // GET /api/market/trends?tcgplayerId=: one day of that card's TCGplayer market price
 export interface PricePoint {
   date: string; // YYYY-MM-DD
