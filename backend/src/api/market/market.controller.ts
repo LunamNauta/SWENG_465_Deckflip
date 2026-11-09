@@ -18,16 +18,76 @@ import {
 } from './market.service.ts';
 import { get_price_history } from './price-history.ts';
 import { logger } from '../../core/logger.ts';
+import type { float } from '@techstark/opencv-js';
 
 const log = logger('market');
 
 // GET /api/market/recommend?card_name=...&game_name=... - Where to sell a card for the best net payout. Not built yet
-export async function get_market_recommend(_req: Request, res: Response): Promise<void> {
-  // 1. Validate card_name and game_name from req.query
-  // 2. Get each marketplace's price, subtract its fees to get net payout
-  // 3. Send the marketplaces back sorted by net payout, best first
-  res.status(501).json({ error: 'Not implemented yet.' });
+export async function get_market_recommend(req: Request, res: Response): Promise<void> {
+  const { tcgplayer_id, printing, card_name, game_name, set_name, card_number, cardsight_id } = req.query;
+
+  // 1. Check the query. TCGplayer looks up the exact card by id; eBay searches by name, set and number
+  const tcgplayerId = typeof tcgplayer_id === 'string' ? Number(tcgplayer_id) : NaN;
+  if (!is_db_id(tcgplayerId)) {
+    res.status(400).json({ error: 'Missing or invalid tcgplayer_id.' });
+    return;
+  }
+  if (!printing || typeof printing !== 'string') {
+    res.status(400).json({ error: 'Missing or invalid printing.' });
+    return;
+  }
+  if (!card_name || typeof card_name !== 'string') {
+    res.status(400).json({ error: 'Missing or invalid card_name.' });
+    return;
+  }
+  if (!game_name || typeof game_name !== 'string') {
+    res.status(400).json({ error: 'Missing or invalid game_name.' });
+    return;
+  }
+  const cardsightId = typeof cardsight_id === 'string' ? cardsight_id : '';
+  if (cardsightId && !is_uuid(cardsightId)) {
+    res.status(400).json({ error: 'Invalid cardsight_id.' });
+    return;
+  }
+
+  // 2. Ask both marketplaces at the same time. allSettled waits for both and never throws,
+  //    so if one marketplace fails we can still recommend from the other
+  const [tcgResult, ebayResult] = await Promise.allSettled([
+    get_tcgPlayer_market_data_by_id_cached(tcgplayerId, printing),
+    get_ebay_market_data_cached({
+      cardsightId,
+      cardName: card_name,
+      game: game_name,
+      setName: typeof set_name === 'string' ? set_name : '',
+      cardNumber: typeof card_number === 'string' ? card_number : '',
+    }),
+  ]);
+
+  if (tcgResult.status === 'rejected' && ebayResult.status === 'rejected') {
+    log.error('Both marketplaces failed', { tcgplayer: tcgResult.reason, ebay: ebayResult.reason });
+    res.status(502).json({ error: 'Could not get prices from TCGplayer or eBay.' });
+    return;
+  }
+  if (tcgResult.status === 'rejected') log.warn('TCGplayer price failed, recommending from eBay only', tcgResult.reason);
+  if (ebayResult.status === 'rejected') log.warn('eBay price failed, recommending from TCGplayer only', ebayResult.reason);
+
+  const tcgplayer = tcgResult.status === 'fulfilled' ? tcgResult.value : null;
+  const ebay = ebayResult.status === 'fulfilled' ? ebayResult.value : null;
+
+  // Call recomended price
+  const price = recomended_price(tcgplayer, ebay);
+  log.debug('Recommendation', { tcgplayer: tcgplayer?.marketPrice, ebay: ebay?.marketPrice, price });
+
+  if (price === null) {
+    res.status(404).json({ error: 'Not enough sales data to recommend a price.' });
+    return;
+  }
+
+  // Send the marketplace data too, so Pricing can show where the price came from without asking again
+  res.status(200).json({ price, tcgplayer, ebay });
 }
+
+
 
 // GET /api/market/data?marketplace=tcgplayer&tcgplayer_id=...&printing=...
 // GET /api/market/data?marketplace=ebay&card_name=...&game_name=...
@@ -176,4 +236,21 @@ export async function get_price_trends(req: Request, res: Response): Promise<voi
   catch (err) {
     history_error(err, res);
   }
+}
+
+// Gets the reccomended price for a card
+export function recomended_price(tcgplayer: MarketData | null, ebay: MarketData | null) : number | null {
+  // See if we have market price for tcg and ebay
+  if(tcgplayer?.marketPrice && ebay?.marketPrice){
+    // Get average marketprice for both for now
+    const average = (tcgplayer.marketPrice + ebay.marketPrice) / 2;
+    return Math.round(average * 100) / 100;   // Round to cents
+  }
+
+  // If only one market has price, just use that for now
+  if(tcgplayer?.marketPrice){ return tcgplayer.marketPrice;}
+  if(ebay?.marketPrice){return ebay.marketPrice;}
+
+  // If we have no market price data, then just return null
+  return null;
 }
