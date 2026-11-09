@@ -43,9 +43,7 @@ export interface LogEntry {
   data?: Record<string, unknown>;  // Anything else, already passed through preview() so it's safe to print
 }
 
-//-------
-// Levels
-//-------
+// ---------- Levels ----------
 
 // Quietest first. A LOG_LEVEL writes that level and every level after it
 export const LOG_LEVELS = ['debug', 'info', 'warn', 'error'] as const;
@@ -80,9 +78,7 @@ export function is_level_enabled(level: LogLevel): boolean {
   return at_least(level, minLevel);
 }
 
-//--------------------------------
-// Which request is this line for?
-//--------------------------------
+// ---------- Which request is this line for? ----------
 
 // AsyncLocalStorage is built into Node. It keeps a value for everything that runs because of one request, across
 // awaits, timers and database calls, without passing it along as an argument. Here the value is the request's id.
@@ -94,9 +90,7 @@ export function run_with_request_id<T>(requestId: string, fn: () => T): T {
   return requestContext.run(requestId, fn);
 }
 
-//---------------
-// Writing a line
-//---------------
+// ---------- Writing a line ----------
 
 export type Logger = Record<LogLevel, (message: string, data?: unknown) => void>;
 
@@ -137,9 +131,7 @@ function is_plain_object(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && Object.getPrototypeOf(value) === Object.prototype;
 }
 
-//--------------
-// The log files
-//--------------
+// ---------- The log files ----------
 
 // backend/logs/, next to src/
 export const LOG_DIR = fileURLToPath(new URL('../../logs/', import.meta.url));
@@ -167,9 +159,7 @@ function write_to_file(entry: LogEntry, now: Date): void {
   }
 }
 
-//------------------------------------------------
-// What the data looks like: preview() and shape()
-//------------------------------------------------
+// ---------- What the data looks like: preview() and shape() ----------
 
 const MAX_DEPTH = 5;      // Objects nested deeper than this become '{…}'
 const MAX_STRING = 500;   // Longer strings are cut, saying how much was cut
@@ -270,9 +260,7 @@ function shape_of(value: unknown, depth: number): string {
   return `{ ${fields.join(', ')} }`;
 }
 
-//-------
-// Timing
-//-------
+// ---------- Timing ----------
 
 // Milliseconds since `started` (a performance.now() reading). One decimal under 10 ms, where it matters
 export function elapsed_ms(started: number): number {
@@ -280,9 +268,7 @@ export function elapsed_ms(started: number): number {
   return ms < 10 ? Math.round(ms * 10) / 10 : Math.round(ms);
 }
 
-//---------------------------------------
-// What a line looks like in the terminal
-//---------------------------------------
+// ---------- What a line looks like in the terminal ----------
 //
 //   21:42:07.131 INFO  http        9f2c1a7e ← POST /api/drafts/addDraft 201 in 34 ms
 //                                           user: 4
