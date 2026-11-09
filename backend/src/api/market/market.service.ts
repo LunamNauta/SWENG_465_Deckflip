@@ -59,7 +59,7 @@ async function resolve_cardsight_id(card: EbayCardLookup): Promise<string | null
  * @throws {Error} If a CardSight request fails
  * @returns {Promise<MarketData | null>} The market data, or null if the card isn't found or has no eBay sales
  */
-export async function get_ebay_market_data_cached(card: EbayCardLookup): Promise<MarketData | null> {
+export async function get_ebay_market_data_cached(card: EbayCardLookup, roughPrice: number): Promise<MarketData | null> {
   const cardsightId = await resolve_cardsight_id(card);
   if (!cardsightId) return null;
 
@@ -67,7 +67,7 @@ export async function get_ebay_market_data_cached(card: EbayCardLookup): Promise
   const saved = await db_get_cached<MarketData>(key);
   if (is_fresh(saved, PRICE_MAX_AGE_MS)) return saved.data;
 
-  const data = await get_ebay_market_data(cardsightId);
+  const data = await get_ebay_market_data(cardsightId, roughPrice);
   await db_save_cached(key, data);
   return data;
 }
