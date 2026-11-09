@@ -97,6 +97,19 @@ export function Pricing() {
       tcgplayer_id: String(pricingCard.tcgplayerId),
       printing: pricingCard.printing,
     });
+
+    let roughPrice = 0;
+    Promise.allSettled([
+      apiRequest<MarketData>(`/api/market/data?${tcgParams}`),
+    ]).then(([tcgResult]) => {
+      if (cancelled) return;
+      if (tcgResult.status === 'fulfilled') {
+        setTcgplayer(tcgResult.value);
+        roughPrice = tcgResult.value.marketPrice || 0;
+      }
+      else toast(`Could not get the TCGplayer price: ${errorMessage(tcgResult.reason)}`);
+    });
+
     // eBay prices come from CardSight. A scanned card's id skips the search; otherwise set and number pick the printing.
     // The backend saves the result for a day, so reopening this page doesn't use more CardSight requests
     const ebayParams = new URLSearchParams({
@@ -105,6 +118,7 @@ export function Pricing() {
       game_name: gameName,
       set_name: pricingCard.setName.trim(),
       card_number: pricingCard.cardNumber.trim(),
+      roughPrice: roughPrice.toString()
     });
     if (pricingCard.cardsightId) ebayParams.set('cardsight_id', pricingCard.cardsightId);
 

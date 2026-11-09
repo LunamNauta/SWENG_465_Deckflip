@@ -94,7 +94,7 @@ export async function get_market_recommend(req: Request, res: Response): Promise
 // eBay also takes &set_name=...&card_number=...&cardsight_id=... to find the right printing
 // Returns everything we know about a card on one marketplace (prices, listings, card details)
 export async function get_market_data(req: Request, res: Response): Promise<void> {
-  const { marketplace, card_name, game_name, set_name, card_number, cardsight_id, tcgplayer_id, printing } = req.query;
+  const { marketplace, card_name, game_name, set_name, card_number, cardsight_id, tcgplayer_id, printing, roughPrice } = req.query;
 
   // Required for every marketplace
   if (!marketplace || typeof marketplace !== 'string') {
@@ -137,6 +137,10 @@ export async function get_market_data(req: Request, res: Response): Promise<void
           res.status(400).json({ error: 'Missing or invalid game_name.' });
           return;
         }
+        if (!roughPrice || typeof roughPrice !== 'number') {
+          res.status(400).json({ error: 'Missing or invalid roughPrice.' });
+          return;
+        }
 
         // Optional. cardsight_id comes from the scanner and skips the card search
         const setName = typeof set_name === 'string' ? set_name : '';
@@ -148,7 +152,7 @@ export async function get_market_data(req: Request, res: Response): Promise<void
           return;
         }
 
-        marketData = await get_ebay_market_data_cached({ cardsightId, cardName: card_name, game: game_name, setName, cardNumber });
+        marketData = await get_ebay_market_data_cached({ cardsightId, cardName: card_name, game: game_name, setName, cardNumber }, roughPrice);
         break;
       }
       default:

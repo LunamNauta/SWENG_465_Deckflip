@@ -368,7 +368,7 @@ export function Editor() {
               {/* key={card.game}: a new game empties every card field. value: picking a number fills in name and set.
                 minLength 0 lists options as soon as the field is focused, once another field has narrowed them */}
               <SearchField
-                key={card.game}
+                key={`card-name-${card.game}`}
                 label="CARD NAME"
                 placeholder={card.setName ? 'Pick a card in this set' : 'e.g. Charizard ex'}
                 minLength={card.setName ? 0 : 2}
@@ -383,7 +383,7 @@ export function Editor() {
             </div>
             <div className="row-2">
               <SearchField
-                key={card.game}
+                key={`expansion-set-${card.game}`}
                 label="EXPANSION SET"
                 placeholder={card.cardName ? 'Pick a set with this card' : 'e.g. Obsidian Flames'}
                 minLength={card.cardName ? 0 : 2}
@@ -401,7 +401,7 @@ export function Editor() {
                 value={card.setName}
               />
               <SearchField
-                key={card.game}
+                key={`card-number-${card.game}`}
                 label="CARD NUMBER"
                 placeholder="e.g. 125/197"
                 minLength={card.cardName || card.setName ? 0 : 1}

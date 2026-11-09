@@ -182,7 +182,7 @@ function to_market_data(pricing: CardSightAI_PricingResponse, sales: CardSightAI
  * @throws {Error} If the CardSight request fails
  * @returns {Promise<MarketData | null>} The market data, or null if the card has no recent auction sales
  */
-async function get_ebay_market_data(cardsightId: string): Promise<MarketData | null> {
+async function get_ebay_market_data(cardsightId: string, roughPrice: number): Promise<MarketData | null> {
   // 'null' = base card only (no parallels), ungraded only
   const pricing = await cardsight_get<CardSightAI_PricingResponse>(`/pricing/${encodeURIComponent(cardsightId)}`, {
     parallel_id: 'null',
@@ -192,9 +192,14 @@ async function get_ebay_market_data(cardsightId: string): Promise<MarketData | n
     limit: String(SALES_LIMIT),
   });
 
-  // Newest first, so [0] is the latest sale
+  // Keep eBay sales within 10% of roughPrice, newest first
   const sales = pricing.raw.records
-    .filter((sale) => sale.source === 'ebay' && sale.date)
+    .filter((sale) =>
+      sale.source === 'ebay' &&
+      sale.date &&
+      sale.price >= roughPrice * 0.80 &&
+      sale.price <= roughPrice * 1.20
+    )
     .sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!))
     .slice(0, RECENT_SALES);
 
