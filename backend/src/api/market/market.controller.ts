@@ -50,17 +50,23 @@ export async function get_market_recommend(req: Request, res: Response): Promise
     return;
   }
 
-  // 2. Ask both marketplaces at the same time. allSettled waits for both and never throws,
-  //    so if one marketplace fails we can still recommend from the other
-  const [tcgResult, ebayResult] = await Promise.allSettled([
-    get_tcgPlayer_market_data_by_id_cached(tcgplayerId, printing),
-    get_ebay_market_data_cached({
-      cardsightId,
-      cardName: card_name,
-      game: game_name,
-      setName: typeof set_name === 'string' ? set_name : '',
-      cardNumber: typeof card_number === 'string' ? card_number : '',
-    }),
+  // 2. TCGplayer first. Its price is the roughPrice the eBay lookup compares sales to: only sales within 20% of it count,
+  //    so a different card's sales (same name and number, another set) are left out.
+  //    allSettled never throws, so if one marketplace fails we can still recommend from the other
+  const [tcgResult] = await Promise.allSettled([get_tcgPlayer_market_data_by_id_cached(tcgplayerId, printing)]);
+  const roughPrice = tcgResult.status === 'fulfilled' ? tcgResult.value?.marketPrice ?? null : null;
+
+  // Without a TCGplayer price there's nothing to compare eBay's sales to, so don't spend a CardSight request on it
+  const [ebayResult] = await Promise.allSettled([
+    roughPrice === null
+      ? Promise.resolve(null)
+      : get_ebay_market_data_cached({
+        cardsightId,
+        cardName: card_name,
+        game: game_name,
+        setName: typeof set_name === 'string' ? set_name : '',
+        cardNumber: typeof card_number === 'string' ? card_number : '',
+      }, roughPrice),
   ]);
 
   if (tcgResult.status === 'rejected' && ebayResult.status === 'rejected') {

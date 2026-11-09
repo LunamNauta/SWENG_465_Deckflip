@@ -118,14 +118,11 @@ async function find_cardsight_card_id(cardName: string, game: string, setName: s
 
   for (const search of searches) {
     const result = await cardsight_get<CardSightAI_CatalogResponse>('/catalog/cards', { ...search, take: '100' });
-      const inGame = result.cards.filter((card) => card.attributes?.some((attribute) => attribute.startsWith(prefix)));
-
-    // If we know the set, only cards from it count. Pikachu #27 is in several sets, and no eBay price beats the wrong card's
-    const candidates = setName ? inGame.filter((card) => set_matches(card, setName)) : inGame;
-    if (candidates.length === 0) continue; // Try the next search (name only), else no match
+    const inGame = result.cards.filter((card) => card.attributes?.some((attribute) => attribute.startsWith(prefix)));
+    if (inGame.length === 0) continue;
 
     // Best score wins. Ties keep CardSight's order
-    const best = candidates.reduce((top, card) =>
+    const best = inGame.reduce((top, card) =>
       match_score(card, cardName, setName, cardNumber) > match_score(top, cardName, setName, cardNumber) ? card : top
     );
     return best.id;
@@ -206,14 +203,6 @@ async function get_ebay_market_data(cardsightId: string, roughPrice: number): Pr
   return sales.length > 0 ? to_market_data(pricing, sales) : null;
 }
 
-// True if a CardSight card is from the set the Editor picked. The same comparison match_score uses:
-// equal after normalize_set, or one name inside the other ('Pikachu World Collection' in 'Pikachu World Collection Promos')
-function set_matches(card: CardSightAI_CatalogCard, setName: string): boolean {
-  if (!card.releaseName) return false; // CardSight doesn't say which set it's from, so we can't trust it
-  const wanted = normalize_set(setName);
-  const found = normalize_set(card.releaseName);
-  return wanted === found || (wanted !== '' && found !== '' && (wanted.includes(found) || found.includes(wanted)));
-}
 export {
   find_cardsight_card_id,
   get_ebay_market_data
