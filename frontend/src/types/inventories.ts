@@ -3,8 +3,11 @@ export type Status = 'Draft' | 'Listed' | 'Awaiting Shipment' | 'Sold'
 
 // What each row will show
 export interface InvCard {
-  id: string;
+  cardId: string;
   name: string;
+  setName: string;
+  cardNumber: string | null;
+  printing: string;
   image: string;
   game: Game;
   grade: string;
@@ -19,6 +22,9 @@ export interface Inventory {
     userId: number;
     cardId: number[];
     cardName: string[];
+    setName: string[];
+    cardNumber: string[] | null;
+    printing: string[];
     cardImage: string[];
     game: Game[];
     grade: string[];

@@ -48,7 +48,7 @@ export async function get_user_inventory(_req: Request, res: Response): Promise<
 
 // POST /api/inventory - Create the logged-in user's inventory. Body: { cards: number[] }. A user has one inventory
 export async function post_inventories(req: Request, res: Response): Promise<void> {
-    const { cardId, cardImage, cardName, game, grade, price, cardStatus, sites } = req.body;
+    const { cardId, cardName, setName, cardNumber, printing, cardImage, game, grade, price, cardStatus, sites } = req.body;
     const userId: number = res.locals.userId; // Set by requireAuth
 
     if (userId === undefined || typeof userId !== 'number') {
@@ -65,6 +65,18 @@ export async function post_inventories(req: Request, res: Response): Promise<voi
     }
     if (cardName === undefined || typeof cardName !== 'string') {
         res.status(400).json({ error: 'Bad Request: Missing or invalid card name.' });
+        return;
+    }
+    if (setName === undefined || typeof setName !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card set.' });
+        return;
+    }
+    if (cardNumber === undefined) {
+        res.status(400).json({ error: 'Bad Request: Invalid card number.' });
+        return;
+    }
+    if (printing === undefined || typeof printing !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Invalid card printing.' });
         return;
     }
     if (game === undefined || typeof game !== 'string') {
@@ -92,8 +104,11 @@ export async function post_inventories(req: Request, res: Response): Promise<voi
         const newInventory = await db_create_inventory(
             userId, 
             [cardId], 
-            [cardImage], 
             [cardName], 
+            [setName],
+            [printing],
+            [cardNumber],
+            [cardImage], 
             [game], 
             [grade], 
             [price], 
@@ -109,7 +124,7 @@ export async function post_inventories(req: Request, res: Response): Promise<voi
 
 // POST /inventory/me/add - Adds a card to the logged-in user's inventory
 export async function add_to_inventory(req: Request, res: Response): Promise<void> {
-    const { cardId, cardImage, cardName, game, grade, price, cardStatus, sites } = req.body;
+    const { cardId, cardName, setName, cardNumber, printing, cardImage, game, grade, price, cardStatus, sites } = req.body;
     const userId: number = res.locals.userId;
 
     if (userId === undefined || typeof userId !== 'number') {
@@ -117,19 +132,31 @@ export async function add_to_inventory(req: Request, res: Response): Promise<voi
         return;
     }
     if (cardId === undefined || typeof cardId !== 'number') {
-        res.status(400).json({ error: 'Bad Request: Missing or invalid card ID.' });
+        res.status(400).json({ error: 'Bad Request: Missing or invalid cards.' });
+        return;
+    }
+    if (cardImage === undefined || typeof cardImage !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card image url.' });
         return;
     }
     if (cardName === undefined || typeof cardName !== 'string') {
         res.status(400).json({ error: 'Bad Request: Missing or invalid card name.' });
         return;
     }
-    if (cardImage === undefined || typeof cardImage !== 'string') {
-        res.status(400).json({ error: 'Bad Request: Missing or invalid card image.' });
+    if (setName === undefined || typeof setName !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card set.' });
+        return;
+    }
+    if (cardNumber === undefined) {
+        res.status(400).json({ error: 'Bad Request: Invalid card number.' });
+        return;
+    }
+    if (printing === undefined || typeof printing !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Invalid card printing.' });
         return;
     }
     if (game === undefined || typeof game !== 'string') {
-        res.status(400).json({ error: 'Bad Request: Missing or invalid card game' });
+        res.status(400).json({ error: 'Bad Request: Missing or invalid trading card game.' });
         return;
     }
     if (grade === undefined || typeof grade !== 'string') {
@@ -153,8 +180,11 @@ export async function add_to_inventory(req: Request, res: Response): Promise<voi
         const updInventory = await db_add_card_to_inventory(
             userId, 
             cardId, 
-            cardImage, 
             cardName, 
+            setName,
+            cardNumber,
+            printing,
+            cardImage,
             game, 
             grade, 
             price, 
@@ -170,7 +200,7 @@ export async function add_to_inventory(req: Request, res: Response): Promise<voi
 
 // PUT /api/inventory/me - Updates the card data for a card in the inventory
 export async function update_inventory(req: Request, res: Response): Promise<void> {
-    const { cardId, cardImage, cardName, game, grade, price, cardStatus, sites } = req.body;
+    const { cardId, cardName, setName, cardNumber, printing, cardImage, game, grade, price, cardStatus, sites } = req.body;
     const userId: number = res.locals.userId;
 
     if (userId === undefined || typeof userId !== 'number') {
@@ -178,19 +208,31 @@ export async function update_inventory(req: Request, res: Response): Promise<voi
         return;
     }
     if (cardId === undefined || typeof cardId !== 'number') {
-        res.status(400).json({ error: 'Bad Request: Missing or invalid card ID.' });
+        res.status(400).json({ error: 'Bad Request: Missing or invalid cards.' });
+        return;
+    }
+    if (cardImage === undefined || typeof cardImage !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card image url.' });
         return;
     }
     if (cardName === undefined || typeof cardName !== 'string') {
         res.status(400).json({ error: 'Bad Request: Missing or invalid card name.' });
         return;
     }
-    if (cardImage === undefined || typeof cardImage !== 'string') {
-        res.status(400).json({ error: 'Bad Request: Missing or invalid card image.' });
+    if (setName === undefined || typeof setName !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Missing or invalid card set.' });
+        return;
+    }
+    if (cardNumber === undefined) {
+        res.status(400).json({ error: 'Bad Request: Invalid card number.' });
+        return;
+    }
+    if (printing === undefined || typeof printing !== 'string') {
+        res.status(400).json({ error: 'Bad Request: Invalid card printing.' });
         return;
     }
     if (game === undefined || typeof game !== 'string') {
-        res.status(400).json({ error: 'Bad Request: Missing or invalid card game' });
+        res.status(400).json({ error: 'Bad Request: Missing or invalid trading card game.' });
         return;
     }
     if (grade === undefined || typeof grade !== 'string') {
@@ -214,8 +256,11 @@ export async function update_inventory(req: Request, res: Response): Promise<voi
         const updInventory = await db_update_card(
             userId, 
             cardId, 
-            cardImage, 
             cardName, 
+            setName,
+            cardNumber,
+            printing,
+            cardImage,
             game, 
             grade, 
             price, 
