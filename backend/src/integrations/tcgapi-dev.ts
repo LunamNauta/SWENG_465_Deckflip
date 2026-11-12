@@ -372,6 +372,63 @@ function rows_for_printing(rows: TcgapiHistoryRow[], printing: string): TcgapiHi
   return priced.filter((row) => row.printing === best);
 }
 
+// One card from GET /v1/prices/top-movers. price_change is the percent move for the period we asked for.
+export interface TcgapiTopMover {
+  tcgplayerId: number;
+  name: string;
+  setName: string;
+  imageUrl: string | null;
+  printing: string;
+  gameSlug: string;
+  marketPrice: number;
+  changePercent: number;
+}
+
+type TcgapiTopMoverRow = {
+  tcgplayer_id?: number;
+  name?: string;
+  set_name?: string;
+  image_url?: string | null;
+  printing?: string;
+  product_type?: string;
+  game_slug?: string;
+  market_price?: number;
+  price_change?: number | null;
+};
+
+// Biggest TCGplayer gainers or losers over the last 7 days. One request.
+// https://tcgapi.dev/api/prices/ — GET /v1/prices/top-movers?period=7d
+export async function fetch_top_movers(game: 'pokemon' | 'magic', direction: 'up' | 'down'): Promise<TcgapiTopMover[]> {
+  const params = new URLSearchParams({
+    game,
+    direction,
+    period: '7d',
+    type: 'Cards',
+    limit: '20',
+  });
+  const body = await tcgapi_get<{ data: TcgapiTopMoverRow[] }>(`/prices/top-movers?${params}`);
+  const rows = Array.isArray(body?.data) ? body.data : [];
+  const movers: TcgapiTopMover[] = [];
+  for (const row of rows) {
+    if (row.product_type && row.product_type !== 'Cards') continue;
+    if (row.game_slug !== game) continue;
+    if (typeof row.tcgplayer_id !== 'number' || typeof row.market_price !== 'number') continue;
+    if (typeof row.price_change !== 'number' || row.name == null || row.set_name == null) continue;
+    if (/\b(pack|booster|box|bundle|case|tin)\b/i.test(row.name)) continue;
+    movers.push({
+      tcgplayerId: row.tcgplayer_id,
+      name: row.name,
+      setName: row.set_name,
+      imageUrl: row.image_url ?? null,
+      printing: row.printing || 'Normal',
+      gameSlug: row.game_slug,
+      marketPrice: row.market_price,
+      changePercent: row.price_change,
+    });
+  }
+  return movers;
+}
+
 // Ask TCGAPI for this card's recent daily prices. Pass tcgapiId when we already know it so this is one request.
 // https://tcgapi.dev/api/cards/ — GET /v1/cards/:id/history?range=month
 export async function fetch_price_history(

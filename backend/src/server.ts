@@ -65,7 +65,7 @@ register_users_api(app);        // /api/users/*        accounts and sign in
 register_cards_api(app);        // /api/cards/*        Editor's card search
 register_drafts_api(app);       // /api/drafts/*       saved cards
 register_inventories_api(app);  // /api/inventory/*    owned cards
-register_market_api(app);       // /api/market/*       TCGplayer and eBay prices, price trends
+register_market_api(app);       // /api/market/*       TCGplayer and eBay prices, price trends, public movers
 register_analytics_api(app);    // /api/analytics/*    Analytics screen totals
 register_stripe_api(app);       // /api/stripe/*       checkout and invoices (webhook is above)
 register_scanner_api(app);      // /api/external/cardsight-identify-card   card scanning

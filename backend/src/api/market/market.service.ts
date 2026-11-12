@@ -10,9 +10,12 @@
 
 import { find_cardsight_card_id, get_ebay_market_data } from '../../integrations/cardsight/ebay.ts';
 import type { MarketData } from '../../core/market-data.ts';
-import { get_tcgPlayer_market_data_by_id, type PricePoint } from '../../integrations/tcgapi-dev.ts';
+import { logger } from '../../core/logger.ts';
+import { fetch_top_movers, get_tcgPlayer_market_data_by_id, TcgapiError, type PricePoint } from '../../integrations/tcgapi-dev.ts';
 import { db_get_cached, db_save_cached } from './market.repo.ts';
 import type { CachedResult } from './market.repo.ts';
+
+const log = logger('market');
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -155,4 +158,84 @@ export function top_movers(cards: OwnedCardHistory[], limit = 3): CardMover[] {
     });
   }
   return movers.sort((a, b) => Math.abs(b.change) - Math.abs(a.change)).slice(0, limit);
+}
+
+// A card on the public sign-in page. change is the percent move over the last 7 days; dollars is that same move in USD.
+export interface PublicMover {
+  tcgplayerId: number;
+  name: string;
+  setName: string;
+  imageUrl: string | null;
+  printing: string;
+  price: number;
+  change: number;
+  dollars: number;
+}
+
+const PUBLIC_MOVERS_KEY = 'tcgplayer:public-movers:v5';
+
+// Last week's price, turned into the dollar change. price_change is a percent, so +100% on $10 is +$5.
+function dollars_moved(price: number, changePercent: number): number | null {
+  if (changePercent <= -100) return null;
+  const previous = price / (1 + changePercent / 100);
+  return Math.round((price - previous) * 100) / 100;
+}
+
+// The cards whose TCGplayer market price moved the most money in the last 7 days.
+// Four TCGAPI requests (Pokemon and Magic, gainers and losers), then the list is saved for a day.
+export async function load_public_movers(): Promise<PublicMover[]> {
+  const saved = await db_get_cached<PublicMover[]>(PUBLIC_MOVERS_KEY);
+  if (is_fresh(saved, PRICE_MAX_AGE_MS) && saved.data && saved.data.length > 0) return saved.data;
+
+  const asks: { game: 'pokemon' | 'magic'; direction: 'up' | 'down' }[] = [
+    { game: 'pokemon', direction: 'up' },
+    { game: 'pokemon', direction: 'down' },
+    { game: 'magic', direction: 'up' },
+    { game: 'magic', direction: 'down' },
+  ];
+  let failed = false;
+  let rateLimited = false;
+  const batches = await Promise.all(asks.map(async (ask) => {
+    try {
+      return await fetch_top_movers(ask.game, ask.direction);
+    }
+    catch (err) {
+      failed = true;
+      if (err instanceof TcgapiError && err.status === 429) rateLimited = true;
+      log.warn(`Top movers failed for ${ask.game} ${ask.direction}`, err);
+      return [];
+    }
+  }));
+
+  const seen = new Set<string>();
+  const movers: PublicMover[] = [];
+  for (const row of batches.flat()) {
+    const key = `${row.tcgplayerId}:${row.printing}`;
+    if (seen.has(key)) continue;
+    const dollars = dollars_moved(row.marketPrice, row.changePercent);
+    if (dollars === null || dollars === 0) continue;
+    seen.add(key);
+    movers.push({
+      tcgplayerId: row.tcgplayerId,
+      name: row.name,
+      setName: row.setName,
+      imageUrl: row.imageUrl,
+      printing: row.printing,
+      price: row.marketPrice,
+      change: Math.round(row.changePercent * 10) / 10,
+      dollars,
+    });
+  }
+
+  movers.sort((a, b) => Math.abs(b.dollars) - Math.abs(a.dollars));
+  const ranked = movers.slice(0, 12);
+  if (ranked.length > 0) {
+    if (!failed) await db_save_cached(PUBLIC_MOVERS_KEY, ranked);
+    return ranked;
+  }
+
+  if (saved?.data && saved.data.length > 0) return saved.data;
+  if (rateLimited) throw new TcgapiError(429, 'Public mover history is rate limited.');
+  if (failed) throw new Error('Could not load public movers.');
+  return [];
 }

@@ -691,6 +691,37 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/market/movers:
+    get:
+      operationId: getPublicMovers
+      summary: Weekly TCGplayer moves for the sign-in page
+      description: >
+        *Uses API quota.* Pokemon and Magic cards with the largest TCGplayer dollar move over the last 7 days,
+        gainers and losers together. Public, so the sign-in page can show it before anyone logs in.
+        Four TCGAPI requests (GET /v1/prices/top-movers), then the ranked list is saved for a day.
+      tags:
+        - Market
+      security: []
+      responses:
+        '200':
+          description: Cards with a weekly price, largest swing first. Empty when the catalog has none of the watched names.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicMovers'
+        '429':
+          description: TCGAPI's daily limit is used up, and there is no saved list to show.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: TCGAPI failed, and there is no saved list to show.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/market/trends:
     get:
       operationId: getPriceTrends
@@ -1462,6 +1493,46 @@ components:
         value:
           type: number
           example: 412.5
+    PublicMover:
+      type: object
+      required: [tcgplayerId, name, setName, imageUrl, printing, price, change, dollars]
+      properties:
+        tcgplayerId:
+          type: integer
+          example: 42382
+        name:
+          type: string
+          example: Charizard
+        setName:
+          type: string
+          example: Obsidian Flames
+        imageUrl:
+          type: string
+          nullable: true
+          example: https://product-images.tcgplayer.com/fit-in/400x400/42382.jpg
+        printing:
+          type: string
+          example: Holofoil
+        price:
+          type: number
+          description: USD, the latest TCGplayer market price
+          example: 42.5
+        change:
+          type: number
+          description: Percent change over the last 7 days
+          example: 6.2
+        dollars:
+          type: number
+          description: USD change over the last 7 days. Negative means the card fell.
+          example: 2.48
+    PublicMovers:
+      type: object
+      required: [movers]
+      properties:
+        movers:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicMover'
     CardMover:
       type: object
       required: [id, name, setName, price, change]
