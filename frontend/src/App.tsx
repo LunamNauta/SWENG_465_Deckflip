@@ -11,6 +11,7 @@ import { Overview } from './screens/Overview/Overview';
 // import { Integrations } from './screens/Integrations/Integrations';
 import { Analytics } from './screens/Analytics/Analytics';
 import { Inventory } from './screens/Inventory/Inventory';
+import { Search } from './screens/Search/Search';
 import { InventoryCard } from './screens/Inventory/InventoryCard';
 import { Drafts } from './screens/Drafts/Drafts';
 import { Scanner } from './screens/Scanner/Scanner';
@@ -37,6 +38,7 @@ export function App() {
               {/* <Route path="/integrations" element={<Integrations />} /> */}
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/inventory" element={<Inventory />} />
+              <Route path="/search" element={<Search />} />
               <Route path="/inventory/:draftId" element={<InventoryCard />} />
               <Route path="/drafts" element={<Drafts />} />
               <Route path="/scanner" element={<Scanner />} />

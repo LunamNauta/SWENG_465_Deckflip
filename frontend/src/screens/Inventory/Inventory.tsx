@@ -33,7 +33,10 @@ export function Inventory() {
     let cancelled = false;
     apiRequest<Draft[]>('/api/drafts/getUserDrafts')
       .then((data) => {
-        if (!cancelled) setDrafts(data);
+        if (!cancelled) {
+          setDrafts(data);
+          setLoadError(null);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) setLoadError(errorMessage(err));

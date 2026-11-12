@@ -16,6 +16,7 @@ const NAV: NavItem[] = [
   // { path: '/integrations', label: 'Integrations', icon: '/assets/icon-integrations.svg' },
   { path: '/analytics', label: 'Analytics', icon: '/assets/icon-analytics.svg' },
   { path: '/inventory', label: 'Inventory', icon: '/assets/icon-inventory.svg' },
+  { path: '/search', label: 'Search', icon: '/assets/search.svg' },
   { path: '/drafts', label: 'Drafts', icon: '/assets/icon-drafts.svg' },
   { path: '/scanner', label: 'Scanner', icon: '/assets/icon-scanner.svg', also: ['/editor', '/pricing', '/publisher'] },
 ];
