@@ -87,8 +87,9 @@ export function Inventory() {
     const matchesGrade = grade === 'All conditions'
       || (grade === 'Graded' && graded)
       || (grade === 'Raw' && !graded);
-    return matchesQuery && matchesGame && matchesGrade;
-  }), [inv, query, game, grade]);
+    const matchesStatus = status === 'Any status' || card.status === status;
+    return matchesQuery && matchesGame && matchesGrade && matchesStatus;
+  }), [inv, query, game, grade, status]);
 
   return (
     <>
@@ -127,6 +128,15 @@ export function Inventory() {
               <option>All games</option>
               <option value="Magic">Magic: The Gathering</option>
               <option value="Pokemon">Pokémon</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="filter-status">Status</label>
+            <select id="filter-status" value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)}>
+              <option>Any status</option>
+              <option>Draft</option>
+              <option>Listed</option>
+              <option>Sold</option>
             </select>
           </div>
         </div>

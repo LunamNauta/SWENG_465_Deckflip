@@ -163,7 +163,7 @@ function inventoryCard(card: DraftInput, picked: CardVersion) {
     game: card.game,
     grade: graded ? `${card.gradingAuthority} ${card.grade}`.trim() : card.condition,
     price: null,
-    cardStatus: 'draft',
+    cardStatus: 'Draft',
     sites: [] as string[],
   };
 }

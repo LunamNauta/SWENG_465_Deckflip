@@ -1,5 +1,5 @@
 export type Game = 'Pokemon' | 'Magic';
-export type Status = 'Draft' | 'Listed' | 'Awaiting Shipment' | 'Sold'
+export type Status = 'Draft' | 'Listed' | 'Sold'
 
 // What each row will show
 export interface InvCard {
