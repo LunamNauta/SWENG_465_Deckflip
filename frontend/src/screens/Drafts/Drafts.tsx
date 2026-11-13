@@ -30,6 +30,14 @@ export function Drafts() {
 
     try {
       await apiRequest(`/api/drafts/deleteDraft/${draft.id}`, 'DELETE');
+
+      await apiRequest(
+        '/api/inventory/remove', 
+        'PUT', 
+        { 'Content-Type': 'application/json' }, 
+        { cardId: draft.tcgplayerId }
+      );
+
       setDrafts((items) => items.filter((item) => item.id !== draft.id));
       toast('Draft deleted.');
     }

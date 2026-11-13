@@ -1,5 +1,6 @@
 // Editor screen: the form for a card's details. The card is picked from TCGplayer's catalog by name, set and number,
-// filled in any order: each field only suggests what fits the others. Then it's saved as a draft or sent to Pricing
+// filled in any order: each field only suggests what fits the others. Then it's saved as a draft (and into the user's
+// inventory) or sent to Pricing
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
@@ -145,6 +146,26 @@ async function matchScan(scan: ScannedCard, game: Game): Promise<ScanMatch> {
 // TCGplayer's 400px wide image instead of the 200px one, so the preview isn't blurry
 function largeImage(imageUrl: string): string {
   return imageUrl.replace('_200w.', '_400w.');
+}
+
+// What the inventory stores for the picked card. It has no columns for condition, language or certificate number, so
+// 'grade' holds the grading company and grade, or the condition for a raw card (the same text the preview shows).
+// Price and sites are empty until the card is priced and listed
+function inventoryCard(card: DraftInput, picked: CardVersion) {
+  const graded = card.gradingAuthority !== 'None';
+  return {
+    cardId: picked.tcgplayerId,
+    cardName: card.cardName,
+    setName: card.setName,
+    cardNumber: card.cardNumber,
+    printing: card.printing,
+    cardImage: picked.imageUrl ? largeImage(picked.imageUrl) : '',
+    game: card.game,
+    grade: graded ? `${card.gradingAuthority} ${card.grade}`.trim() : card.condition,
+    price: null,
+    cardStatus: 'draft',
+    sites: [] as string[],
+  };
 }
 
 //-------
@@ -304,14 +325,27 @@ export function Editor() {
   // What gets saved and priced. CardSight's id is only kept while the picked card is the scanned one
   const cardToSend: DraftInput = { ...card, cardsightId: scan && matchesScan(card, scan) ? scan.cardsightId : null };
 
-  // Send the card to the backend to save it as a draft
+  // Save the card as a draft, then add it to the user's inventory. The backend creates the inventory if there isn't one yet
   async function save(event: FormEvent) {
     event.preventDefault();
+    if (picked === null) return; // The button is disabled until a card is picked, so this is only for TypeScript
     setSaving(true);
 
     try {
-      await apiRequest('/api/drafts/addDraft', 'POST', { 'Content-Type': 'application/json' }, cardToSend);
-      toast('Draft saved.');
+      const headers = { 'Content-Type': 'application/json' };
+      await apiRequest('/api/drafts/addDraft', 'POST', headers, cardToSend);
+
+      // The draft is saved by now, so the form is done either way. A failed inventory save is only reported,
+      // because staying here and saving again would make a second draft
+      let message = 'Draft saved and added to your inventory.';
+      try {
+        await apiRequest('/api/inventory/add', 'PUT', headers, inventoryCard(card, picked));
+      }
+      catch (err) {
+        message = `Draft saved, but it couldn't be added to your inventory: ${errorMessage(err)}`;
+      }
+
+      toast(message);
       setCard(EMPTY_CARD);
       setPicked(null);
       navigate('/drafts');

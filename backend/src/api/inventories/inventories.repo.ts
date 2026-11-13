@@ -19,9 +19,14 @@ export interface Inventory {
     sites: string[][];
 }
 
+// Each card's crosslisted sites are stored as one JSON text, e.g. '["eBay","TCGplayer"]', so every column is a flat array.
+// Postgres can't append to or slice a 2-D array, and its rows can't differ in length ('{}' next to '{"eBay"}')
+const sites_to_text = (sites: string[]): string => JSON.stringify(sites);
+const read_sites = (row: Inventory): Inventory => ({ ...row, sites: (row.sites as unknown as string[]).map((text) => JSON.parse(text) as string[]) });
+
 // Every user's inventory, newest first
 export async function db_get_inventories(): Promise<Inventory[]> {
-    return await query<Inventory>('SELECT id, user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites FROM inventories ORDER BY id DESC'); 
+    return (await query<Inventory>('SELECT id, user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites FROM inventories ORDER BY id DESC')).map(read_sites);
   }
 
 // One user's inventory, or null if they don't have one yet
@@ -30,29 +35,29 @@ export async function db_get_inventory_by_user_id(userId: number): Promise<Inven
         'SELECT id, user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites FROM inventories WHERE user_id = $1',
         [userId]
       );
-    return rows[0] ?? null;
+    return rows[0] ? read_sites(rows[0]) : null;
 }
 
 // Create a user's inventory and return the saved row
-export async function db_create_inventory(user_id: number, card_id: number[], card_name: string[], set_name: string[], card_number: string[], printing: string[], card_image: string[], game: string[], grade: string[], price: number[], card_status: string[], sites: string[][]) {
+export async function db_create_inventory(user_id: number, card_id: number[], card_name: string[], set_name: string[], card_number: string[], printing: string[], card_image: string[], game: string[], grade: string[], price: (number | null)[], card_status: string[], sites: string[][]) {
     const rows = await query<Inventory>(
         'INSERT INTO inventories (user_id, card_id, card_name, set_name, card_number, printing, card_image, game, grade, price, card_status, sites) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites',
-        [user_id, card_id, card_name, set_name, card_number, printing, card_image,  game, grade, price, card_status, sites]
+        [user_id, card_id, card_name, set_name, card_number, printing, card_image,  game, grade, price, card_status, sites.map(sites_to_text)]
     );
-    return rows[0]!;
+    return read_sites(rows[0]!);
 }
 
 // Add a card id to the end of the user's cards. Null if the user has no inventory
-export async function db_add_card_to_inventory(user_id: number, card_id: number, card_name: string, set_name: string, card_number: string, printing: string, card_image: string, game: string, grade: string, price: number, card_status: string, sites: string[]) {
+export async function db_add_card_to_inventory(user_id: number, card_id: number, card_name: string, set_name: string, card_number: string, printing: string, card_image: string, game: string, grade: string, price: number | null, card_status: string, sites: string[]) {
     const rows = await query<Inventory>(
         'UPDATE inventories SET card_id = array_append(card_id, $2), card_name = array_append(card_name, $3), set_name = array_append(set_name, $4), card_number = array_append(card_number, $5), printing = array_append(printing, $6), card_image = array_append(card_image, $7),  game = array_append(game, $8), grade = array_append(grade, $9), price = array_append(price, $10), card_status = array_append(card_status, $11), sites = array_append(sites, $12) WHERE user_id = $1 RETURNING user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites',
-        [user_id, card_id, card_name, set_name, card_number, printing, card_image,  game, grade, price, card_status, sites]
+        [user_id, card_id, card_name, set_name, card_number, printing, card_image,  game, grade, price, card_status, sites_to_text(sites)]
       );
-    return rows[0] ?? null;
+    return rows[0] ? read_sites(rows[0]) : null;
 }
 
 // Updates a card in case of any changes (such as going from a draft to a listing). Null if the card does not exist
-export async function db_update_card(user_id: number, card_id: number, card_name: string, set_name: string, card_number: string, printing: string, card_image: string, game: string, grade: string, price: number, card_status: string, sites: string[]) {
+export async function db_update_card(user_id: number, card_id: number, card_name: string, set_name: string, card_number: string, printing: string, card_image: string, game: string, grade: string, price: number | null, card_status: string, sites: string[]) {
     const rows = await query<Inventory>(
         `WITH target AS (
             SELECT user_id, array_position(card_id, $2) as pos
@@ -74,9 +79,9 @@ export async function db_update_card(user_id: number, card_id: number, card_name
         FROM target t
         WHERE i.user_id = t.user_id AND t.pos IS NOT NULL
         RETURNING user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites`,
-        [user_id, card_id, card_name, set_name, card_number, printing, card_image, game, grade, price, card_status, sites]
+        [user_id, card_id, card_name, set_name, card_number, printing, card_image, game, grade, price, card_status, sites_to_text(sites)]
       );
-    return rows[0] ?? null;
+    return rows[0] ? read_sites(rows[0]) : null;
 }
 
 // Remove every copy of a card id from the user's cards. Null if the user has no inventory
@@ -118,5 +123,5 @@ export async function db_rmv_card_from_inventory(user_id: number, rem_card_id: n
             sites`,
         [user_id, rem_card_id]
     );
-    return rows[0] ?? null;
-}
+    return rows[0] ? read_sites(rows[0]) : null;
+}

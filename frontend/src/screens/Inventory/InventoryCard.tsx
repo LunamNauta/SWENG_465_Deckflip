@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { formatMove, last7Days, shortDate, TrendLine } from '../../components/TrendChart';
-import type { Draft, Game } from '../../types/drafts';
+import type { Game, InvCard, Inventory } from '../../types/inventories';
 import type { CardPriceTrend, MarketData } from '../../types/market';
 import { errorMessage } from '../../util/errorHelpers';
 import { money } from '../../util/formatHelpers';
@@ -16,11 +16,12 @@ const GAME_LABEL: Record<Game, string> = {
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 
 export function InventoryCard() {
-  const { draftId } = useParams();
+  // The Inventory screen links here with the card's TCGplayer id (/inventory/:id), not a draft id
+  const routeParams = useParams();
   const navigate = useNavigate();
-  const id = Number(draftId);
+  const id = Number(routeParams.cardId ?? routeParams.draftId);
 
-  const [card, setCard] = useState<Draft | null>(null);
+  const [card, setCard] = useState<InvCard | null>(null);
   const [trends, setTrends] = useState<CardPriceTrend | null>(null);
   const [tcgplayer, setTcgplayer] = useState<MarketData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,25 +42,34 @@ export function InventoryCard() {
     setLevelsError(null);
     setTcgplayer(null);
 
-    apiRequest<Draft[]>('/api/drafts/getUserDrafts')
-      .then(async (drafts) => {
-        const found = drafts.find((draft) => draft.id === id) ?? null;
+    // One inventory row per user, holding a parallel array per field, so card i is index i of each array
+    apiRequest<Inventory>('/api/inventory/me')
+      .then(async (inventory) => {
         if (cancelled) return;
-        if (!found) {
+        // If the same card was added twice, this is the first copy
+        const i = inventory?.cardId?.findIndex((cardId) => Number(cardId) === id) ?? -1;
+        if (!inventory || i === -1) {
           setError('That card is not in your inventory.');
           return;
         }
+        const found: InvCard = {
+          cardId: String(inventory.cardId[i]),
+          name: inventory.cardName?.[i] ?? '',
+          setName: inventory.setName?.[i] ?? '',
+          cardNumber: inventory.cardNumber?.[i] ?? '',
+          printing: inventory.printing?.[i] ?? '',
+          image: inventory.cardImage?.[i] ?? '',
+          game: (inventory.game?.[i] as Game) ?? 'Pokemon',
+          grade: inventory.grade?.[i] ?? '',
+          value: inventory.value?.[i] ?? 0,
+          status: inventory.status?.[i] as InvCard['status'],
+          sites: inventory.sites?.[i] ?? [],
+        };
         setCard(found);
-
-        if (found.tcgplayerId == null) {
-          setLevelsError('This card was saved without a TCGplayer id, so current listing prices are unavailable.');
-          setError('This card was saved without a TCGplayer id, so there is no price history for it.');
-          return;
-        }
 
         const tcgParams = new URLSearchParams({
           marketplace: 'tcgplayer',
-          tcgplayer_id: String(found.tcgplayerId),
+          tcgplayer_id: String(id),
           printing: found.printing,
         });
         setLevelsLoading(true);
@@ -75,12 +85,15 @@ export function InventoryCard() {
           });
 
 
-        const params = new URLSearchParams({ tcgplayerId: String(found.tcgplayerId) });
+        const params = new URLSearchParams({ tcgplayerId: String(id) });
         const data = await apiRequest<CardPriceTrend>(`/api/market/trends?${params}`);
         if (!cancelled) setTrends(data);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err));
+        if (cancelled) return;
+        // The backend answers 404 "You have no inventory yet" for a user who hasn't saved a card
+        const message = errorMessage(err);
+        setError(message.toLowerCase().includes('no inventory yet') ? 'That card is not in your inventory.' : message);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -111,12 +124,12 @@ export function InventoryCard() {
         {card ? (
           <img
             className="detail-art"
-            src={card.imageUrl ?? tcgplayer?.card.imageUrl ?? PLACEHOLDER_IMAGE}
-            alt={`${card.cardName} card`}
+            src={card.image || tcgplayer?.card.imageUrl || PLACEHOLDER_IMAGE}
+            alt={`${card.name} card`}
           />
         ) : null}
         <div className="detail-title">
-          <h1>{card?.cardName ?? (loading ? 'Loading…' : 'Card')}</h1>
+          <h1>{card?.name ?? (loading ? 'Loading…' : 'Card')}</h1>
           {card ? (
             <p>
               {GAME_LABEL[card.game]} · {card.setName}
