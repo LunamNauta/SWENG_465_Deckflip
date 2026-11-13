@@ -78,7 +78,7 @@ export async function db_update_card(user_id: number, card_id: number, card_name
             sites[t.pos] = $12
         FROM target t
         WHERE i.user_id = t.user_id AND t.pos IS NOT NULL
-        RETURNING user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites`,
+        RETURNING i.user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites`,
         [user_id, card_id, card_name, set_name, card_number, printing, card_image, game, grade, price, card_status, sites_to_text(sites)]
       );
     return rows[0] ? read_sites(rows[0]) : null;
@@ -109,7 +109,7 @@ export async function db_rmv_card_from_inventory(user_id: number, rem_card_id: n
         WHERE i.user_id = t.user_id AND t.pos IS NOT NULL
         RETURNING 
             id, 
-            user_id AS "userId", 
+            i.user_id AS "userId", 
             card_id AS "cardId", 
             card_name AS "cardName", 
             set_name AS "setName",
