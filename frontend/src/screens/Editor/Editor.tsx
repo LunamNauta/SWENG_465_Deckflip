@@ -151,7 +151,7 @@ function largeImage(imageUrl: string): string {
 
 // What the inventory stores for the picked card. It has no columns for condition, language or certificate number, so
 // 'grade' holds the grading company and grade, or the condition for a raw card (the same text the preview shows).
-// Price and sites are empty until the card is priced and listed
+// Price and sites are empty until the card is priced and published
 function inventoryCard(card: DraftInput, picked: CardVersion) {
   const graded = card.gradingAuthority !== 'None';
   return {

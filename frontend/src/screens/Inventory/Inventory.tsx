@@ -135,7 +135,7 @@ export function Inventory() {
             <select id="filter-status" value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)}>
               <option>Any status</option>
               <option>Draft</option>
-              <option>Listed</option>
+              <option>Published</option>
               <option>Sold</option>
             </select>
           </div>

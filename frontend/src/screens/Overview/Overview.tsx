@@ -79,16 +79,16 @@ export function Overview() {
     <>
       <PageHeader
         title="Overview"
-        subtitle="The cards you have published and where they are listed."
+        subtitle="The cards you have published and the marketplaces they are on."
       />
       <div className="kpi-row">
         <article className="card kpi">
           <div className="kpi-label">Published Cards <img className="kpi-dot" src="/assets/dot-active.svg" alt="" width={8} height={8} /></div>
-          <strong>{cards.length} Listed</strong>
+          <strong>{cards.length} Published</strong>
           <span>Across {stats.storefronts} storefront{stats.storefronts === 1 ? '' : 's'}</span>
         </article>
         <article className="card kpi">
-          <div className="kpi-label">Total Listed Value <img className="kpi-dot" src="/assets/dot-sales.svg" alt="" width={8} height={8} /></div>
+          <div className="kpi-label">Total Published Value <img className="kpi-dot" src="/assets/dot-sales.svg" alt="" width={8} height={8} /></div>
           <strong>{money(stats.totalValue)}</strong>
           <span>Combined value of published cards</span>
         </article>
@@ -111,7 +111,7 @@ export function Overview() {
         ) : null}
         {cards.length > 0 ? (
           <div className="table-head orders-grid">
-            <span>CARD / CARD ID</span><span>SET</span><span>LISTED ON</span><span className="right">PRICE</span><span>STATUS</span><span>CONDITION</span><span className="right">ACTIONS</span>
+            <span>CARD / CARD ID</span><span>SET</span><span>PUBLISHED ON</span><span className="right">PRICE</span><span>STATUS</span><span>CONDITION</span><span className="right">ACTIONS</span>
           </div>
         ) : null}
         {cards.map((card, index) => (

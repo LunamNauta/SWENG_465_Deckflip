@@ -20,7 +20,7 @@ CREATE TABLE refresh_tokens (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- A card the user entered in the Editor. Every card starts as a draft, then can be listed for sale.
+-- A card the user entered in the Editor. Every card starts as a draft, then can be published.
 -- Columns match the Editor form (DraftInput in frontend/src/types/drafts.ts). The card itself (name, set, number, image)
 -- is copied from existing_cards when the draft is saved.
 CREATE TABLE drafts (

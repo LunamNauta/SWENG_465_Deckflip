@@ -1,4 +1,4 @@
-// Drafts: cards a user entered in the Editor, saved before they're listed for sale.
+// Drafts: cards a user entered in the Editor, saved before they're published.
 // Data flow: Editor.tsx (DraftInput) -> POST /api/drafts/addDraft -> here -> drafts.repo.ts -> drafts table
 //            drafts table -> here (to_draft_response, snake_case -> camelCase) -> Drafts.tsx (Draft)
 // Shapes: DraftInput and Draft in frontend/src/types/drafts.ts
