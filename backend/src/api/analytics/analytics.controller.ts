@@ -1,6 +1,6 @@
-// Analytics screen totals: how many cards the user has saved, and sales volume (0 until sales are stored)
+// Analytics screen totals: how many cards the user has published, and sales volume (0 until sales are stored)
 import type { Request, Response } from 'express';
-import { db_count_drafts } from '../drafts/drafts.repo.ts';
+import { db_count_published } from '../inventories/inventories.repo.ts';
 import { logger } from '../../core/logger.ts';
 
 const log = logger('analytics');
@@ -12,9 +12,9 @@ export async function get_analytics_summary(_req: Request, res: Response): Promi
   const userId: number = res.locals.userId;
 
   try {
-    // Saved cards are the user's listings. The listings table is only filled by debug SQL,
-    // and publishing does not write to it yet.
-    const activeListings = await db_count_drafts(userId);
+    // Published cards are the user's active listings, the same cards the Overview shows.
+    // (The listings table is only filled by debug SQL, so it isn't used.)
+    const activeListings = await db_count_published(userId);
 
     // Orders in the database are shared debug rows with no owner, so they are not this user's sales.
     // Completed payouts will be summed here once a sale is stored for the user.

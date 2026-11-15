@@ -11,6 +11,11 @@ export function Fulfillment() {
         title="Fulfillment & Shipping"
         subtitle="Generate physical packaging labels and trigger instant worldwide inventory auto-delisting."
       />
+      {/* Everything below is sample data. Say so up front, so it's seen as planned work, not a feature that doesn't work */}
+      <div className="preview-banner">
+        <span className="pill pill-amber">Preview</span>
+        <p>This screen shows sample data. Live shipping rates from USPS, UPS and FedEx, plus nearby drop-off locations, are coming next.</p>
+      </div>
       <div className="ship">
         <section className="panel">
           <h2>Active Shipment Verification</h2>

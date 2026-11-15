@@ -79,7 +79,7 @@ export function Analytics() {
         <article className="card kpi">
           <div className="kpi-label">Total active listings</div>
           <strong>{summary ? summary.activeListings : '—'}</strong>
-          <span className="pill pill-cyan">{summaryError ?? (summary ? 'Saved cards' : 'Loading…')}</span>
+          <span className="pill pill-cyan">{summaryError ?? (summary ? 'Published cards' : 'Loading…')}</span>
         </article>
         <article className="card kpi">
           <div className="kpi-label">Sales volume</div>

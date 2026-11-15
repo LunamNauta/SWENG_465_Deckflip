@@ -819,6 +819,19 @@ label.field {
 .identity strong { display: block; font-size: 14px; }
 .identity span { color: var(--muted); font-size: 11px; }
 
+/* A note above a screen that still shows sample data (Fulfillment) */
+.preview-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border: 1px solid var(--amber);
+  border-radius: 12px;
+  background: rgba(251, 191, 36, 0.06);
+}
+.preview-banner p { margin: 0; font-size: 13px; }
+
 /* Pricing: the card being priced, large, with its details stacked beside it */
 .pricing-card { display: flex; gap: 18px; align-items: flex-start; background: var(--inset); border-radius: 12px; padding: 14px; }
 .pricing-card-art {

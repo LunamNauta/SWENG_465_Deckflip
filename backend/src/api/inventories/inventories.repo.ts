@@ -29,6 +29,18 @@ export async function db_get_inventories(): Promise<Inventory[]> {
     return (await query<Inventory>('SELECT id, user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites FROM inventories ORDER BY id DESC')).map(read_sites);
   }
 
+// How many of the user's cards are published. Each card's status is one element of card_status, so unnest it to count.
+// 0 when the user has no inventory yet
+export async function db_count_published(userId: number): Promise<number> {
+    const rows = await query<{ count: number }>(
+        `SELECT COUNT(*)::int AS count
+        FROM inventories i CROSS JOIN LATERAL unnest(i.card_status) AS s(status)
+        WHERE i.user_id = $1 AND lower(s.status) = 'published'`,
+        [userId]
+    );
+    return rows[0]?.count ?? 0;
+}
+
 // One user's inventory, or null if they don't have one yet
 export async function db_get_inventory_by_user_id(userId: number): Promise<Inventory | null> {
     const rows = await query<Inventory>(
