@@ -499,32 +499,63 @@ img { display: block; }
 .trend-chart { width: 100%; height: 280px; display: block; }
 /* Analytics: fill the card's whole width from the left edge. At a fixed 280px height a wide card shrank the chart into the middle */
 .analytics-chart .trend-chart { height: auto; aspect-ratio: 640 / 260; }
-.detail-chart .trend-chart { height: 420px; }
+/* Card detail: same as Analytics, fill the card's width instead of a fixed height centered in the card */
+.detail-chart .trend-chart { height: auto; aspect-ratio: 640 / 260; }
 .trend-empty { margin: 0; color: var(--muted); font-size: 13px; }
 .trend-change.down { color: var(--rose); }
 
 .detail-nav { margin-bottom: 16px; }
-.detail-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 20px;
-  margin-bottom: 20px;
-}
+
+/* Card detail: the card, its price and the key numbers together at the top */
+.detail-hero { display: flex; gap: 28px; padding: 24px; margin-bottom: 20px; align-items: flex-start; }
 .detail-art {
-  width: 120px;
-  height: 168px;
+  width: 200px;
+  height: 280px;
   object-fit: cover;
-  border-radius: 10px;
+  border-radius: 12px;
   flex: none;
   background: #05070b;
 }
-.detail-title { flex: 1; min-width: 0; }
-.detail-header h1 { margin: 0 0 6px; font-size: 28px; font-weight: 800; }
-.detail-header p { margin: 0; color: var(--muted); font-size: 14px; }
-.detail-price { text-align: right; }
-.detail-price strong { display: block; font-size: 28px; font-weight: 800; color: var(--cyan); }
-.detail-price span { color: var(--muted); font-size: 13px; font-weight: 700; }
+.detail-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+.detail-name-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.detail-name-row h1 { margin: 0; font-size: 30px; font-weight: 800; }
+.detail-meta { margin: 0; color: var(--muted); font-size: 14px; }
+.detail-price-row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-top: 6px; }
+.detail-price-now { font-size: 40px; font-weight: 800; line-height: 1; color: var(--cyan); }
+.detail-price-note { margin: 0; color: var(--muted); font-size: 12px; }
+.detail-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
+.detail-stat {
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.detail-stat span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+.detail-stat strong { font-size: 18px; font-weight: 800; }
+.detail-stat small { color: var(--muted); font-size: 11px; }
+.detail-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
+.detail-actions a.btn { text-decoration: none; }
+
+/* Card detail: the user's own copy, beside the chart */
+.copy-rows { display: flex; flex-direction: column; }
+.copy-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.copy-row:last-child { border-bottom: 0; }
+.copy-row > span:first-child { color: var(--muted); }
+.copy-row strong { text-align: right; }
+.copy-row .is-up { color: var(--green); }
+.copy-row .is-down { color: var(--rose); }
+
 .detail-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.7fr) minmax(260px, 0.9fr);
@@ -1139,8 +1170,8 @@ button.account.is-active {
   .editor, .calc, .publish, .ship, .split, .workspace, .kpi-row, .card-grid, .detail-layout { grid-template-columns: 1fr; }
   /* Two tiles per row on narrow screens. Needs its own rule: .kpi-row.kpi-compact outranks .kpi-row above */
   .kpi-row.kpi-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .detail-header { flex-direction: column; align-items: flex-start; }
-  .detail-price { text-align: left; }
+  .detail-hero { flex-direction: column; }
+  .detail-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .workspace { flex-direction: column; }
   .side-stack, .draft-actions { width: 100%; }
   .sidebar { width: 84px; padding-inline: 12px; }

@@ -1,8 +1,9 @@
-// One saved card's price history. Opened from Inventory; back arrow returns there.
+// One saved card: its price front and center with the key numbers, the 7-day chart, and the user's own copy.
+// Opened from Inventory; back arrow returns there.
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
-import { formatMove, last7Days, shortDate, TrendLine } from '../../components/TrendChart';
+import { formatMove, last7Days, percentChange, shortDate, TrendLine } from '../../components/TrendChart';
 import type { Game, InvCard, Inventory } from '../../types/inventories';
 import type { CardPriceTrend, MarketData } from '../../types/market';
 import { errorMessage } from '../../util/errorHelpers';
@@ -14,6 +15,22 @@ const GAME_LABEL: Record<Game, string> = {
 };
 
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
+
+// The inventory stores the status in lowercase ('draft', 'published', 'sold'). The screen shows 'Draft'
+function statusLabel(status: string | undefined): string {
+  return status ? status.charAt(0).toUpperCase() + status.slice(1).toLowerCase() : 'Draft';
+}
+
+const STATUS_PILL: Record<string, string> = {
+  Draft: 'pill-amber',
+  Published: 'pill-green',
+  Sold: 'pill-purple',
+};
+
+// '+$2.10' or '-$0.45'
+function signedMoney(amount: number): string {
+  return `${amount < 0 ? '-' : '+'}${money(Math.abs(amount))}`;
+}
 
 export function InventoryCard() {
   // The Inventory screen links here with the card's TCGplayer id (/inventory/:id), not a draft id
@@ -110,7 +127,41 @@ export function InventoryCard() {
   );
   const cardValues = cardPoints.map((point) => point.marketPrice);
   const latestCard = cardPoints[cardPoints.length - 1];
-  const priceLevels = tcgplayer?.priceLevels ?? [];
+
+  // The headline price is the chart's latest day, so the two always match. Cards without history (under $1) use TCGplayer's current price
+  const marketPrice = latestCard?.marketPrice ?? tcgplayer?.marketPrice ?? null;
+  const change = percentChange(cardValues);
+  const changePill = change === null ? 'pill pill-amber' : change < 0 ? 'pill pill-rose' : 'pill pill-green';
+  // The 7-day range, from the same daily prices the chart draws
+  const weekLow = cardValues.length > 0 ? Math.min(...cardValues) : null;
+  const weekHigh = cardValues.length > 0 ? Math.max(...cardValues) : null;
+  const status = statusLabel(card?.status);
+  // The inventory has no price for a card until it's published. 0 means none
+  const yourPrice = card && card.value > 0 ? card.value : null;
+
+  // The row under the price. TCGAPI gives the lowest and median listing; the 7-day low and high come from the price history
+  const listingNote = tcgplayer?.listingsCount != null ? `${tcgplayer.listingsCount} listings on TCGplayer` : 'TCGplayer';
+  const stats = [
+    { label: 'Lowest listing', value: tcgplayer?.lowPrice ?? null, note: listingNote },
+    { label: 'Median listing', value: tcgplayer?.medianPrice ?? null, note: 'TCGplayer' },
+    { label: '7-day low', value: weekLow, note: 'Market price' },
+    { label: '7-day high', value: weekHigh, note: 'Market price' },
+  ];
+
+  // Open Pricing with this card, the same way the Editor does, to see fees and payouts on each marketplace
+  function priceThisCard() {
+    if (!card) return;
+    const pricingCard = {
+      game: card.game,
+      cardName: card.name,
+      setName: card.setName,
+      cardNumber: card.cardNumber ?? '',
+      printing: card.printing,
+      tcgplayerId: id,
+      cardsightId: null,
+    };
+    navigate('/pricing', { state: { card: pricingCard } });
+  }
 
   return (
     <>
@@ -120,34 +171,56 @@ export function InventoryCard() {
         </button>
       </div>
 
-      <header className="detail-header">
-        {card ? (
+      {loading && !card ? <p className="trend-empty">Loading card…</p> : null}
+      {error && !card ? <p className="trend-empty">{error}</p> : null}
+
+      {card ? (
+        // The card, its price and the key numbers together, so the price is the first thing the user sees
+        <section className="card detail-hero">
           <img
             className="detail-art"
             src={card.image || tcgplayer?.card.imageUrl || PLACEHOLDER_IMAGE}
             alt={`${card.name} card`}
           />
-        ) : null}
-        <div className="detail-title">
-          <h1>{card?.name ?? (loading ? 'Loading…' : 'Card')}</h1>
-          {card ? (
-            <p>
-              {GAME_LABEL[card.game]} · {card.setName}
-              {card.cardNumber ? ` · ${card.cardNumber}` : ''}
-              {card.printing ? ` · ${card.printing}` : ''}
+          <div className="detail-info">
+            <div className="detail-name-row">
+              <h1>{card.name}</h1>
+              <span className={`pill ${STATUS_PILL[status] ?? 'pill-amber'}`}>{status}</span>
+            </div>
+            <p className="detail-meta">
+              {[GAME_LABEL[card.game], card.setName, card.cardNumber, card.printing, tcgplayer?.card.rarity]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
-          ) : null}
-        </div>
-        {latestCard ? (
-          <div className="detail-price">
-            <strong>{money(latestCard.marketPrice)}</strong>
-            <span>{cardValues.length > 1 ? formatMove(cardValues) : 'Latest market price'}</span>
-          </div>
-        ) : null}
-      </header>
 
-      {loading ? <p className="trend-empty">Loading price history…</p> : null}
-      {error && !card ? <p className="trend-empty">{error}</p> : null}
+            <div className="detail-price-row">
+              <strong className="detail-price-now">{marketPrice === null ? '—' : money(marketPrice)}</strong>
+              <span className={changePill}>{cardValues.length > 1 ? `${formatMove(cardValues)} · 7 days` : 'No 7-day change yet'}</span>
+            </div>
+            <p className="detail-price-note">
+              TCGplayer market price{latestCard ? ` on ${shortDate(latestCard.date)}` : ''}
+            </p>
+
+            <div className="detail-stats">
+              {stats.map((stat) => (
+                <div className="detail-stat" key={stat.label}>
+                  <span>{stat.label}</span>
+                  <strong>{stat.value === null ? (levelsLoading || loading ? '…' : '—') : money(stat.value)}</strong>
+                  <small>{stat.note}</small>
+                </div>
+              ))}
+            </div>
+            {levelsError ? <p className="trend-empty">Couldn't load TCGplayer listing prices: {levelsError}</p> : null}
+
+            <div className="detail-actions">
+              <button className="btn btn-primary" type="button" onClick={priceThisCard}>Price this card</button>
+              {tcgplayer?.card.url ? (
+                <a className="btn" href={tcgplayer.card.url} target="_blank" rel="noopener noreferrer">View on TCGplayer ↗</a>
+              ) : null}
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       {card ? (
         <div className="detail-layout">
@@ -156,13 +229,14 @@ export function InventoryCard() {
               <div>
                 <h2>Market price · last 7 days</h2>
                 <p>
-                  {latestCard ? `${money(latestCard.marketPrice)} latest` : 'Each daily market price'}
+                  Each day's TCGplayer market price
                   {cardPoints.length > 0 ? ` · ${cardPoints.length} days` : ''}
                 </p>
               </div>
             </div>
             {error ? <p className="trend-empty">{error}</p> : null}
-            {!error ? (
+            {loading && !error ? <p className="trend-empty">Loading price history…</p> : null}
+            {!error && !loading ? (
               <TrendLine
                 points={cardPoints.map((point) => ({ date: point.date, value: point.marketPrice }))}
                 stroke="var(--cyan)"
@@ -179,26 +253,33 @@ export function InventoryCard() {
             ) : null}
           </section>
 
+          {/* The user's own copy: what they have, where it's published, and their price against the market */}
           <section className="card detail-side">
-            <h2>Current prices · TCGplayer</h2>
-            <p className="cell-sub">This exact card’s current listing and market prices.</p>
-            {levelsLoading ? <p className="trend-empty">Loading prices…</p> : null}
-            {levelsError ? <p className="trend-empty">{levelsError}</p> : null}
-            {!levelsLoading && !levelsError && priceLevels.length === 0 ? (
-              <p className="trend-empty">No TCGplayer prices found for this card.</p>
-            ) : null}
-            {priceLevels.length > 0 ? (
-              <div className="price-list">
-                {priceLevels.map((level) => (
-                  <div key={`${level.label}-${level.price}`} className="price-row">
-                    <div>
-                      <strong>{money(level.price)}</strong>
-                      <p className="cell-sub">{level.label.replace(` · ${card.printing}`, '') || 'TCGplayer'}</p>
-                    </div>
-                  </div>
-                ))}
+            <h2>Your copy</h2>
+            <div className="copy-rows">
+              <div className="copy-row">
+                <span>Condition</span>
+                <strong>{card.grade || 'Ungraded'}</strong>
               </div>
-            ) : null}
+              <div className="copy-row">
+                <span>Status</span>
+                <span className={`pill ${STATUS_PILL[status] ?? 'pill-amber'}`}>{status}</span>
+              </div>
+              <div className="copy-row">
+                <span>Published on</span>
+                <strong>{card.sites.length > 0 ? card.sites.join(', ') : 'Not published yet'}</strong>
+              </div>
+              <div className="copy-row">
+                <span>Your price</span>
+                <strong>{yourPrice === null ? 'Not priced yet' : money(yourPrice)}</strong>
+              </div>
+              {yourPrice !== null && marketPrice !== null ? (
+                <div className="copy-row">
+                  <span>Vs market</span>
+                  <strong className={yourPrice >= marketPrice ? 'is-up' : 'is-down'}>{signedMoney(yourPrice - marketPrice)}</strong>
+                </div>
+              ) : null}
+            </div>
           </section>
         </div>
       ) : null}
