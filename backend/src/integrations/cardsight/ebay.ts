@@ -170,16 +170,24 @@ function to_market_data(pricing: CardSightAI_PricingResponse, sales: CardSightAI
   };
 }
 
+// get_ebay_market_data's answer. data is null when there's no price, and miss says why
+interface EbayPricing {
+  data: MarketData | null;
+  miss: 'no_sales' | 'no_sales_near_price' | null;
+  sales: number;     // eBay auction sales CardSight had for the card (base, ungraded, last 90 days)
+  nearPrice: number; // How many of those were within 20% of roughPrice
+}
+
 /*
  * Gets a card's eBay market price from CardSight. Uses 1 request.
  * Market price is the median of the most recent auction sales, base card, ungraded, so it lines up with
  * TCGplayer's raw market price. Only auctions are confirmed sales, so Buy It Now asking prices are never used.
  *
  * @param {string} cardsightId CardSight's id for the card (from the scanner or find_cardsight_card_id)
- * @throws {Error} If the CardSight request fails
- * @returns {Promise<MarketData | null>} The market data, or null if the card has no recent auction sales
+ * @throws {CardsightError} If the CardSight request fails
+ * @returns {Promise<EbayPricing>} The market data, or null data and why: no recent auction sales, or none near roughPrice
  */
-async function get_ebay_market_data(cardsightId: string, roughPrice: number): Promise<MarketData | null> {
+async function get_ebay_market_data(cardsightId: string, roughPrice: number): Promise<EbayPricing> {
   // 'null' = base card only (no parallels), ungraded only
   const pricing = await cardsight_get<CardSightAI_PricingResponse>(`/pricing/${encodeURIComponent(cardsightId)}`, {
     parallel_id: 'null',
@@ -189,21 +197,19 @@ async function get_ebay_market_data(cardsightId: string, roughPrice: number): Pr
     limit: String(SALES_LIMIT),
   });
 
-  // Keep eBay sales within 10% of roughPrice, newest first
-  const sales = pricing.raw.records
-    .filter((sale) =>
-      sale.source === 'ebay' &&
-      sale.date &&
-      sale.price >= roughPrice * 0.80 &&
-      sale.price <= roughPrice * 1.20
-    )
-    .sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!))
-    .slice(0, RECENT_SALES);
+  const ebaySales = pricing.raw.records.filter((sale) => sale.source === 'ebay' && sale.date);
+  // Keep eBay sales within 20% of roughPrice, so another card's sales (same name and number, other set) are left out
+  const nearPrice = ebaySales.filter((sale) => sale.price >= roughPrice * 0.80 && sale.price <= roughPrice * 1.20);
+  // Newest first
+  const recent = [...nearPrice].sort((a, b) => Date.parse(b.date!) - Date.parse(a.date!)).slice(0, RECENT_SALES);
 
-  return sales.length > 0 ? to_market_data(pricing, sales) : null;
+  const counts = { sales: ebaySales.length, nearPrice: nearPrice.length };
+  if (recent.length > 0) return { data: to_market_data(pricing, recent), miss: null, ...counts };
+  return { data: null, miss: ebaySales.length === 0 ? 'no_sales' : 'no_sales_near_price', ...counts };
 }
 
 export {
   find_cardsight_card_id,
-  get_ebay_market_data
+  get_ebay_market_data,
+  type EbayPricing
 };

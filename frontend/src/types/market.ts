@@ -25,11 +25,27 @@ export interface MarketData {
   };
 }
 
+// Why a card has no eBay price. Copy of backend/src/core/market-data.ts; keep the two in sync
+export type EbayMissCode =
+  | 'no_tcgplayer_price'  // Skipped: TCGplayer had no price to compare eBay's sales to
+  | 'no_match'            // CardSight has no card with this name (and set, number) in this game
+  | 'no_sales'            // CardSight found the card, but it has no eBay auction sales in the last 90 days
+  | 'no_sales_near_price' // It has sales, but none within 20% of TCGplayer's price
+  | 'not_authorized'      // CardSight rejected our API key
+  | 'rate_limited'        // Too many requests at once, or this month's requests are used up
+  | 'error';              // Any other CardSight failure: network, timeout, server error
+
+export interface EbayMiss {
+  code: EbayMissCode;
+  message: string; // Ready to show on screen
+}
+
 // What GET /api/market/recommend sends back. Built by get_market_recommend in backend/src/api/market/market.controller.ts
 export interface PriceRecommendation {
   price: number;               // USD, what to list the card for
   tcgplayer: MarketData | null; // null if TCGplayer had nothing, or failed
   ebay: MarketData | null;
+  ebayMiss: EbayMiss | null;   // Why ebay is null. null when eBay has a price
 }
 
 // GET /api/market/trends?tcgplayerId=: one day of that card's TCGplayer market price

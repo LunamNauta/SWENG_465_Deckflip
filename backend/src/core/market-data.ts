@@ -27,3 +27,19 @@ export interface MarketData {
     tcgplayerId: number | null; // TCGplayer's id for this exact card. Lets us look it up again without searching by name
   };
 }
+
+// Why a card has no eBay price, so Pricing and Publisher can say why instead of showing nothing.
+// Sent by GET /api/market/recommend as ebayMiss, and logged as 'No eBay price'
+export type EbayMissCode =
+  | 'no_tcgplayer_price'  // Skipped: TCGplayer had no price to compare eBay's sales to
+  | 'no_match'            // CardSight has no card with this name (and set, number) in this game
+  | 'no_sales'            // CardSight found the card, but it has no eBay auction sales in the last 90 days
+  | 'no_sales_near_price' // It has sales, but none within 20% of TCGplayer's price
+  | 'not_authorized'      // CardSight rejected our API key (HTTP 401 or 403)
+  | 'rate_limited'        // Too many requests at once, or this month's requests are used up (HTTP 429)
+  | 'error';              // Any other CardSight failure: network, timeout, server error
+
+export interface EbayMiss {
+  code: EbayMissCode;
+  message: string; // Shown on Pricing and Publisher
+}

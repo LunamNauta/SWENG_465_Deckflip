@@ -58,7 +58,9 @@ function priceOn(name: string, publish: PublishState): { price: number | null; u
       return { price: null, url, note: `eBay prices only the base card, not ${publish.card.printing}` };
     }
     const price = publish.ebay?.marketPrice ?? null;
-    return { price, url, note: price === null ? 'No recent eBay sales' : 'Median of recent eBay auction sales' };
+    // The backend says why there's no price (card not found, no sales, none near TCGplayer's price, CardSight down, ...)
+    const missing = publish.ebayMiss?.message ?? 'No recent eBay sales';
+    return { price, url, note: price === null ? missing : 'Median of recent eBay auction sales' };
   }
   return { price: null, url: null, note: 'No price data yet' };
 }

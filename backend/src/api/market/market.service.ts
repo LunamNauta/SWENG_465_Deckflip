@@ -6,10 +6,12 @@
 // Order of checks for each card:
 //   1. CardSight id: the scanned one, else a saved search result, else search CardSight (1-2 requests)
 //   2. Price: a saved one from the last day, else ask CardSight (1 request)
-// Saved results live in the market_data_cache table (market.repo.ts). "Nothing found" is saved too, for a day
+// Saved results live in the market_data_cache table (market.repo.ts). "Nothing found" is saved too, for a day,
+// along with why, so the screens can say why there's no eBay price
 
 import { find_cardsight_card_id, get_ebay_market_data } from '../../integrations/cardsight/ebay.ts';
-import type { MarketData } from '../../core/market-data.ts';
+import { CardsightError } from '../../integrations/cardsight/client.ts';
+import type { EbayMiss, EbayMissCode, MarketData } from '../../core/market-data.ts';
 import { get_tcgPlayer_market_data_by_id, type PricePoint } from '../../integrations/tcgapi-dev.ts';
 import { db_get_cached, db_save_cached } from './market.repo.ts';
 import type { CachedResult } from './market.repo.ts';
@@ -31,10 +33,49 @@ export interface EbayCardLookup {
   cardNumber: string;
 }
 
-// True if a saved result can be used instead of asking CardSight again
-function is_fresh<T>(saved: CachedResult<T> | undefined, maxAgeMs: number): saved is CachedResult<T> {
+// get_ebay_market_data_cached's answer: the eBay price, or null and why there isn't one
+export interface EbayResult {
+  data: MarketData | null;
+  miss: EbayMiss | null;
+}
+
+/*
+ * What Pricing and Publisher say when a card has no eBay price.
+ *
+ * @param {EbayMissCode} code Why there's no price
+ * @param {number} sales For 'no_sales_near_price': how many eBay auction sales CardSight had
+ * @returns {EbayMiss} The code and the sentence to show
+ */
+export function ebay_miss(code: EbayMissCode, sales = 0): EbayMiss {
+  const messages: Record<EbayMissCode, string> = {
+    no_tcgplayer_price: 'Skipped: TCGplayer has no price to compare eBay sales to.',
+    no_match: "CardSight couldn't find this card.",
+    no_sales: 'No eBay auction sales of this card in the last 90 days.',
+    no_sales_near_price: `${sales} eBay auction sale${sales === 1 ? '' : 's'} in the last 90 days, but none within 20% of the TCGplayer price.`,
+    not_authorized: 'CardSight rejected our API key (CARDSIGHT_AI_KEY in backend/.env).',
+    rate_limited: "CardSight is refusing requests: too many at once, or this month's 750 are used up.",
+    error: "Couldn't reach CardSight. Try again in a moment.",
+  };
+  return { code, message: messages[code] };
+}
+
+// Why a CardSight request failed, from its HTTP status
+export function ebay_miss_from_error(err: unknown): EbayMiss {
+  const status = err instanceof CardsightError ? err.status : null;
+  if (status === 401 || status === 403) return ebay_miss('not_authorized');
+  if (status === 429) return ebay_miss('rate_limited');
+  return ebay_miss('error');
+}
+
+// True if a saved result can be used instead of asking CardSight again.
+// isMiss says if it's a "nothing found", which is only kept MISS_MAX_AGE_MS
+function is_fresh<T>(
+  saved: CachedResult<T> | undefined,
+  maxAgeMs: number,
+  isMiss: (data: T | null) => boolean = (data) => data === null,
+): saved is CachedResult<T> {
   if (!saved) return false;
-  return saved.ageMs < (saved.data === null ? Math.min(maxAgeMs, MISS_MAX_AGE_MS) : maxAgeMs);
+  return saved.ageMs < (isMiss(saved.data) ? Math.min(maxAgeMs, MISS_MAX_AGE_MS) : maxAgeMs);
 }
 
 // The CardSight id for the card: the scanned one, a saved search result, or a new search (1-2 requests)
@@ -56,20 +97,22 @@ async function resolve_cardsight_id(card: EbayCardLookup): Promise<string | null
  * CardSight requests used: scanned card 0-1, typed card 0-3 the first time, 0-1 after that.
  *
  * @param {EbayCardLookup} card The card from the Pricing screen
- * @throws {Error} If a CardSight request fails
- * @returns {Promise<MarketData | null>} The market data, or null if the card isn't found or has no eBay sales
+ * @throws {CardsightError} If a CardSight request fails. ebay_miss_from_error says why
+ * @returns {Promise<EbayResult>} The market data, or null data and why: card not found, no sales, or none near roughPrice
  */
-export async function get_ebay_market_data_cached(card: EbayCardLookup, roughPrice: number): Promise<MarketData | null> {
+export async function get_ebay_market_data_cached(card: EbayCardLookup, roughPrice: number): Promise<EbayResult> {
   const cardsightId = await resolve_cardsight_id(card);
-  if (!cardsightId) return null;
+  if (!cardsightId) return { data: null, miss: ebay_miss('no_match') };
 
-  const key = `ebay:card:${cardsightId}`;
-  const saved = await db_get_cached<MarketData>(key);
-  if (is_fresh(saved, PRICE_MAX_AGE_MS)) return saved.data;
+  // Saved with why there's no price. The older 'ebay:card:<id>' rows only held the price, so they're left unused
+  const key = `ebay:price:${cardsightId}`;
+  const saved = await db_get_cached<EbayResult>(key);
+  if (is_fresh(saved, PRICE_MAX_AGE_MS, (result) => !result?.data) && saved.data) return saved.data;
 
-  const data = await get_ebay_market_data(cardsightId, roughPrice);
-  await db_save_cached(key, data);
-  return data;
+  const pricing = await get_ebay_market_data(cardsightId, roughPrice);
+  const result: EbayResult = { data: pricing.data, miss: pricing.miss ? ebay_miss(pricing.miss, pricing.sales) : null };
+  await db_save_cached(key, result);
+  return result;
 }
 
 /*

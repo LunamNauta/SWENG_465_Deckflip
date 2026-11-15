@@ -6,13 +6,25 @@ import { logged_fetch } from '../../core/logged-fetch.ts';
 
 const CARDSIGHT_API = 'https://api.cardsight.ai/v1';
 
+// A failed CardSight request. status is the HTTP code (401 bad key, 429 too many requests, ...),
+// or null when no answer came back (network down, timeout, unreadable body)
+export class CardsightError extends Error {
+  status: number | null;
+
+  constructor(status: number | null, message: string) {
+    super(message);
+    this.name = 'CardsightError';
+    this.status = status;
+  }
+}
+
 /*
  * Sends a request to CardSight AI and returns the JSON body. Every call counts toward the monthly limit.
  *
  * @param {string} path The path after /v1, e.g. '/catalog/cards'
  * @param {RequestInit} init fetch options (method, body). The API key header is added here
- * @throws {Error} If the fetch request fails
- * @throws {Error} If the HTTP code is not 200
+ * @throws {CardsightError} If the fetch request fails (status null)
+ * @throws {CardsightError} If the HTTP code is not 200 (status is the code)
  * @returns {Promise<T>} The parsed response
  */
 async function cardsight_request<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -26,13 +38,15 @@ async function cardsight_request<T>(path: string, init: RequestInit = {}): Promi
     });
 
     if (!response.ok) {
-      throw new Error(`CardSight API Error (HTTP): ${response.status} on ${path}`);
+      throw new CardsightError(response.status, `CardSight API Error (HTTP): ${response.status} on ${path}`);
     }
 
     return await response.json();
   }
   catch (error) {
-    throw new Error(`CardSight API Error (Node): Status: ${error}`);
+    // Keep the HTTP status, so callers can tell a bad key or a rate limit from CardSight being down
+    if (error instanceof CardsightError) throw error;
+    throw new CardsightError(null, `CardSight API Error (Node): Status: ${error}`);
   }
 }
 

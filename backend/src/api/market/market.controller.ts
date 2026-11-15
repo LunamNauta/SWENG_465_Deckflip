@@ -11,6 +11,8 @@ import type { MarketData } from '../../core/market-data.ts';
 import { is_db_id, is_uuid } from '../../core/validation.ts';
 import { db_get_drafts } from '../drafts/drafts.repo.ts';
 import {
+  ebay_miss,
+  ebay_miss_from_error,
   get_ebay_market_data_cached,
   get_tcgPlayer_market_data_by_id_cached,
   portfolio_value,
@@ -59,7 +61,7 @@ export async function get_market_recommend(req: Request, res: Response): Promise
   // Without a TCGplayer price there's nothing to compare eBay's sales to, so don't spend a CardSight request on it
   const [ebayResult] = await Promise.allSettled([
     roughPrice === null
-      ? Promise.resolve(null)
+      ? Promise.resolve({ data: null, miss: ebay_miss('no_tcgplayer_price') })
       : get_ebay_market_data_cached({
         cardsightId,
         cardName: card_name,
@@ -78,7 +80,13 @@ export async function get_market_recommend(req: Request, res: Response): Promise
   if (ebayResult.status === 'rejected') log.warn('eBay price failed, recommending from TCGplayer only', ebayResult.reason);
 
   const tcgplayer = tcgResult.status === 'fulfilled' ? tcgResult.value : null;
-  const ebay = ebayResult.status === 'fulfilled' ? ebayResult.value : null;
+  const ebay = ebayResult.status === 'fulfilled' ? ebayResult.value.data : null;
+
+  // Why there's no eBay price, sent so Pricing and Publisher can say why. Logged so `npm run logs` shows which reason is most common
+  const ebayMiss = ebayResult.status === 'fulfilled' ? ebayResult.value.miss : ebay_miss_from_error(ebayResult.reason);
+  if (ebayMiss) {
+    log.info('No eBay price', { code: ebayMiss.code, cardName: card_name, setName: set_name, cardNumber: card_number, printing, roughPrice });
+  }
 
   // Call recomended price
   const price = recomended_price(tcgplayer, ebay);
@@ -90,7 +98,7 @@ export async function get_market_recommend(req: Request, res: Response): Promise
   }
 
   // Send the marketplace data too, so Pricing can show where the price came from without asking again
-  res.status(200).json({ price, tcgplayer, ebay });
+  res.status(200).json({ price, tcgplayer, ebay, ebayMiss });
 }
 
 
@@ -158,7 +166,7 @@ export async function get_market_data(req: Request, res: Response): Promise<void
           return;
         }
 
-        marketData = await get_ebay_market_data_cached({ cardsightId, cardName: card_name, game: game_name, setName, cardNumber }, roughPrice);
+        marketData = (await get_ebay_market_data_cached({ cardsightId, cardName: card_name, game: game_name, setName, cardNumber }, roughPrice)).data;
         break;
       }
       default:

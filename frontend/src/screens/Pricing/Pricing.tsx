@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { money } from '../../util/formatHelpers';
 import { MARKETPLACES } from '../../util/marketplaces';
-import type { MarketData } from '../../types/market';
+import type { EbayMiss, MarketData } from '../../types/market';
 import { useUi } from '../../components/UiContext';
 import { getPriceRecommendation } from '../../api/marketApi';
 import { errorMessage } from '../../util/errorHelpers';
@@ -64,6 +64,8 @@ export function Pricing() {
   const [cogs, setCogs] = useState('0');
   const [tcgplayer, setTcgplayer] = useState<MarketData | null>(null);
   const [ebay, setEbay] = useState<MarketData | null>(null);
+  // Why eBay has no price, from the backend. null when it has one, or before prices load
+  const [ebayMiss, setEbayMiss] = useState<EbayMiss | null>(null);
   // True while prices load, so Publisher is never opened with prices that haven't arrived yet
   const [loading, setLoading] = useState(false);
 
@@ -73,6 +75,7 @@ export function Pricing() {
     // Clear the last card's data so it never shows next to a different card
     setTcgplayer(null);
     setEbay(null);
+    setEbayMiss(null);
     setRecommended(null);
 
     if (!pricingCard || !pricingCard.cardName.trim()) return;
@@ -85,6 +88,7 @@ export function Pricing() {
         if (cancelled) return;
         setTcgplayer(result.tcgplayer);
         setEbay(result.ebay);
+        setEbayMiss(result.ebayMiss ?? null);
         setRecommended(result.price);
         setListPrice(result.price.toFixed(2));   // start the fee calculator at the recommended price
       })
@@ -110,6 +114,7 @@ export function Pricing() {
       card: pricingCard,
       tcgplayer,
       ebay,
+      ebayMiss,
       recommendedPrice: recommended,
       listPrice: Number.isFinite(typed) && typed > 0 ? typed : null,
     };
@@ -188,6 +193,8 @@ export function Pricing() {
                 <div>
                   <strong>{row.name}</strong>
                   {row.usesMarketPrice ? <p className="cell-sub">Market price {money(row.price)}</p> : null}
+                  {/* No eBay price: say why, instead of quietly using the typed price */}
+                  {row.name === 'eBay' && !row.usesMarketPrice && ebayMiss ? <p className="market-warning">{ebayMiss.message}</p> : null}
                 </div>
                 <span style={{ color: 'var(--muted)' }}>{row.structure}</span>
                 <span className="fee right">{money(row.fee)}</span>

@@ -18,7 +18,7 @@ import type { MarketplaceOption } from '../../util/marketplaces';
 import { clearPublishCard, readPublishCard } from '../../util/publishState';
 import type { Game } from '../../types/drafts';
 import type { Inventory } from '../../types/inventories';
-import type { MarketData } from '../../types/market';
+import type { EbayMiss, MarketData } from '../../types/market';
 import type { PricingCard, PublishState } from '../../types/publisher';
 
 // A draft card from the inventory, with the fields PUT /api/inventory/me takes. That route replaces the whole card, so every field is sent back
@@ -50,6 +50,12 @@ function numberOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
+// Why eBay had no price, from Pricing, or null if it's missing or isn't a reason
+function readEbayMiss(value: unknown): EbayMiss | null {
+  if (typeof value !== 'object' || value === null || !('code' in value) || !('message' in value)) return null;
+  return typeof value.message === 'string' ? (value as EbayMiss) : null;
+}
+
 // What Pricing sent with navigate('/publisher', { state: { publish } }), or null if Publisher was opened another way
 function readPublishState(state: unknown): PublishState | null {
   if (typeof state !== 'object' || state === null || !('publish' in state)) return null;
@@ -65,6 +71,7 @@ function readPublishState(state: unknown): PublishState | null {
     card: card as PricingCard,
     tcgplayer: 'tcgplayer' in publish ? readMarket(publish.tcgplayer) : null,
     ebay: 'ebay' in publish ? readMarket(publish.ebay) : null,
+    ebayMiss: 'ebayMiss' in publish ? readEbayMiss(publish.ebayMiss) : null,
     recommendedPrice: 'recommendedPrice' in publish ? numberOrNull(publish.recommendedPrice) : null,
     listPrice: 'listPrice' in publish ? numberOrNull(publish.listPrice) : null,
   };
@@ -268,13 +275,15 @@ export function Publisher() {
     let cancelled = false;
     getPriceRecommendation(card)
       .then((result) => {
-        if (!cancelled) setLoaded({ card, tcgplayer: result.tcgplayer, ebay: result.ebay, recommendedPrice: result.price, listPrice: null });
+        if (!cancelled) {
+          setLoaded({ card, tcgplayer: result.tcgplayer, ebay: result.ebay, ebayMiss: result.ebayMiss ?? null, recommendedPrice: result.price, listPrice: null });
+        }
       })
       .catch((err) => {
         if (cancelled) return;
         toast(`Could not get prices: ${errorMessage(err)}`);
         // Still list the marketplaces, each without a price
-        setLoaded({ card, tcgplayer: null, ebay: null, recommendedPrice: null, listPrice: null });
+        setLoaded({ card, tcgplayer: null, ebay: null, ebayMiss: null, recommendedPrice: null, listPrice: null });
       });
 
     // If a different card is picked before the prices arrive, ignore them
