@@ -214,9 +214,6 @@ export function InventoryCard() {
 
             <div className="detail-actions">
               <button className="btn btn-primary" type="button" onClick={priceThisCard}>Price this card</button>
-              {tcgplayer?.card.url ? (
-                <a className="btn" href={tcgplayer.card.url} target="_blank" rel="noopener noreferrer">View on TCGplayer ↗</a>
-              ) : null}
             </div>
           </div>
         </section>

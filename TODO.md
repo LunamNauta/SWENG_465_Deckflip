@@ -63,7 +63,6 @@ Right now loading is shown as plain text ("Loading drafts…", "Saving…") or n
 Search for `MOCK DATA:` to find most of it.
 
 - [ ] **Overview:** wire it up once `/api/orders` exists. The numbers at the top are hardcoded too.
-- [ ] **Pricing:** replace the hardcoded `SALES` list with real recent sales. Use real TCGplayer fees (10.75% + 2.5% + $0.30) instead of the flat 5%.
 - [ ] **Publisher:** ranks marketplaces by payout after fees and links to the card on each one, but doesn't list the card for the user yet. CardMarket and Depop have no prices, and their fees in `frontend/src/util/marketplaces.ts` are placeholders. eBay's price is for the base card only, so it's left out for foil, reverse holo and 1st edition printings.
 - [ ] **Fulfillment:** placeholder shipping and delisting data.
 - [ ] **Integrations:** hidden in `App.tsx`. Decide whether to keep it.

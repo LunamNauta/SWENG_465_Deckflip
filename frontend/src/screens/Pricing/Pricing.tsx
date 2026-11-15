@@ -8,20 +8,21 @@ import type { EbayMiss, MarketData } from '../../types/market';
 import { useUi } from '../../components/UiContext';
 import { getPriceRecommendation } from '../../api/marketApi';
 import { errorMessage } from '../../util/errorHelpers';
+import { largeImage } from '../../util/cardImage';
 import type { PricingCard, PublishState} from '../../types/publisher';
 
+const GAME_LABEL: Record<PricingCard['game'], string> = {
+  Pokemon: 'Pokémon',
+  Magic: 'Magic: The Gathering',
+};
 
-//----------
-// Constants
-//----------
-
-// MOCK DATA: made-up recent sales. Replace with real sales once the backend returns them
-const SALES = [
-  { market: 'eBay', detail: 'PSA 10 • 2 hours ago', price: '$124.50' },
-  { market: 'TCGplayer', detail: 'PSA 10 • 5 hours ago', price: '$119.00' },
-  { market: 'CardMarket', detail: 'BGS 9.5 • 1 day ago', price: '$115.00' },
-  { market: 'eBay', detail: 'Raw NM • 3 days ago', price: '$85.00' },
-];
+// One row in the market prices panel: a price from one marketplace, and what it measures
+interface PriceSource {
+  market: string;
+  detail: string;
+  price: number | null;
+  missing?: string; // Why there's no price, shown in place of detail
+}
 
 //-----------------
 // Helper functions
@@ -144,6 +145,27 @@ export function Pricing() {
   const best = rows.reduce((top, row) => (row.margin > top.margin ? row : top));
   const ranked = [...rows].sort((a, b) => b.margin - a.margin);
 
+  // The real prices behind the recommendation, from the same request that loaded the fee table
+  const sources: PriceSource[] = [
+    { market: 'TCGplayer', detail: 'Market price · recent sales', price: tcgplayer?.marketPrice ?? null },
+    {
+      market: 'TCGplayer',
+      detail: tcgplayer?.listingsCount != null ? `Lowest of ${tcgplayer.listingsCount} listings` : 'Lowest listing',
+      price: tcgplayer?.lowPrice ?? null,
+    },
+    { market: 'TCGplayer', detail: 'Median listing', price: tcgplayer?.medianPrice ?? null },
+    { market: 'eBay', detail: 'Median of recent auction sales', price: ebay?.marketPrice ?? null, missing: ebayMiss?.message },
+  ];
+
+  // How the backend worked out the recommended price (recomended_price): the average of both market prices, or whichever exists
+  const hasTcg = tcgplayer?.marketPrice != null;
+  const hasEbay = ebay?.marketPrice != null;
+  const recommendNote =
+    hasTcg && hasEbay ? "Average of the TCGplayer market price and eBay's recent auction sales."
+    : hasTcg ? "TCGplayer market price. eBay had no price for this card, so it isn't included."
+    : hasEbay ? "eBay's recent auction sales. TCGplayer had no price for this card."
+    : loading ? 'Getting prices…' : 'No market prices for this card yet.';
+
   return (
     <>
       <PageHeader
@@ -151,28 +173,52 @@ export function Pricing() {
         subtitle="Determine optimal pricing using live trading data and evaluate real-time payout structures."
       />
       <div className="calc">
-        {/* MOCK DATA: this whole panel (card, recommended price, sales) is hardcoded, not the card from Editor */}
+        {/* The card from the Editor and its real market prices. This panel used to be a made-up One Piece card and sales */}
         <section className="panel">
           <div className="feed-head">
-            <h2>Market pricing live feed</h2>
-            <span className="pill pill-green">Active PSA 10</span>
+            <h2>Market prices</h2>
           </div>
-          <div className="identity">
-            <img src="/assets/tcg-icon.svg" alt="" width={32} height={32} />
-            <div><strong>Monkey.D.Luffy ST-21</strong><span>One Piece Card Game</span></div>
-          </div>
-          <div className="recommend">
-            <span>RECOMMENDED LIST PRICE</span>
-            <strong>{recommended === null ? '—' : money(recommended)}</strong>
-            <p>Average of this card's recent TCGplayer and eBay sold prices.</p>
-          </div>
-          <h2 style={{ fontSize: 13 }}>Recent Marketplace Sales</h2>
-          {SALES.map((sale) => (
-            <div className="sale" key={`${sale.market}-${sale.detail}`}>
-              <div><strong>{sale.market}</strong><p>{sale.detail}</p></div>
-              <strong>{sale.price}</strong>
-            </div>
-          ))}
+          {pricingCard ? (
+            <>
+              {/* The card large at the top, with its details beside it, so it's clear which card is being priced */}
+              <div className="pricing-card">
+                <img
+                  className="pricing-card-art"
+                  src={tcgplayer?.card.imageUrl ? largeImage(tcgplayer.card.imageUrl) : '/assets/tcg-icon.svg'}
+                  alt={`${pricingCard.cardName} card`}
+                />
+                <div className="pricing-card-info">
+                  <strong>{pricingCard.cardName}</strong>
+                  <span>{GAME_LABEL[pricingCard.game]}</span>
+                  <span>{pricingCard.setName}</span>
+                  {pricingCard.cardNumber ? <span>#{pricingCard.cardNumber}</span> : null}
+                  {tcgplayer?.card.rarity ? <span>{tcgplayer.card.rarity}</span> : null}
+                  <span className="pill pill-cyan">{pricingCard.printing}</span>
+                </div>
+              </div>
+              <div className="recommend">
+                <span>RECOMMENDED LIST PRICE</span>
+                <strong>{recommended === null ? '—' : money(recommended)}</strong>
+                <p>{recommendNote}</p>
+              </div>
+              <h2 style={{ fontSize: 13 }}>Where the prices come from</h2>
+              {sources.map((source) => (
+                <div className="sale" key={`${source.market}-${source.detail}`}>
+                  <div>
+                    <strong>{source.market}</strong>
+                    <p>{source.price === null && source.missing ? source.missing : source.detail}</p>
+                  </div>
+                  <strong>{source.price !== null ? money(source.price) : loading ? '…' : '—'}</strong>
+                </div>
+              ))}
+            </>
+          ) : (
+            // Opened from the sidebar: there's no card to price
+            <>
+              <p className="trend-empty">No card selected. Pick a card in the Editor, then choose Proceed to Pricing.</p>
+              <button className="btn btn-primary" type="button" onClick={() => navigate('/editor')}>Go to Editor</button>
+            </>
+          )}
         </section>
         <section className="panel">
           <h2 className="lg">Multi-Platform Fee Calculator</h2>

@@ -11,6 +11,7 @@ import type { CardSet, CardVersion } from '../../types/cards';
 import type { Condition, DraftInput, Game, GradingAuthority } from '../../types/drafts';
 import type { ScannedCard } from '../../types/scanner';
 import { errorMessage } from '../../util/errorHelpers';
+import { largeImage } from '../../util/cardImage';
 import { SearchField } from './components/SearchField';
 import { clearPublishCard, setPublishCard } from '../../util/publishState';
 
@@ -142,11 +143,6 @@ async function matchScan(scan: ScannedCard, game: Game): Promise<ScanMatch> {
 
   const inSet = versions.filter((version) => version.setName === setName);
   return { cardName, setName, version: inSet.length === 1 ? inSet[0]! : null, candidates: inSet.length };
-}
-
-// TCGplayer's 400px wide image instead of the 200px one, so the preview isn't blurry
-function largeImage(imageUrl: string): string {
-  return imageUrl.replace('_200w.', '_400w.');
 }
 
 // What the inventory stores for the picked card. It has no columns for condition, language or certificate number, so

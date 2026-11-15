@@ -537,7 +537,6 @@ img { display: block; }
 .detail-stat strong { font-size: 18px; font-weight: 800; }
 .detail-stat small { color: var(--muted); font-size: 11px; }
 .detail-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px; }
-.detail-actions a.btn { text-decoration: none; }
 
 /* Card detail: the user's own copy, beside the chart */
 .copy-rows { display: flex; flex-direction: column; }
@@ -819,6 +818,21 @@ label.field {
 .identity.thumb img { width: 44px; height: 60px; object-fit: cover; border-radius: 4px; }
 .identity strong { display: block; font-size: 14px; }
 .identity span { color: var(--muted); font-size: 11px; }
+
+/* Pricing: the card being priced, large, with its details stacked beside it */
+.pricing-card { display: flex; gap: 18px; align-items: flex-start; background: var(--inset); border-radius: 12px; padding: 14px; }
+.pricing-card-art {
+  width: 150px;
+  height: 210px;
+  object-fit: contain;
+  border-radius: 8px;
+  flex: none;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+}
+.pricing-card-info { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; padding-top: 4px; }
+.pricing-card-info strong { font-size: 20px; font-weight: 800; line-height: 1.2; }
+.pricing-card-info span:not(.pill) { color: var(--muted); font-size: 13px; }
+.pricing-card-info .pill { margin-top: 6px; }
 .recommend {
   background: var(--raised);
   border-radius: 12px;
