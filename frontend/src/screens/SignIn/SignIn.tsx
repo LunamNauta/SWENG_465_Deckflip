@@ -97,6 +97,12 @@ export function SignIn() {
                   placeholder="johndoe"
                   maxLength={inputLength}
                   ref={inputUser}
+                  onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        validateAndSignIn();
+                      }
+                    }}
                 />
               </label>
               {showUserWarn && <span className={'pill pill-rose'}  style={{ color: '#fb7185' }}>
@@ -111,6 +117,12 @@ export function SignIn() {
                   placeholder="password123"
                   maxLength={inputLength}
                   ref={inputPswd}
+                  onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        validateAndSignIn();
+                      }
+                    }}
                 />
               </label>
               {showPswdWarn && <span className={'pill pill-rose'}  style={{ color: '#fb7185' }}>

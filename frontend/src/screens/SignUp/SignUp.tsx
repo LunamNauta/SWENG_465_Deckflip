@@ -136,6 +136,12 @@ export function SignUp() {
                   placeholder="johndoe"
                   ref={inputUser}
                   maxLength={maxInputLen}
+                  onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSignUp();
+                      }
+                    }}
                 />
               </label>
               {showUserWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
@@ -149,6 +155,12 @@ export function SignUp() {
                   type="email"
                   placeholder="johndoe@email.com"
                   ref={inputEmail}
+                  onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSignUp();
+                      }
+                    }}
                 />
               </label>
               {showEmailWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
@@ -168,6 +180,12 @@ export function SignUp() {
                   ref={inputPswd}
                   maxLength={maxInputLen}
                   onChange={checkPswdParams}
+                  onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSignUp();
+                      }
+                    }}
                 />
               </label>
               {showPswdWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
@@ -183,6 +201,12 @@ export function SignUp() {
                   ref={inputCpswd}
                   maxLength={maxInputLen}
                   onChange={checkPswdParams}
+                  onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleSignUp();
+                      }
+                    }}
                 />
               </label>
               {showCpswdWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>

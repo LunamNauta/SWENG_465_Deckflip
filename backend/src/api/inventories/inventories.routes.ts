@@ -12,7 +12,7 @@ export function register_inventories_api(app: Express): void {
   app.get('/api/inventory/me', requireAuth, get_user_inventory);
 
   // PUT /api/inventory/me - Update a card in the logged-in user's inventory
-  app.put('/api/inventory/me', update_inventory);
+  app.put('/api/inventory/me', requireAuth, update_inventory);
 
   // POST /api/inventory - Create the logged-in user's inventory
   app.post('/api/inventory', requireAuth, post_inventories);
@@ -21,5 +21,5 @@ export function register_inventories_api(app: Express): void {
   app.put('/api/inventory/add', requireAuth, add_to_inventory);
 
   // PUT /api/inventory/remove - Remove one card from the logged-in user's inventory
-  app.put('/api/inventory/remove', requireAuth, remove_from_inventory);
+  app.delete('/api/inventory/remove', requireAuth, remove_from_inventory);
 }

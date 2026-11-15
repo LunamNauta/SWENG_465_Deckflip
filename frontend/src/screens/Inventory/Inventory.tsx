@@ -3,11 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../components/PageHeader';
-import type { Draft, Game } from '../../types/drafts';
+import type { Inventory, InvCard, Game, Status} from '../../types/inventories';
 import { errorMessage } from '../../util/errorHelpers';
 
 type GameFilter = 'All games' | Game;
+type StatusFilter = 'Any status' | Status
 type GradeFilter = 'All conditions' | 'Graded' | 'Raw';
+type PriceFilter = 'Any listed price' | 'Below $100.00' | 'Below $500.00' | 'Over $500.00';
 
 const GAME_LABEL: Record<Game, string> = {
   Pokemon: 'Pokémon',
@@ -16,27 +18,58 @@ const GAME_LABEL: Record<Game, string> = {
 
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 
+// The Editor stores a graded card's grade as e.g. 'PSA 10', and a raw card's grade as its condition ('Near Mint')
+const GRADING_AUTHORITIES = ['PSA', 'BGS', 'CGC'];
+const isGraded = (grade: string): boolean => GRADING_AUTHORITIES.some((authority) => grade.startsWith(`${authority} `));
+
+// The backend stores the status in lowercase ('draft'), the screen uses 'Draft'
+const statusOf = (status: string | undefined): Status =>
+  (status ? status.charAt(0).toUpperCase() + status.slice(1) : 'Draft') as Status;
+
+// GET /api/inventory/me answers 404 with this message until the user has saved their first card. That's an empty list, not an error
+const isNoInventory = (message: string): boolean => message.toLowerCase().includes('no inventory yet');
+
 function gameLabel(game: Game): string {
   return GAME_LABEL[game];
 }
 
 export function Inventory() {
   const navigate = useNavigate();
-  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [inv, setInv] = useState<InvCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [game, setGame] = useState<GameFilter>('All games');
+  const [status, setStatus] = useState<StatusFilter>('Any status');
   const [grade, setGrade] = useState<GradeFilter>('All conditions');
+  const [price, setPrice] = useState<PriceFilter>('Any listed price');
 
   useEffect(() => {
     let cancelled = false;
-    apiRequest<Draft[]>('/api/drafts/getUserDrafts')
-      .then((data) => {
-        if (!cancelled) setDrafts(data);
+    // One inventory row per user, holding a parallel array per field, so card i is index i of each array
+    apiRequest<Inventory>('/api/inventory/me')
+      .then((inventory) => {
+        if (!cancelled) {
+          const cards: InvCard[] = inventory?.cardId?.map((_, i) => ({
+            cardId: String(inventory.cardId?.[i] ?? ''),
+            name: inventory.cardName?.[i] ?? '',
+            setName: inventory.setName?.[i] ?? '',
+            cardNumber: inventory.cardNumber?.[i] ?? '',
+            printing: inventory.printing?.[i] ?? '',
+            image: inventory.cardImage?.[i] ?? '',
+            game: (inventory.game?.[i] as Game) ?? 'Pokemon',
+            grade: inventory.grade?.[i] ?? '',
+            value: inventory.value?.[i] ?? 0,
+            status: statusOf(inventory.status?.[i]),
+            sites: inventory.sites?.[i] ?? [],
+          })) ?? [];
+          setInv(cards);
+        }
       })
       .catch((err: unknown) => {
-        if (!cancelled) setLoadError(errorMessage(err));
+        if (cancelled) return;
+        const message = errorMessage(err);
+        if (!isNoInventory(message)) setLoadError(message);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -46,16 +79,17 @@ export function Inventory() {
     };
   }, []);
 
-  const visible = useMemo(() => drafts.filter((card) => {
-    const haystack = `${card.cardName} ${card.setName} ${card.cardNumber ?? ''}`.toLowerCase();
+  const visible = useMemo(() => inv.filter((card) => {
+    const haystack = `${card.name} ${card.setName} ${card.cardNumber ?? ''}`.toLowerCase();
     const matchesQuery = haystack.includes(query.trim().toLowerCase());
     const matchesGame = game === 'All games' || card.game === game;
-    const graded = card.gradingAuthority !== 'None';
+    const graded = isGraded(card.grade);
     const matchesGrade = grade === 'All conditions'
       || (grade === 'Graded' && graded)
       || (grade === 'Raw' && !graded);
-    return matchesQuery && matchesGame && matchesGrade;
-  }), [drafts, query, game, grade]);
+    const matchesStatus = status === 'Any status' || card.status === status;
+    return matchesQuery && matchesGame && matchesGrade && matchesStatus;
+  }), [inv, query, game, grade, status]);
 
   return (
     <>
@@ -96,6 +130,15 @@ export function Inventory() {
               <option value="Pokemon">Pokémon</option>
             </select>
           </div>
+          <div className="field">
+            <label htmlFor="filter-status">Status</label>
+            <select id="filter-status" value={status} onChange={(event) => setStatus(event.target.value as StatusFilter)}>
+              <option>Any status</option>
+              <option>Draft</option>
+              <option>Listed</option>
+              <option>Sold</option>
+            </select>
+          </div>
         </div>
       </div>
       <section className="card table-card">
@@ -114,28 +157,28 @@ export function Inventory() {
             <span>CARD</span><span>TCG</span><span>PRINTING</span><span>CONDITION</span>
           </div>
         ) : null}
-        {visible.map((card) => (
+        {visible.map((card, index) => (
           <div
-            key={card.id}
+            key={`${card.cardId}-${index}`} // The same card can be in the inventory twice
             className="table-row inventory-grid"
             tabIndex={0}
             role="button"
-            onClick={() => navigate(`/inventory/${card.id}`)}
+            onClick={() => navigate(`/inventory/${card.cardId}`)}
             onKeyDown={(event) => {
               if (event.key === 'Enter' || event.key === ' ') {
                 event.preventDefault();
-                navigate(`/inventory/${card.id}`);
+                navigate(`/inventory/${card.cardId}`);
               }
             }}
           >
             <div className="inventory-card">
               <img
                 className="card-thumb"
-                src={card.imageUrl ?? PLACEHOLDER_IMAGE}
-                alt={`${card.cardName} card`}
+                src={card.image || PLACEHOLDER_IMAGE}
+                alt={`${card.name} card`}
               />
               <div>
-                <p className="cell-title">{card.cardName}</p>
+                <p className="cell-title">{card.name}</p>
                 <p className="cell-sub">{card.setName}{card.cardNumber ? ` · ${card.cardNumber}` : ''}</p>
               </div>
             </div>
@@ -144,7 +187,7 @@ export function Inventory() {
             <span>
               <span className="pill pill-cyan">
                 <img src="/assets/dot-cyan.svg" alt="" width={6} height={6} />
-                {card.gradingAuthority !== 'None' ? `${card.gradingAuthority} ${card.grade}` : card.condition}
+                {card.grade || 'Ungraded'}
               </span>
             </span>
           </div>
