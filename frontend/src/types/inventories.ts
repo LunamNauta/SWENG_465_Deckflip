@@ -1,5 +1,5 @@
 export type Game = 'Pokemon' | 'Magic';
-export type Status = 'Draft' | 'Listed' | 'Sold'
+export type Status = 'Draft' | 'Published' | 'Sold'
 
 // What each row will show
 export interface InvCard {
@@ -17,7 +17,7 @@ export interface InvCard {
 }
 
 // One row in the inventories table, with user_id renamed to userId for the frontend
-export interface Inventory { 
+export interface Inventory {
     id: number;
     userId: number;
     cardId: number[];
@@ -29,6 +29,6 @@ export interface Inventory {
     game: Game[];
     grade: string[];
     value: number[];
-    status: string[]; // Whether it's a draft or a listing. 
+    status: string[]; // 'draft', 'published' or 'sold'
     sites: string[][];
 }

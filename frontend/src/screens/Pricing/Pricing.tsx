@@ -3,30 +3,17 @@ import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { money } from '../../util/formatHelpers';
-import type { DraftInput, Game } from '../../types/drafts';
-import type { MarketData, PriceRecommendation } from '../../types/market';
+import { MARKETPLACES } from '../../util/marketplaces';
+import type { MarketData } from '../../types/market';
 import { useUi } from '../../components/UiContext';
-import { apiRequest } from '../../api/apiHelper';
+import { getPriceRecommendation } from '../../api/marketApi';
 import { errorMessage } from '../../util/errorHelpers';
+import type { PricingCard, PublishState} from '../../types/publisher';
+
 
 //----------
 // Constants
 //----------
-
-// The game names we expect
-const GAME_SLUGS: Record<Game, string> = {
-  Pokemon: 'pokemon',
-  Magic: 'magic',
-};
-
-const MARKETS = [
-  { name: 'eBay', structure: '13.25% + $0.30', fee: (price: number) => price * 0.1325 + 0.3 },
-  // Simple placeholder for now. TCGplayer's real fees (Feb 2026) are 10.75% commission + 2.5% + $0.30 payment processing:
-  // https://help.tcgplayer.com/hc/en-us/articles/201357836-Fees
-  { name: 'TCGplayer', structure: '5.00% flat fee', fee: (price: number) => price * 0.05 },
-  { name: 'CardMarket', structure: '-', fee: (price: number) => price * 0.0 },
-  { name: 'Depop', structure: '10.00% flat fee', fee: (price: number) => price * 0.1 },
-];
 
 // MOCK DATA: made-up recent sales. Replace with real sales once the backend returns them
 const SALES = [
@@ -41,7 +28,7 @@ const SALES = [
 //-----------------
 
 // The card Editor sent with navigate('/pricing', { state: { card } }), or null if there isn't one
-function readCard(state: unknown): Pick<DraftInput, 'game' | 'cardName' | 'setName' | 'cardNumber' | 'printing' | 'tcgplayerId' | 'cardsightId'> | null {
+function readCard(state: unknown): PricingCard | null {
   if (typeof state !== 'object' || state === null || !('card' in state)) return null;
 
   const card: unknown = state.card;
@@ -77,9 +64,11 @@ export function Pricing() {
   const [cogs, setCogs] = useState('0');
   const [tcgplayer, setTcgplayer] = useState<MarketData | null>(null);
   const [ebay, setEbay] = useState<MarketData | null>(null);
+  // True while prices load, so Publisher is never opened with prices that haven't arrived yet
+  const [loading, setLoading] = useState(false);
 
-  // Ask TCGplayer and eBay together when the page opens with a card from Editor.
-  // The TCGplayer call uses 1 of TCGAPI's 100 daily requests
+  // Get TCGplayer's and eBay's prices and the recommended price in one request when the page opens with a card from Editor.
+  // The backend saves each marketplace's result for a day, so reopening this page doesn't use more API requests
   useEffect(() => {
     // Clear the last card's data so it never shows next to a different card
     setTcgplayer(null);
@@ -89,51 +78,9 @@ export function Pricing() {
     if (!pricingCard || !pricingCard.cardName.trim()) return;
 
     let cancelled = false;
-    const gameName = GAME_SLUGS[pricingCard.game];
-    const cardName = pricingCard.cardName.trim();
 
-    const tcgParams = new URLSearchParams({
-      marketplace: 'tcgplayer',
-      tcgplayer_id: String(pricingCard.tcgplayerId),
-      printing: pricingCard.printing,
-    });
-
-    let roughPrice = 0;
-    Promise.allSettled([
-      apiRequest<MarketData>(`/api/market/data?${tcgParams}`),
-    ]).then(([tcgResult]) => {
-      if (cancelled) return;
-      if (tcgResult.status === 'fulfilled') {
-        setTcgplayer(tcgResult.value);
-        roughPrice = tcgResult.value.marketPrice || 0;
-      }
-      else toast(`Could not get the TCGplayer price: ${errorMessage(tcgResult.reason)}`);
-    });
-
-    // eBay prices come from CardSight. A scanned card's id skips the search; otherwise set and number pick the printing.
-    // The backend saves the result for a day, so reopening this page doesn't use more CardSight requests
-    const ebayParams = new URLSearchParams({
-      marketplace: 'ebay',
-      card_name: cardName,
-      game_name: gameName,
-      set_name: pricingCard.setName.trim(),
-      card_number: pricingCard.cardNumber.trim(),
-      roughPrice: roughPrice.toString()
-    });
-    if (pricingCard.cardsightId) ebayParams.set('cardsight_id', pricingCard.cardsightId);
-
-    // All params each marketplace needs in one request
-    const params = new URLSearchParams({
-    tcgplayer_id: String(pricingCard.tcgplayerId),
-    printing: pricingCard.printing,
-    card_name: cardName,
-    game_name: gameName,
-    set_name: pricingCard.setName.trim(),
-    card_number: pricingCard.cardNumber.trim(),
-    });
-    if (pricingCard.cardsightId) params.set('cardsight_id', pricingCard.cardsightId);
-
-    apiRequest<PriceRecommendation>(`/api/market/recommend?${params}`)
+    setLoading(true);
+    getPriceRecommendation(pricingCard)
       .then((result) => {
         if (cancelled) return;
         setTcgplayer(result.tcgplayer);
@@ -143,6 +90,9 @@ export function Pricing() {
       })
       .catch((err) => {
         if (!cancelled) toast(`Could not get a recommended price: ${errorMessage(err)}`);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
 
     // If a different card is sent before these requests finish, ignore their results
@@ -150,6 +100,21 @@ export function Pricing() {
       cancelled = true;
     };
   }, [pricingCard, toast]);
+
+  // Everything Publisher needs, so it can rank marketplaces without asking the backend again
+  function goToPublisher() {
+    if (!pricingCard) return;
+
+    const typed = Number(listPrice);
+    const publish: PublishState = {
+      card: pricingCard,
+      tcgplayer,
+      ebay,
+      recommendedPrice: recommended,
+      listPrice: Number.isFinite(typed) && typed > 0 ? typed : null,
+    };
+    navigate('/publisher', { state: { publish } });
+  }
 
   const rows = useMemo(() => {
     const typedPrice = Number(listPrice) || 0;
@@ -159,7 +124,7 @@ export function Pricing() {
       if (name === 'eBay') return ebay?.marketPrice ?? null;
       return null;
     };
-    return MARKETS.map((row) => {
+    return MARKETPLACES.map((row) => {
       // TCGplayer and eBay use their live price once it loads. The others use the typed listing price
       const quoted = livePrice(row.name);
       const usesMarketPrice = quoted !== null;
@@ -244,7 +209,7 @@ export function Pricing() {
             ))}
           </div>
           <div className="push-end">
-            <button className="btn btn-primary btn-lg" type="button" onClick={() => navigate('/publisher')}>Proceed to Publishing</button>
+            <button className="btn btn-primary btn-lg" type="button" disabled={!pricingCard || loading} onClick={goToPublisher}>{loading ? 'Loading prices…' : 'Proceed to Publishing'}</button>
           </div>
         </section>
       </div>

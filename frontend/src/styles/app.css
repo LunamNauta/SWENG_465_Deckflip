@@ -804,6 +804,35 @@ label.field {
 .fee-table .table-head { height: 36px; }
 .push-end { margin-top: auto; display: flex; justify-content: flex-end; }
 
+/* Publisher: one marketplace, a link to it. The best one is shown larger at the top */
+.market-option {
+  width: 100%;
+  background: var(--inset);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  color: inherit;
+  text-decoration: none;
+}
+.market-option:hover { border-color: var(--purple); }
+.market-option.is-best { border-color: var(--purple); background: var(--raised); padding: 20px; }
+.market-option.is-unavailable { opacity: 0.6; }
+.market-main { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.market-option strong { display: block; font-size: 14px; }
+.market-option span span { display: block; color: var(--muted); font-size: 11px; }
+.market-payout { text-align: right; flex: none; }
+.market-payout strong { font-size: 18px; color: var(--green); }
+.market-option.is-best .market-payout strong { font-size: 28px; }
+.market-option.is-unavailable .market-payout strong { color: var(--muted); }
+.market-payout strong.is-negative { color: var(--rose); }
+.market-reason { margin: 0; color: var(--muted); font-size: 12px; }
+.market-warning { margin: 0; color: var(--amber); font-size: 12px; line-height: 1.5; }
+
+/* Publisher: one marketplace to publish the card to, toggled on or off */
 .channel {
   width: 100%;
   background: var(--inset);
@@ -824,16 +853,6 @@ label.field {
   display: grid; place-items: center; color: var(--text); font-size: 11px; font-weight: 800;
 }
 .channel.is-on .check { background: var(--purple-bg); border-color: var(--purple); }
-.auction {
-  background: var(--inset);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.auction-top { display: flex; justify-content: space-between; align-items: center; font-weight: 700; }
 .toggle {
   width: 42px; height: 22px; border: 0; padding: 0; background: transparent; position: relative;
 }

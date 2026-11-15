@@ -3,7 +3,7 @@ import { query } from '../../core/db.ts';
 import type { Game } from '../../core/games.ts';
 
 // One row in the inventories table, with user_id renamed to userId for the frontend
-export interface Inventory { 
+export interface Inventory {
     id: number;
     userId: number;
     cardId: number[];
@@ -15,7 +15,7 @@ export interface Inventory {
     game: Game[];
     grade: string[];
     value: number[];
-    status: string[]; // Whether it's a draft or a listing. 
+    status: string[]; // Whether it's a draft or a listing.
     sites: string[][];
 }
 
@@ -78,7 +78,7 @@ export async function db_update_card(user_id: number, card_id: number, card_name
             sites[t.pos] = $12
         FROM target t
         WHERE i.user_id = t.user_id AND t.pos IS NOT NULL
-        RETURNING user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites`,
+        RETURNING i.user_id AS "userId", card_id AS "cardId", card_name AS "cardName", set_name AS "setName", card_number AS "cardNumber", printing, card_image AS "cardImage", game, grade, price AS value, card_status AS status, sites`,
         [user_id, card_id, card_name, set_name, card_number, printing, card_image, game, grade, price, card_status, sites_to_text(sites)]
       );
     return rows[0] ? read_sites(rows[0]) : null;
@@ -89,11 +89,11 @@ export async function db_rmv_card_from_inventory(user_id: number, rem_card_id: n
     const rows = await query<Inventory>(
         `WITH target AS (
             SELECT user_id, array_position(card_id, $2) AS pos
-            FROM inventories 
+            FROM inventories
             WHERE user_id = $1
         )
         UPDATE inventories i
-        SET 
+        SET
             card_id = card_id[1:t.pos-1] || card_id[t.pos+1:coalesce(array_length(card_id, 1), 0)],
             card_image = card_image[1:t.pos-1] || card_image[t.pos+1:coalesce(array_length(card_id, 1), 0)],
             card_name = card_name[1:t.pos-1] || card_name[t.pos+1:coalesce(array_length(card_id, 1), 0)],
@@ -107,21 +107,22 @@ export async function db_rmv_card_from_inventory(user_id: number, rem_card_id: n
             sites = sites[1:t.pos-1] || sites[t.pos+1:coalesce(array_length(card_id, 1), 0)]
         FROM target t
         WHERE i.user_id = t.user_id AND t.pos IS NOT NULL
-        RETURNING 
-            id, 
-            user_id AS "userId", 
-            card_id AS "cardId", 
-            card_name AS "cardName", 
+        RETURNING
+            id,
+            i.user_id AS "userId",
+            card_id AS "cardId",
+            card_name AS "cardName",
             set_name AS "setName",
             card_number AS "cardNumber",
             printing,
-            card_image AS "cardImage", 
-            game, 
-            grade, 
-            price AS "value", 
-            card_status AS "status", 
+            card_image AS "cardImage",
+            game,
+            grade,
+            price AS "value",
+            card_status AS "status",
             sites`,
         [user_id, rem_card_id]
     );
     return rows[0] ? read_sites(rows[0]) : null;
-}
+}
+

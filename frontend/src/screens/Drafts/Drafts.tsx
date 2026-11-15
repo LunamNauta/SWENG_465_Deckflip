@@ -5,6 +5,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
 import { apiRequest } from '../../api/apiHelper';
 import type { Draft } from '../../types/drafts';
+import type { PricingCard } from '../../types/publisher';
 import { errorMessage } from '../../util/errorHelpers';
 
 // Shown for drafts without a card image (mock drafts, or cards TCGplayer has no image for)
@@ -23,6 +24,21 @@ export function Drafts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+
+  // Open Publisher with the draft's card. Publisher loads its prices and ranks the marketplaces
+  function publishDraft(draft: Draft) {
+    if (draft.tcgplayerId === null) return;
+    const card: PricingCard = {
+      game: draft.game,
+      cardName: draft.cardName,
+      setName: draft.setName,
+      cardNumber: draft.cardNumber ?? '',
+      printing: draft.printing,
+      tcgplayerId: draft.tcgplayerId,
+      cardsightId: draft.cardsightId,
+    };
+    navigate('/publisher', { state: { card } });
+  }
 
   // Delete a draft on the backend, then remove it from the screen
   async function deleteDraft(draft: Draft) {
@@ -115,7 +131,16 @@ export function Drafts() {
               <p className="meta">{draft.gradingAuthority !== 'None' ? `Graded ${draft.gradingAuthority} ${draft.grade}` : draft.condition}</p>
             </div>
             <div className="draft-actions">
-              <button className="btn btn-primary" type="button" onClick={() => navigate('/publisher')}>Publish listing</button>
+              <button
+                className="btn btn-primary"
+                type="button"
+                // Publisher needs the exact card to look up its prices. Only mock drafts lack it
+                disabled={draft.tcgplayerId === null}
+                title={draft.tcgplayerId === null ? 'This draft has no exact card, so it has no prices' : undefined}
+                onClick={() => publishDraft(draft)}
+              >
+                Publish listing
+              </button>
               <button
                 className="btn btn-danger"
                 type="button"

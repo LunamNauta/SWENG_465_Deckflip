@@ -1,136 +1,149 @@
-// Overview screen: the orders feed and sales totals (placeholder data until the backend has orders)
-import { useEffect, useState } from 'react';
+// Overview screen: the cards the user has published, with totals. Reads the same inventory as the Inventory screen
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { money } from '../../util/formatHelpers';
 import { apiRequest } from '../../api/apiHelper';
+import { errorMessage } from '../../util/errorHelpers';
+import type { Inventory as InventoryRecord } from '../../types/inventories';
 
-interface Order {
-  id: string;
-  cardName: string;
-  buyerName: string;
-  buyerNote: string;
-  marketplace: string;
-  status: 'Paid' | 'Awaiting Shipment' | 'Awaiting Verification' | 'Cancelled';
-  netPayout: number;
+interface PublishedCard {
+  cardId: string;
+  name: string;
+  setName: string;
+  cardNumber: string;
+  grade: string;
+  value: number;
+  sites: string[];
 }
 
-// MOCK DATA: made-up orders, same as the orders rows in backend/db/init/99_mockData.sql. No orders API yet
-const SEED_ORDERS: Order[] = [
-  {
-    id: '39204-TCG',
-    cardName: 'Monkey D. Luffy Manga',
-    buyerName: 'Sarah Connor',
-    buyerNote: 'Verified Collector',
-    marketplace: 'TCGplayer Direct',
-    status: 'Paid',
-    netPayout: 3180,
-  },
-  {
-    id: '10924-EB',
-    cardName: 'Black Lotus (BGS 8.5)',
-    buyerName: 'Marcus Vance',
-    buyerNote: 'Verified Collector',
-    marketplace: 'eBay Store',
-    status: 'Awaiting Shipment',
-    netPayout: 22400,
-  },
-  {
-    id: '29402-CM',
-    cardName: 'Charizard ex 199/165',
-    buyerName: 'Nils Probst',
-    buyerNote: 'Verified Collector',
-    marketplace: 'CardMarket EU',
-    status: 'Awaiting Verification',
-    netPayout: 184,
-  },
-  {
-    id: '49201-DP',
-    cardName: 'Arceus XY Promo',
-    buyerName: 'Jessica Alba',
-    buyerNote: 'Verified Collector',
-    marketplace: 'Depop Social',
-    status: 'Cancelled',
-    netPayout: 0,
-  },
-];
+// The Editor stores a graded card's grade as e.g. 'PSA 10', and a raw card's grade as its condition ('Near Mint')
+const GRADING_AUTHORITIES = ['PSA', 'BGS', 'CGC'];
+const isGraded = (grade: string): boolean =>
+  GRADING_AUTHORITIES.some((authority) => grade.startsWith(`${authority} `));
 
-function statusClass(status: Order['status']) {
-  if (status === 'Paid') return 'pill pill-green';
-  if (status === 'Cancelled') return 'pill pill-rose';
-  return 'pill pill-amber';
-}
+// The backend stores the status in lowercase ('draft', 'published')
+const isPublished = (status: string | undefined): boolean => status?.toLowerCase() === 'published';
+
+// GET /api/inventory/me answers 404 with this message until the user has saved their first card. That's an empty list, not an error
+const isNoInventory = (message: string): boolean => message.toLowerCase().includes('no inventory yet');
 
 export function Overview() {
   const navigate = useNavigate();
-  const [orders, setOrders] = useState<Order[]>(SEED_ORDERS);
+  const [cards, setCards] = useState<PublishedCard[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    apiRequest<Order[]>('/api/orders')
-      .then((data) => {
-        if (!cancelled && Array.isArray(data)) setOrders(data);
+    // One inventory row per user, holding a parallel array per field, so card i is index i of each array
+    apiRequest<InventoryRecord>('/api/inventory/me')
+      .then((inventory) => {
+        if (cancelled) return;
+        const published: PublishedCard[] = [];
+        inventory?.cardId?.forEach((_, i) => {
+          if (!isPublished(inventory.status?.[i])) return;
+          published.push({
+            cardId: String(inventory.cardId?.[i] ?? ''),
+            name: inventory.cardName?.[i] ?? '',
+            setName: inventory.setName?.[i] ?? '',
+            cardNumber: inventory.cardNumber?.[i] ?? '',
+            grade: inventory.grade?.[i] ?? '',
+            value: inventory.value?.[i] ?? 0,
+            sites: inventory.sites?.[i] ?? [],
+          });
+        });
+        setCards(published);
       })
-      .catch(() => {});
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const message = errorMessage(err);
+        if (!isNoInventory(message)) setLoadError(message);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
   }, []);
 
+  const stats = useMemo(() => {
+    const totalValue = cards.reduce((sum, card) => sum + card.value, 0);
+    const storefronts = new Set(cards.flatMap((card) => card.sites)).size;
+    const graded = cards.filter((card) => isGraded(card.grade)).length;
+    return { totalValue, storefronts, graded, raw: cards.length - graded };
+  }, [cards]);
+
   return (
     <>
       <PageHeader
-        title="Orders Feed"
-        subtitle="Track live order fulfillment requests from eBay, TCGplayer, CardMarket, and Depop."
+        title="Overview"
+        subtitle="The cards you have published and the marketplaces they are on."
       />
       <div className="kpi-row">
         <article className="card kpi">
-          <div className="kpi-label">Active Orders <img className="kpi-dot" src="/assets/dot-active.svg" alt="" width={8} height={8} /></div>
-          <strong>4 Pending</strong>
-          <span>Across 4 storefronts</span>
+          <div className="kpi-label">Published Cards <img className="kpi-dot" src="/assets/dot-active.svg" alt="" width={8} height={8} /></div>
+          <strong>{cards.length} Published</strong>
+          <span>Across {stats.storefronts} storefront{stats.storefronts === 1 ? '' : 's'}</span>
         </article>
         <article className="card kpi">
-          <div className="kpi-label">Gross Sales Value <img className="kpi-dot" src="/assets/dot-sales.svg" alt="" width={8} height={8} /></div>
-          <strong>$25,791.00</strong>
-          <span>+$4,821 today</span>
+          <div className="kpi-label">Total Published Value <img className="kpi-dot" src="/assets/dot-sales.svg" alt="" width={8} height={8} /></div>
+          <strong>{money(stats.totalValue)}</strong>
+          <span>Combined value of published cards</span>
         </article>
         <article className="card kpi">
-          <div className="kpi-label">Net Payouts Queued <img className="kpi-dot" src="/assets/dot-payouts.svg" alt="" width={8} height={8} /></div>
-          <strong>$22,140.00</strong>
-          <span>Last verified Fridays</span>
+          <div className="kpi-label">Graded Cards <img className="kpi-dot" src="/assets/dot-payouts.svg" alt="" width={8} height={8} /></div>
+          <strong>{stats.graded} Graded</strong>
+          <span>{stats.raw} raw</span>
         </article>
       </div>
       <section className="card table-card">
         <div className="table-toolbar">
-          <span style={{ color: 'var(--text)', fontSize: 14, fontWeight: 700 }}>Active orders queued</span>
-          <span>Press Enter to open full order parameters</span>
+          <span style={{ color: 'var(--text)', fontSize: 14, fontWeight: 700 }}>
+            {loading ? 'Loading published cards…' : 'Published cards'}
+          </span>
+          <span>Press Enter to open a card's price history</span>
         </div>
-        <div className="table-head orders-grid">
-          <span>CARD / ORDER ID</span><span>BUYER INFO</span><span>SOLD MARKETPLACE</span><span className="right">PRICE</span><span>ORDER STATUS</span><span className="right">NET PAYOUT</span><span className="right">ACTIONS</span>
-        </div>
-        {orders.map((order) => (
+        {loadError ? <p className="trend-empty">Could not load inventory: {loadError}</p> : null}
+        {!loading && !loadError && cards.length === 0 ? (
+          <p className="trend-empty" style={{ padding: '16px' }}>No published cards yet. Publish a card from your inventory and it will show up here.</p>
+        ) : null}
+        {cards.length > 0 ? (
+          <div className="table-head orders-grid">
+            <span>CARD / CARD ID</span><span>SET</span><span>PUBLISHED ON</span><span className="right">PRICE</span><span>STATUS</span><span>CONDITION</span><span className="right">ACTIONS</span>
+          </div>
+        ) : null}
+        {cards.map((card, index) => (
           <div
-            key={order.id}
+            key={`${card.cardId}-${index}`} // The same card can be in the inventory twice
             className="table-row orders-grid"
             tabIndex={0}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') navigate('/fulfillment');
+              if (event.key === 'Enter') navigate(`/inventory/${card.cardId}`);
             }}
           >
             <div>
-              <p className="cell-title">{order.cardName}</p>
-              <p className="cell-sub">#{order.id}</p>
+              <p className="cell-title">{card.name}</p>
+              <p className="cell-sub">#{card.cardId}</p>
             </div>
             <div>
-              <p className="cell-title" style={{ fontWeight: 400 }}>{order.buyerName}</p>
-              <p className="cell-sub">{order.buyerNote}</p>
+              <p className="cell-title" style={{ fontWeight: 400 }}>{card.setName}</p>
+              <p className="cell-sub">{card.cardNumber}</p>
             </div>
-            <span style={{ color: 'var(--muted)', fontSize: 13 }}>{order.marketplace}</span>
-            <span />
-            <span><span className={statusClass(order.status)}>{order.status}</span></span>
-            <span className="money">{money(order.netPayout)}</span>
+            <span style={{ color: 'var(--muted)', fontSize: 13 }}>
+              {card.sites.length > 0 ? card.sites.join(', ') : '—'}
+            </span>
+            <span className="money">{money(card.value)}</span>
+            <span><span className="pill pill-green">Published</span></span>
+            <span>
+              <span className="pill pill-cyan">
+                <img src="/assets/dot-cyan.svg" alt="" width={6} height={6} />
+                {card.grade || 'Ungraded'}
+              </span>
+            </span>
             <span className="end">
-              <button className="btn" type="button" onClick={() => navigate('/fulfillment')}>Fulfill order</button>
+              <button className="btn" type="button" onClick={() => navigate(`/inventory/${card.cardId}`)}>View price history</button>
             </span>
           </div>
         ))}
