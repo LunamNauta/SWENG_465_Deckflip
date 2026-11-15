@@ -338,6 +338,11 @@ img { display: block; }
   font-size: 11px;
 }
 
+/* Analytics: four smaller tiles in one row, so the chart below gets more room */
+.kpi-row.kpi-compact { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.kpi-compact .kpi { padding: 14px 16px; gap: 8px; }
+.kpi-compact .kpi strong { font-size: 22px; }
+
 .platform { height: 203px; justify-content: flex-start; gap: 16px; }
 .platform.is-failed { border-color: var(--rose); }
 
@@ -492,6 +497,8 @@ img { display: block; }
 .trend-panel { margin-top: 16px; }
 .trend-panel .chart-card { min-height: 0; }
 .trend-chart { width: 100%; height: 280px; display: block; }
+/* Analytics: fill the card's whole width from the left edge. At a fixed 280px height a wide card shrank the chart into the middle */
+.analytics-chart .trend-chart { height: auto; aspect-ratio: 640 / 260; }
 .detail-chart .trend-chart { height: 420px; }
 .trend-empty { margin: 0; color: var(--muted); font-size: 13px; }
 .trend-change.down { color: var(--rose); }
@@ -1130,6 +1137,8 @@ button.account.is-active {
 
 @media (max-width: 1100px) {
   .editor, .calc, .publish, .ship, .split, .workspace, .kpi-row, .card-grid, .detail-layout { grid-template-columns: 1fr; }
+  /* Two tiles per row on narrow screens. Needs its own rule: .kpi-row.kpi-compact outranks .kpi-row above */
+  .kpi-row.kpi-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .detail-header { flex-direction: column; align-items: flex-start; }
   .detail-price { text-align: left; }
   .workspace { flex-direction: column; }
