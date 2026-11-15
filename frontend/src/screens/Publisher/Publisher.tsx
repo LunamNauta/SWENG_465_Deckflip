@@ -293,6 +293,15 @@ export function Publisher() {
   // Saved in ranking order, best first
   const sites = ranked.filter((name) => chosen.includes(name));
 
+  // The price saved with the card when it's published, and where it came from: the list price typed on Pricing,
+  // else the recommended price, else the best marketplace's price. null when there's no price at all
+  const top = options[0];
+  const publishPrice =
+    publish?.listPrice != null ? { amount: publish.listPrice, from: 'your list price on Pricing' }
+    : publish?.recommendedPrice != null ? { amount: publish.recommendedPrice, from: 'the recommended price' }
+    : top?.price != null ? { amount: top.price, from: `the ${top.marketplace.name} price` }
+    : null;
+
   function toggleSite(name: string) {
     const current = picked ?? defaults;
     setPicked(current.includes(name) ? current.filter((site) => site !== name) : [...current, name]);
@@ -313,7 +322,8 @@ export function Publisher() {
         '/api/inventory/me',
         'PUT',
         { 'Content-Type': 'application/json' },
-        { ...draft, cardStatus: 'published', sites },
+        // Without a price, Overview and Inventory count the card as $0. Keep the draft's own price if there's nothing better
+        { ...draft, price: publishPrice?.amount ?? draft.price, cardStatus: 'published', sites },
       );
       if (!saved) throw new Error('That card is no longer in your inventory.');
 
@@ -435,6 +445,13 @@ export function Publisher() {
           )) : null}
 
           <div className="form-actions" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+            {draft && publish ? (
+              <p className="market-reason">
+                {publishPrice
+                  ? `Will publish at ${money(publishPrice.amount)} (${publishPrice.from}).`
+                  : 'No price found, so the card will be published without one.'}
+              </p>
+            ) : null}
             <button
               className="btn btn-primary btn-lg"
               type="button"
