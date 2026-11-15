@@ -49,7 +49,7 @@ export function Drafts() {
 
       await apiRequest(
         '/api/inventory/remove', 
-        'PUT', 
+        'DELETE', 
         { 'Content-Type': 'application/json' }, 
         { cardId: draft.tcgplayerId }
       );
