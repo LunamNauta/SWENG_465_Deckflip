@@ -16,6 +16,7 @@ import {
   get_ebay_market_data_cached,
   get_tcgPlayer_market_data_by_id_cached,
   portfolio_value,
+  load_public_movers,
   top_movers,
 } from './market.service.ts';
 import { get_price_history } from './price-history.ts';
@@ -196,6 +197,17 @@ function history_error(err: unknown, res: Response): void {
     return;
   }
   res.status(502).json({ error: 'Could not load price history.' });
+}
+
+// GET /api/market/movers
+// Chase cards ranked by their weekly TCGplayer market move. Public, so the sign-in page can show it.
+export async function get_public_movers(_req: Request, res: Response): Promise<void> {
+  try {
+    res.status(200).json({ movers: await load_public_movers() });
+  }
+  catch (err) {
+    history_error(err, res);
+  }
 }
 
 // GET /api/market/trends

@@ -822,6 +822,49 @@
       "name": "Market",
       "item": [
         {
+          "name": "Public Movers (uses TCGAPI quota)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 429, 502]));",
+                  "if (pm.response.code === 200) pm.test('Has movers', () => pm.expect(pm.response.json().movers).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/market/movers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "market",
+                "movers"
+              ]
+            },
+            "description": "Largest TCGplayer dollar moves over the last 7 days, for Pokemon and Magic. No login. Uses 4 TCGAPI requests, then serves the saved list for a day."
+          }
+        },
+        {
           "name": "Get Market Data: TCGplayer (uses TCGAPI quota)",
           "event": [
             {

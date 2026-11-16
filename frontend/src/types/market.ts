@@ -85,3 +85,19 @@ export interface PortfolioTrend {
   };
   movers: CardMover[];
 }
+
+// GET /api/market/movers: one chase card ranked by its weekly TCGplayer move
+export interface PublicMover {
+  tcgplayerId: number;
+  name: string;
+  setName: string;
+  imageUrl: string | null;
+  printing: string;
+  price: number;
+  change: number; // Percent over the last 7 days
+  dollars: number; // USD over the last 7 days
+}
+
+export interface PublicMovers {
+  movers: PublicMover[];
+}
