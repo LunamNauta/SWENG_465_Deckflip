@@ -1193,6 +1193,87 @@ button.account.is-active {
 .logout-hint { margin: 0; text-align: center; color: var(--muted); font-size: 11px; }
 .logout-secure { margin: 0; display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 11px; }
 
+.search-panel {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.game-picks { display: flex; gap: 14px; flex-wrap: wrap; }
+.game-pick {
+  width: 220px;
+  height: 108px;
+  padding: 14px 16px;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.game-pick.is-on {
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px var(--purple-bg);
+}
+.game-pick img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.search-tools { display: flex; gap: 12px; align-items: flex-end; }
+.search-tools .search { flex: 1.4; }
+.search-tools .field { flex: 1; }
+.catalog-note { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; }
+.catalog-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+.catalog-hit {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--elevated);
+}
+.catalog-hit img {
+  width: 52px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 6px;
+  flex: none;
+  background: #05070b;
+}
+.catalog-hit-copy { flex: 1; min-width: 0; }
+.catalog-hit .btn { height: 32px; padding: 0 12px; flex: none; }
+.catalog-printing {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.catalog-printing select {
+  height: 28px;
+  max-width: 140px;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 11px;
+  padding: 0 6px;
+}
+.catalog-price { margin: 6px 0 0; display: flex; align-items: baseline; gap: 8px; }
+.catalog-price strong { color: var(--cyan); font-size: 14px; }
+.catalog-price span { color: var(--muted); font-size: 11px; }
+
 /* Public sign-in: same shell as the workspace, with a market ticker like a price board */
 .gate {
   min-height: 100vh;
@@ -1402,6 +1483,7 @@ button.account.is-active {
 
 @media (max-width: 1100px) {
   .editor, .calc, .publish, .ship, .split, .workspace, .kpi-row, .card-grid, .detail-layout { grid-template-columns: 1fr; }
+  .search-tools { flex-direction: column; align-items: stretch; }
   /* Two tiles per row on narrow screens. Needs its own rule: .kpi-row.kpi-compact outranks .kpi-row above */
   .kpi-row.kpi-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .detail-hero { flex-direction: column; }

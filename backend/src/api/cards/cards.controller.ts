@@ -5,7 +5,9 @@
 import type { Request, Response } from 'express';
 import { INVALID_GAME, is_game } from '../../core/games.ts';
 import { query_text } from '../../core/validation.ts';
-import { db_get_card_sets, db_get_card_versions, db_search_card_names } from './cards.repo.ts';
+import { get_catalog_prices, get_popular_prices } from '../market/market.service.ts';
+import type { CatalogPrintingPrice } from '../market/market.service.ts';
+import { db_get_card_sets, db_get_card_versions, db_list_game_sets, db_popular_cards, db_search_card_names, db_search_catalog, POPULAR_CARD_NAMES } from './cards.repo.ts';
 import { logger } from '../../core/logger.ts';
 
 const log = logger('cards');
@@ -60,6 +62,87 @@ export async function get_card_sets(req: Request, res: Response): Promise<void> 
   catch (err) {
     log.error('Failed to get card sets', err);
     res.status(500).json({ error: 'Failed to get card sets.' });
+  }
+}
+
+// Prices for one product, keyed by printing name in lowercase, first row kept when TCGAPI repeats a printing
+function prices_for_card(rows: CatalogPrintingPrice[]): CatalogPrintingPrice[] {
+  const kept: CatalogPrintingPrice[] = [];
+  for (const row of rows) {
+    const printing = row.printing.trim().toLowerCase();
+    if (kept.some((price) => price.printing.trim().toLowerCase() === printing)) continue;
+    kept.push(row);
+  }
+  return kept;
+}
+
+// GET /api/cards/set-list?game=Pokemon - Every set for that game, newest first
+export async function get_game_sets(req: Request, res: Response): Promise<void> {
+  const { game } = req.query;
+
+  if (!is_game(game)) {
+    res.status(400).json({ error: INVALID_GAME });
+    return;
+  }
+
+  try {
+    res.status(200).json(await db_list_game_sets(game));
+  }
+  catch (err) {
+    log.error('Failed to list card sets', err);
+    res.status(500).json({ error: 'Failed to list card sets.' });
+  }
+}
+
+// GET /api/cards/catalog?game=Pokemon[&q=charizard][&set=Base Set]
+// With q, cards from the local TCGplayer catalog plus current prices for that search.
+// Without q (or with fewer than 2 characters), the newest printings of popular cards.
+// Prices are cached TCGAPI searches; if those fail, cards still come back with prices: []
+export async function get_card_catalog(req: Request, res: Response): Promise<void> {
+  const { game } = req.query;
+  const text = query_text(req.query.q);
+  const setName = query_text(req.query.set);
+
+  if (!is_game(game)) {
+    res.status(400).json({ error: INVALID_GAME });
+    return;
+  }
+
+  const popular = text === null || text.length < 2;
+
+  try {
+    const found = popular
+      ? await db_popular_cards(game, POPULAR_CARD_NAMES[game], setName)
+      : await db_search_catalog(game, text, setName);
+    const live = popular
+      ? await get_popular_prices(game, POPULAR_CARD_NAMES[game])
+      : await get_catalog_prices(game, text);
+    const byId = new Map<number, CatalogPrintingPrice[]>();
+    for (const price of live ?? []) {
+      const list = byId.get(price.tcgplayerId) ?? [];
+      list.push(price);
+      byId.set(price.tcgplayerId, list);
+    }
+
+    res.status(200).json({
+      cards: found.cards.map((card) => ({
+        ...card,
+        game,
+        prices: prices_for_card(byId.get(card.tcgplayerId) ?? []).map((price) => ({
+          printing: price.printing,
+          marketPrice: price.marketPrice,
+          lowPrice: price.lowPrice,
+          priceAsOf: price.priceAsOf,
+        })),
+      })),
+      sets: found.sets,
+      livePrices: live !== null,
+      popular,
+    });
+  }
+  catch (err) {
+    log.error('Failed to search the card catalog', err);
+    res.status(500).json({ error: 'Failed to search the card catalog.' });
   }
 }
 

@@ -12,8 +12,9 @@
 import { find_cardsight_card_id, get_ebay_market_data } from '../../integrations/cardsight/ebay.ts';
 import { CardsightError } from '../../integrations/cardsight/client.ts';
 import type { EbayMiss, EbayMissCode, MarketData } from '../../core/market-data.ts';
+import type { Game } from '../../core/games.ts';
 import { logger } from '../../core/logger.ts';
-import { fetch_top_movers, get_tcgPlayer_market_data_by_id, TcgapiError, type PricePoint } from '../../integrations/tcgapi-dev.ts';
+import { fetch_top_movers, get_tcgPlayer_market_data_by_id, TcgapiError, tcgapi_dev_search, type PricePoint } from '../../integrations/tcgapi-dev.ts';
 import { db_get_cached, db_save_cached } from './market.repo.ts';
 import type { CachedResult } from './market.repo.ts';
 
@@ -133,6 +134,61 @@ export async function get_tcgPlayer_market_data_by_id_cached(
   const data = await get_tcgPlayer_market_data_by_id(tcgplayerId, printing);
   await db_save_cached(key, data);
   return data;
+}
+
+// One printing's current TCGplayer price, from a catalog search. Saved with the search so repeat lookups are free
+export interface CatalogPrintingPrice {
+  tcgplayerId: number;
+  printing: string;
+  marketPrice: number | null;
+  lowPrice: number | null;
+  priceAsOf: string | null;
+}
+
+const TCGAPI_GAME: Record<Game, string> = {
+  Pokemon: 'pokemon',
+  Magic: 'magic',
+};
+
+/*
+ * Current TCGplayer prices for a catalog text search. One TCGAPI search (of the 100 allowed per day),
+ * kept for a day. Null when TCGAPI fails, so the catalog can still be shown without prices.
+ */
+// Prices for the empty Search page: one cached search per popular name, merged together.
+// Null only when every search fails, so cards can still be listed without prices.
+export async function get_popular_prices(game: Game, names: string[]): Promise<CatalogPrintingPrice[] | null> {
+  const batches = await Promise.all(names.map((name) => get_catalog_prices(game, name)));
+  if (batches.every((batch) => batch === null)) return null;
+  return batches.flatMap((batch) => batch ?? []);
+}
+
+export async function get_catalog_prices(game: Game, text: string): Promise<CatalogPrintingPrice[] | null> {
+  const slug = TCGAPI_GAME[game];
+  const key = `tcgplayer:catalog:${slug}:${text.trim().toLowerCase()}`;
+  const saved = await db_get_cached<CatalogPrintingPrice[]>(key);
+  if (is_fresh(saved, PRICE_MAX_AGE_MS) && saved.data) return saved.data;
+
+  try {
+    const result = await tcgapi_dev_search(text.trim(), slug, 100, 'relevance');
+    const rows = Array.isArray(result.data) ? result.data : [];
+    const prices: CatalogPrintingPrice[] = [];
+    for (const row of rows) {
+      if (typeof row.tcgplayer_id !== 'number') continue;
+      prices.push({
+        tcgplayerId: row.tcgplayer_id,
+        printing: row.printing || 'Normal',
+        marketPrice: typeof row.market_price === 'number' ? row.market_price : null,
+        lowPrice: typeof row.low_price === 'number' ? row.low_price : null,
+        priceAsOf: row.market_price_as_of ?? null,
+      });
+    }
+    await db_save_cached(key, prices);
+    return prices;
+  }
+  catch (err) {
+    log.warn('Catalog price search failed; returning cards without live prices', err);
+    return null;
+  }
 }
 
 //-----------------------------------------------
