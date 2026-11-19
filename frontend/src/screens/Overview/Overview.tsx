@@ -143,7 +143,7 @@ export function Overview() {
               </span>
             </span>
             <span className="end">
-              <button className="btn" type="button" onClick={() => navigate(`/inventory/${card.cardId}`)}>View price history</button>
+              <button className="btn" type="button" onClick={() => navigate(`/inventory/${card.cardId}`)}>Edit Price / View History</button>
             </span>
           </div>
         ))}

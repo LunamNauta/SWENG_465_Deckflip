@@ -48,7 +48,7 @@ export function Drafts() {
       tcgplayerId: draft.tcgplayerId,
       cardsightId: draft.cardsightId,
     };
-    navigate('/publisher', { state: { card } });
+    navigate('/pricing', { state: { card } });
   }
 
   // Delete a draft on the backend, then remove it from the screen
