@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
+import { largeImage } from '../../util/cardImage';
 import type { CatalogCard, CatalogPrintingPrice, CatalogSearch } from '../../types/cards';
 import type { DraftInput, Game } from '../../types/drafts';
 import { errorMessage } from '../../util/errorHelpers';
@@ -105,7 +106,20 @@ export function Search() {
 
   async function addCard(card: CatalogCard) {
     const printing = printings[card.tcgplayerId] ?? defaultPrinting(card);
-    const body: DraftInput = {
+    const body = {
+      cardId: card.tcgplayerId,
+      cardName: card.cardName,
+      setName: card.setName,
+      cardNumber: card.cardNumber ?? '',
+      printing,
+      cardImage: card.imageUrl ? largeImage(card.imageUrl) : '',
+      game: card.game,
+      grade: 'Near Mint',
+      price: null,
+      cardStatus: 'Draft',
+      sites: [] as string[],
+  };
+    /*const body: DraftInput = {
       game: card.game,
       cardName: card.cardName,
       setName: card.setName,
@@ -119,10 +133,10 @@ export function Search() {
       grade: '',
       certNumber: '',
     };
-
+    */
     setAddingId(card.tcgplayerId);
     try {
-      await apiRequest('/api/drafts/addDraft', 'POST', { 'Content-Type': 'application/json' }, body);
+      await apiRequest('/api/inventory/add', 'PUT', { 'Content-Type': 'application/json' }, body);
       toast(`Added ${card.cardName} to your inventory.`);
     }
     catch (err) {
