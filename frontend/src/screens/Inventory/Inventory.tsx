@@ -84,12 +84,16 @@ export function Inventory() {
     const matchesQuery = haystack.includes(query.trim().toLowerCase());
     const matchesGame = game === 'All games' || card.game === game;
     const graded = isGraded(card.grade);
+    const matchesPrice = price === 'Any listed price' 
+      || (price === 'Below $100.00' && (card.value < 100))
+      || (price === 'Below $500.00' && (card.value < 500))
+      || (price === 'Over $500.00' && (card.value >= 500));
     const matchesGrade = grade === 'All conditions'
       || (grade === 'Graded' && graded)
       || (grade === 'Raw' && !graded);
     const matchesStatus = status === 'Any status' || card.status === status;
-    return matchesQuery && matchesGame && matchesGrade && matchesStatus;
-  }), [inv, query, game, grade, status]);
+    return matchesQuery && matchesGame && matchesGrade && matchesPrice && matchesStatus;
+  }), [inv, query, game, grade, price, status]);
 
   return (
     <>
@@ -139,6 +143,15 @@ export function Inventory() {
               <option>Sold</option>
             </select>
           </div>
+          <div className="field">
+            <label htmlFor="filter-status">Price</label>
+            <select id="filter-status" value={price} onChange={(event) => setPrice(event.target.value as PriceFilter)}>
+              <option>Any listed price</option>
+              <option>Below $100.00</option>
+              <option>Below $500.00</option>
+              <option>Over $500.00</option>
+            </select>
+          </div>
         </div>
       </div>
       <section className="card table-card">
@@ -154,7 +167,7 @@ export function Inventory() {
         ) : null}
         {visible.length > 0 ? (
           <div className="table-head inventory-grid">
-            <span>CARD</span><span>TCG</span><span>PRINTING</span><span>CONDITION</span>
+            <span>CARD</span><span>TCG</span><span>PRINTING</span><span>CONDITION</span><span>PRICE</span>
           </div>
         ) : null}
         {visible.map((card, index) => (
@@ -190,6 +203,7 @@ export function Inventory() {
                 {card.grade || 'Ungraded'}
               </span>
             </span>
+            <span style={{ color: 'var(--muted)', fontSize: 12 }}>{card.value}</span>
           </div>
         ))}
       </section>
