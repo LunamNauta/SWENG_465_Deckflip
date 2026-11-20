@@ -167,7 +167,7 @@ export function Inventory() {
         ) : null}
         {visible.length > 0 ? (
           <div className="table-head inventory-grid">
-            <span>CARD</span><span>TCG</span><span>PRINTING</span><span>CONDITION</span><span>PRICE</span>
+            <span>CARD</span><span>TCG</span><span>PRINTING</span><span>CONDITION</span><span>PRICE</span><span>LISTED SITES</span>
           </div>
         ) : null}
         {visible.map((card, index) => (
@@ -204,6 +204,15 @@ export function Inventory() {
               </span>
             </span>
             <span style={{ color: 'var(--muted)', fontSize: 12 }}>{card.value}</span>
+            {card.sites?.[0] &&
+              card.sites.map((site, index) => (
+                <span key={index}>
+                  <span className="pill pill-rose">
+                    <img src="/assets/dot-rose.svg" alt="" width={6} height={6} />
+                    {site}
+                  </span>
+                </span>
+              ))}
           </div>
         ))}
       </section>
