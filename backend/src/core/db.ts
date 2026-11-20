@@ -145,6 +145,61 @@ export async function initDatabase(): Promise<void> {
   `;
   // The Editor can search sets before a card name is picked. Without this, that search reads every card (~300 ms)
   const createSetNameIndexQuery = `CREATE INDEX IF NOT EXISTS existing_cards_set_name_trgm ON existing_cards USING GIN (set_name gin_trgm_ops);`;
+  // eBay publishing. Same as db/init/04_ebay.sql
+  const createEbayAccountsQuery = `
+    CREATE TABLE IF NOT EXISTS ebay_accounts (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      environment TEXT NOT NULL CHECK (environment IN ('sandbox', 'production')),
+      ebay_user_id TEXT,
+      ebay_username TEXT,
+      refresh_token_enc TEXT NOT NULL,
+      refresh_token_expires_at TIMESTAMPTZ NOT NULL,
+      access_token_enc TEXT,
+      access_token_expires_at TIMESTAMPTZ,
+      scopes TEXT NOT NULL,
+      fulfillment_policy_id TEXT,
+      payment_policy_id TEXT,
+      return_policy_id TEXT,
+      merchant_location_key TEXT,
+      ship_country TEXT,
+      ship_postal_code TEXT,
+      ship_city TEXT,
+      ship_state TEXT,
+      connected_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `;
+  const createEbayOauthStatesQuery = `
+    CREATE TABLE IF NOT EXISTS ebay_oauth_states (
+      state TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+  `;
+  const createEbayListingsQuery = `
+    CREATE TABLE IF NOT EXISTS ebay_listings (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      draft_id INTEGER,
+      tcgplayer_id INTEGER NOT NULL,
+      printing TEXT NOT NULL,
+      card_name TEXT NOT NULL,
+      sku TEXT NOT NULL,
+      offer_id TEXT,
+      listing_id TEXT,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'published', 'ended')),
+      title TEXT NOT NULL,
+      price NUMERIC(12, 2) NOT NULL,
+      environment TEXT NOT NULL CHECK (environment IN ('sandbox', 'production')),
+      last_error TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      published_at TIMESTAMPTZ,
+      ended_at TIMESTAMPTZ,
+      UNIQUE (user_id, sku)
+    );
+  `;
+  const createEbayListingsIndexQuery = `CREATE INDEX IF NOT EXISTS ebay_listings_user_status ON ebay_listings (user_id, status);`;
   try {
     await query(createUsersTableQuery);
     await query(createRefreshTokensTableQuery);
@@ -153,6 +208,10 @@ export async function initDatabase(): Promise<void> {
     await query(createCardPriceDaysQuery);
     await query(createCardPriceFetchesQuery);
     await query(createSetNameIndexQuery);
+    await query(createEbayAccountsQuery);
+    await query(createEbayOauthStatesQuery);
+    await query(createEbayListingsQuery);
+    await query(createEbayListingsIndexQuery);
     log.info('Database tables verified/initialized successfully');
   }
   catch (err) {

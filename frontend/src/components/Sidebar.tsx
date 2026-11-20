@@ -13,8 +13,7 @@ interface NavItem {
 const NAV: NavItem[] = [
   { path: '/search', label: 'Search', icon: '/assets/search.svg' },
   { path: '/overview', label: 'Overview', icon: '/assets/house.svg', also: ['/fulfillment'] },
-  // Integrations is hidden for now (may be removed later). Uncomment to bring it back
-  // { path: '/integrations', label: 'Integrations', icon: '/assets/icon-integrations.svg' },
+  { path: '/integrations', label: 'Integrations', icon: '/assets/icon-integrations.svg' },
   { path: '/analytics', label: 'Analytics', icon: '/assets/icon-analytics.svg' },
   { path: '/inventory', label: 'Inventory', icon: '/assets/icon-inventory.svg' },
   { path: '/drafts', label: 'Drafts', icon: '/assets/icon-drafts.svg' },

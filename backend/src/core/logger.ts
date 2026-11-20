@@ -210,8 +210,9 @@ export function preview(value: unknown, depth = 0): unknown {
 }
 
 // Secrets in a URL's query string: ?api_key=abc -> ?api_key=[hidden]. Our APIs take keys in headers, but just in case
+// code and state are eBay's sign-in redirect (GET /api/ebay/callback?code=...&state=...): one-time values, but still credentials
 export function hide_url_secrets(url: string): string {
-  return url.replace(/([?&](?:api[-_]?key|key|token|secret|password)=)[^&]*/gi, '$1[hidden]');
+  return url.replace(/([?&](?:api[-_]?key|key|token|secret|password|code|state)=)[^&]*/gi, '$1[hidden]');
 }
 
 // An Error's fields aren't enumerable, so JSON.stringify(err) is just {}. Copy the useful ones by hand.

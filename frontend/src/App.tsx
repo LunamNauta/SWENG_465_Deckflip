@@ -7,8 +7,7 @@ import { AppLayout } from './components/AppLayout';
 import { SignIn } from './screens/SignIn/SignIn';
 import { SignUp } from './screens/SignUp/SignUp';
 import { Overview } from './screens/Overview/Overview';
-// Integrations is hidden for now (may be removed later). Uncomment to bring it back
-// import { Integrations } from './screens/Integrations/Integrations';
+import { Integrations } from './screens/Integrations/Integrations';
 import { Analytics } from './screens/Analytics/Analytics';
 import { Inventory } from './screens/Inventory/Inventory';
 import { Search } from './screens/Search/Search';
@@ -35,7 +34,7 @@ export function App() {
             {/* Logged-in pages: RequireAuth checks the session, AppLayout adds the sidebar */}
             <Route element={<RequireAuth><AppLayout /></RequireAuth>}>
               <Route path="/overview" element={<Overview />} />
-              {/* <Route path="/integrations" element={<Integrations />} /> */}
+              <Route path="/integrations" element={<Integrations />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/search" element={<Search />} />

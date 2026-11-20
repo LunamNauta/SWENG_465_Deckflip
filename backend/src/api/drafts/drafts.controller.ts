@@ -8,6 +8,7 @@ import { db_get_existing_card } from '../cards/cards.repo.ts';
 import { INVALID_GAME, is_game } from '../../core/games.ts';
 import { is_db_id, is_filled, is_uuid } from '../../core/validation.ts';
 import { db_create_draft, db_delete_draft, db_get_drafts } from './drafts.repo.ts';
+import { EbayServiceError, end_listings_for_draft } from '../ebay/ebay.service.ts';
 import type { Draft } from './drafts.repo.ts';
 import { logger } from '../../core/logger.ts';
 
@@ -162,6 +163,11 @@ export async function delete_draft(req: Request, res: Response): Promise<void> {
   }
 
   try {
+    // A card live on eBay has to come down first. Deleting the draft but leaving the listing up would mean someone can buy
+    // a card the seller no longer tracks. If eBay can't take it down, the draft is kept, so it's still on screen to deal with.
+    // Does nothing (and doesn't call eBay) for a draft that was never listed
+    await end_listings_for_draft(userId, draftId);
+
     const deleted = await db_delete_draft(draftId, userId);
 
     // Same answer whether the draft doesn't exist or belongs to someone else,
@@ -174,6 +180,10 @@ export async function delete_draft(req: Request, res: Response): Promise<void> {
     res.status(200).json(to_draft_response(deleted));
   }
   catch (err) {
+    if (err instanceof EbayServiceError) {
+      res.status(err.status).json({ error: err.message, code: err.code });
+      return;
+    }
     log.error('Failed to delete draft', err);
     res.status(500).json({ error: 'Failed to delete draft.' });
   }

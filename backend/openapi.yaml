@@ -29,6 +29,8 @@ tags:
     description: Search the card catalog, for the Editor's name, set and number fields
   - name: Drafts
     description: Cards a user saved from the Editor
+  - name: eBay
+    description: Connect a seller's eBay account and list their cards on it
   - name: Inventory
     description: Lists of card ids a user owns. No screen uses these yet
   - name: Market
@@ -457,6 +459,482 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/status:
+    get:
+      operationId: getEbayStatus
+      summary: Where the logged-in user is in setting up eBay
+      description: >
+        Never calls eBay, so it is fast and free. `ready` is true when the user is connected and has chosen the three
+        policies and a ship-from postal code; until then `missing` says what is left, in plain words.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user's eBay setup.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/connect:
+    get:
+      operationId: getEbayConnect
+      summary: Get the eBay sign-in URL
+      description: >
+        Returns the eBay page where the seller signs in and agrees to the permissions. Send the browser to `url`.
+        It is a request that returns the URL, not a redirect, because a plain browser redirect can't carry the
+        Authorization header. When the seller finishes, eBay sends the browser to `GET /api/ebay/callback`.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The sign-in URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  url:
+                    type: string
+                    example: https://auth.sandbox.ebay.com/oauth2/authorize?client_id=...&response_type=code&state=...
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/EbayNotConfigured'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/callback:
+    get:
+      operationId: ebayCallback
+      summary: Where eBay sends the seller after they sign in
+      description: >
+        Called by the seller's browser, not by an API client, so it needs no login. The `state` is how we know which
+        user is coming back. It is single use and expires after 10 minutes. Always answers with a redirect to the
+        frontend's Integrations screen: `?ebay=connected` on success, or `?ebay=error&message=...`.
+      tags:
+        - eBay
+      security: []
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+          description: The one-time code from eBay.
+        - name: state
+          in: query
+          required: false
+          schema:
+            type: string
+          description: The value we made when the sign-in started, returned unchanged by eBay.
+      responses:
+        '302':
+          description: Redirect to the Integrations screen, with the outcome in the query string.
+
+  /api/ebay/connection:
+    delete:
+      operationId: deleteEbayConnection
+      summary: Disconnect eBay
+      description: >
+        Forgets the saved tokens, policies and address. Listings that are already live stay live on eBay, but can no
+        longer be ended from Deckflip until the user connects again.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user's eBay setup after disconnecting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/policies:
+    get:
+      operationId: getEbayPolicies
+      summary: The seller's shipping, payment and return policies
+      description: >
+        Calls eBay. Every listing points at one policy of each kind, and they hold the settings Deckflip doesn't ask about
+        (carrier, shipping cost, handling time, return window). The seller makes them in eBay Seller Hub.
+        If `optedIn` is false the seller doesn't use business policies yet, and the lists are empty until they opt in.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The seller's policies.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayPolicies'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/EbayNotConnected'
+        '502':
+          $ref: '#/components/responses/EbayUnavailable'
+        '503':
+          $ref: '#/components/responses/EbayNotConfigured'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/policies/opt-in:
+    post:
+      operationId: optInToEbayPolicies
+      summary: Turn on business policies on the seller's eBay account
+      description: >
+        Calls eBay and changes the seller's eBay account, so only call it when the seller asks for it. They still have to
+        create the policies themselves in Seller Hub. Returns the policies, the same as `GET /api/ebay/policies`.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The seller's policies after opting in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayPolicies'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/EbayNotConnected'
+        '422':
+          $ref: '#/components/responses/EbayRejected'
+        '502':
+          $ref: '#/components/responses/EbayUnavailable'
+        '503':
+          $ref: '#/components/responses/EbayNotConfigured'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/settings:
+    put:
+      operationId: putEbaySettings
+      summary: Choose the policies and ship-from address to list with
+      description: >
+        Send any of the fields. Policy ids are checked against the seller's real policies on eBay, and the address is
+        saved on their eBay account too, since every listing names one. Calls eBay.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EbaySettingsInput'
+      responses:
+        '200':
+          description: The user's eBay setup after saving.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayStatus'
+        '400':
+          description: >
+            Nothing to save, an invalid field, or a policy id that isn't on the seller's eBay account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/EbayNotConnected'
+        '422':
+          $ref: '#/components/responses/EbayRejected'
+        '502':
+          $ref: '#/components/responses/EbayUnavailable'
+        '503':
+          $ref: '#/components/responses/EbayNotConfigured'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/preview:
+    get:
+      operationId: getEbayPreview
+      summary: What would be listed for a card, without listing it
+      description: >
+        Works from the user's newest draft of that card and printing that isn't live on eBay yet. Needs no eBay
+        connection and doesn't call eBay. `problems` are things that would stop the listing, such as a grade eBay
+        doesn't have. `warnings` are worth knowing but don't stop it.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: tcgplayerId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 42382
+        - name: printing
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Holofoil
+      responses:
+        '200':
+          description: The listing as it would be sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayPreview'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No draft of that card is waiting to be listed. It may already be live on eBay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/publish:
+    post:
+      operationId: publishToEbay
+      summary: List a card on eBay
+      description: >
+        Calls eBay, and the listing is live when this answers. Each step is safe to repeat, so after a failure the same
+        request can simply be sent again; it picks up the half-made listing instead of making a second one.
+        Nothing is sent to eBay if the card has `problems` (see `GET /api/ebay/preview`).
+        The card is found from `tcgplayerId` and `printing`: the newest draft of it that isn't live on eBay yet.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EbayPublishInput'
+      responses:
+        '201':
+          description: The card is live on eBay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayPublishResult'
+        '400':
+          description: A missing or invalid field, or a price eBay won't take ($0.99 to $99,999.99).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No draft of that card is waiting to be listed. It may already be live on eBay.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: >
+            eBay isn't connected, setup isn't finished (the message says what is missing), eBay no longer accepts the
+            connection, or this card is already being published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayError'
+        '422':
+          description: >
+            The card can't be described to eBay (for example a grade eBay doesn't have), or eBay refused the listing.
+            `error` is written for the screen and includes eBay's reason.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayError'
+        '502':
+          $ref: '#/components/responses/EbayUnavailable'
+        '503':
+          $ref: '#/components/responses/EbayNotConfigured'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/listings:
+    get:
+      operationId: getEbayListings
+      summary: The logged-in user's eBay listings
+      description: Newest first, up to 200. Includes listings that failed part way (`pending`, with `lastError`) and ended ones.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The user's listings. Empty array if they have none.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EbayListing'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/listings/{id}:
+    delete:
+      operationId: endEbayListing
+      summary: Take a listing off eBay
+      description: >
+        Calls eBay. The offer goes back to unpublished, so the same card can be listed again later. If eBay says the
+        listing wasn't live anyway (it sold, or was ended on eBay) that counts as done. Someone else's listing returns 404,
+        the same as one that doesn't exist.
+      tags:
+        - eBay
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 3
+          description: The `id` of the listing record, not eBay's item number.
+      responses:
+        '200':
+          description: The listing, now ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EbayListing'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/EbayNotConnected'
+        '422':
+          $ref: '#/components/responses/EbayRejected'
+        '502':
+          $ref: '#/components/responses/EbayUnavailable'
+        '503':
+          $ref: '#/components/responses/EbayNotConfigured'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/ebay/account-deletion:
+    get:
+      operationId: ebayAccountDeletionChallenge
+      summary: eBay's check that this endpoint is ours
+      description: >
+        Called by eBay's servers when the endpoint is saved in the developer portal, so it needs no login. Answers with
+        the SHA-256 of `challenge_code`, `EBAY_VERIFICATION_TOKEN` and `EBAY_NOTIFICATION_ENDPOINT` joined in that order.
+        eBay requires every developer to subscribe to account deletion notices before using production keys.
+      tags:
+        - eBay
+      security: []
+      parameters:
+        - name: challenge_code
+          in: query
+          required: true
+          schema:
+            type: string
+          example: a8628072-3d33-4e3e-b0e2-f4a3c1d8e4a1
+      responses:
+        '200':
+          description: The answer to the challenge.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  challengeResponse:
+                    type: string
+                    description: Lowercase hex, 64 characters.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '503':
+          description: EBAY_VERIFICATION_TOKEN or EBAY_NOTIFICATION_ENDPOINT is not set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: ebayAccountDeletionNotice
+      summary: eBay says an eBay account was closed
+      description: >
+        Called by eBay's servers, so it needs no login. Deletes what we keep about that eBay account: the tokens,
+        policies and address, and ends its listing records. Answers 204 whether or not we knew the account, so eBay
+        doesn't resend. Notices are not signature-checked yet.
+      tags:
+        - eBay
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                metadata:
+                  type: object
+                  properties:
+                    topic:
+                      type: string
+                      example: MARKETPLACE_ACCOUNT_DELETION
+                notification:
+                  type: object
+                  properties:
+                    data:
+                      type: object
+                      properties:
+                        username:
+                          type: string
+                        userId:
+                          type: string
+                        eiasToken:
+                          type: string
+      responses:
+        '204':
+          description: Received.
+        '400':
+          description: Not an eBay account deletion notice.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          description: EBAY_VERIFICATION_TOKEN or EBAY_NOTIFICATION_ENDPOINT is not set.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -1070,6 +1548,32 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    EbayNotConfigured:
+      description: EBAY_CLIENT_ID, EBAY_CLIENT_SECRET or EBAY_RU_NAME is not set on the server.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/EbayError'
+    EbayNotConnected:
+      description: >
+        The user hasn't connected eBay, connected it in the other environment (sandbox or production), or eBay no longer
+        accepts the connection. They need to connect again.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/EbayError'
+    EbayRejected:
+      description: eBay refused the request. `error` includes eBay's reason.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/EbayError'
+    EbayUnavailable:
+      description: eBay didn't answer, took too long, or had an error of its own. Trying again later usually works.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/EbayError'
     StripeNotConfigured:
       description: STRIPE_SECRET_KEY is not set.
       content:
@@ -1761,3 +2265,282 @@ components:
           description: Milliseconds CardSight took
         error:
           type: string
+
+    EbayError:
+      type: object
+      description: An error from the eBay endpoints. `code` lets a client tell the cases apart.
+      properties:
+        error:
+          type: string
+          example: Connect your eBay account first.
+        code:
+          type: string
+          example: ebay_not_connected
+          description: >
+            One of ebay_not_configured, ebay_not_connected, ebay_not_ready, ebay_not_authorized, ebay_bad_state,
+            ebay_bad_price, ebay_card_problem, ebay_no_draft, ebay_no_listing, ebay_unknown_policy, ebay_rejected,
+            ebay_unavailable, ebay_busy.
+      required:
+        - error
+
+    EbayStatus:
+      type: object
+      properties:
+        configured:
+          type: boolean
+          description: The server has the keys from the eBay developer portal.
+        environment:
+          type: string
+          enum: [sandbox, production]
+        connected:
+          type: boolean
+        username:
+          type: string
+          nullable: true
+          description: The seller's eBay username.
+        connectedAt:
+          type: string
+          format: date-time
+          nullable: true
+        policies:
+          type: object
+          properties:
+            fulfillmentPolicyId:
+              type: string
+              nullable: true
+            paymentPolicyId:
+              type: string
+              nullable: true
+            returnPolicyId:
+              type: string
+              nullable: true
+        location:
+          type: object
+          nullable: true
+          description: Where the seller ships from. Null until it is set.
+          properties:
+            country:
+              type: string
+              example: US
+            postalCode:
+              type: string
+              example: '16501'
+            city:
+              type: string
+              nullable: true
+            stateOrProvince:
+              type: string
+              nullable: true
+        activeListings:
+          type: integer
+          description: Cards live on eBay right now.
+        ready:
+          type: boolean
+          description: Everything needed to publish is set.
+        missing:
+          type: array
+          items:
+            type: string
+          description: What is left, in plain words. Empty when `ready`.
+
+    EbayPolicy:
+      type: object
+      properties:
+        id:
+          type: string
+          example: '6196932000'
+        name:
+          type: string
+          example: Standard envelope
+        description:
+          type: string
+          nullable: true
+
+    EbayPolicies:
+      type: object
+      properties:
+        optedIn:
+          type: boolean
+        fulfillment:
+          type: array
+          description: Shipping policies.
+          items:
+            $ref: '#/components/schemas/EbayPolicy'
+        payment:
+          type: array
+          items:
+            $ref: '#/components/schemas/EbayPolicy'
+        returns:
+          type: array
+          items:
+            $ref: '#/components/schemas/EbayPolicy'
+
+    EbaySettingsInput:
+      type: object
+      description: Send any of these.
+      properties:
+        fulfillmentPolicyId:
+          type: string
+          description: A shipping policy id from `GET /api/ebay/policies`.
+        paymentPolicyId:
+          type: string
+        returnPolicyId:
+          type: string
+        location:
+          type: object
+          required:
+            - postalCode
+          properties:
+            postalCode:
+              type: string
+              example: '16501'
+            country:
+              type: string
+              default: US
+              description: Two-letter country code.
+            city:
+              type: string
+            stateOrProvince:
+              type: string
+
+    EbayPreview:
+      type: object
+      properties:
+        draftId:
+          type: integer
+        sku:
+          type: string
+          description: Our id for the item on eBay, `DF` followed by the draft id.
+          example: DF12
+        title:
+          type: string
+          maxLength: 80
+          example: Charizard 4/102 Base Set Holo Pokémon TCG NM
+        conditionLabel:
+          type: string
+          example: 'Ungraded: Near Mint or Better'
+        categoryId:
+          type: string
+          example: '183454'
+        imageUrls:
+          type: array
+          items:
+            type: string
+        usesStockPhoto:
+          type: boolean
+          description: True when the only photo is the catalog image, not the seller's own card.
+        problems:
+          type: array
+          items:
+            type: string
+          description: Things that would stop the listing.
+        warnings:
+          type: array
+          items:
+            type: string
+
+    EbayPublishInput:
+      type: object
+      required:
+        - tcgplayerId
+        - printing
+        - price
+      properties:
+        tcgplayerId:
+          type: integer
+          example: 42382
+        printing:
+          type: string
+          example: Holofoil
+        price:
+          type: number
+          minimum: 0.99
+          maximum: 99999.99
+          example: 149.5
+          description: In US dollars.
+        title:
+          type: string
+          maxLength: 80
+          description: Replaces the title made from the card.
+        imageUrls:
+          type: array
+          maxItems: 24
+          items:
+            type: string
+          description: >
+            https:// addresses of the seller's own photos. Replaces the catalog image, which eBay buyers
+            tend not to trust for graded cards.
+
+    EbayPublishResult:
+      type: object
+      properties:
+        listingRecordId:
+          type: integer
+          description: Our id for the listing, for `DELETE /api/ebay/listings/{id}`.
+        listingId:
+          type: string
+          description: eBay's item number.
+        offerId:
+          type: string
+        sku:
+          type: string
+        url:
+          type: string
+          description: The live listing.
+        title:
+          type: string
+        price:
+          type: number
+        warnings:
+          type: array
+          items:
+            type: string
+          description: From us and from eBay. The listing is live regardless.
+
+    EbayListing:
+      type: object
+      properties:
+        id:
+          type: integer
+        draftId:
+          type: integer
+          nullable: true
+        tcgplayerId:
+          type: integer
+        printing:
+          type: string
+        cardName:
+          type: string
+        title:
+          type: string
+        price:
+          type: number
+        status:
+          type: string
+          enum: [pending, published, ended]
+          description: >
+            `pending` means an attempt failed part way, and `lastError` says why. Publishing the card again continues it.
+        listingId:
+          type: string
+          nullable: true
+        url:
+          type: string
+          nullable: true
+          description: Only while the listing is live.
+        lastError:
+          type: string
+          nullable: true
+        environment:
+          type: string
+          enum: [sandbox, production]
+        createdAt:
+          type: string
+          format: date-time
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        endedAt:
+          type: string
+          format: date-time
+          nullable: true

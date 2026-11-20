@@ -59,8 +59,44 @@ export const config = {
   get stripeWebhookSecret(): string {
     return process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? '';
   },
-  // Where Stripe sends the user back after checkout
+  // Where Stripe sends the user back after checkout, and where the eBay connect flow sends the user back
   get frontendOrigin(): string {
     return (process.env.FRONTEND_ORIGIN || 'http://localhost:3000').replace(/\/$/, '');
+  },
+
+  // eBay publishing (integrations/ebay/, api/ebay/). Getters like Stripe's: the server still starts without them,
+  // and the eBay endpoints say what's missing instead
+  // sandbox (default) or production. Sandbox and production have separate keys, sellers and listings
+  get ebayEnvironment(): 'sandbox' | 'production' {
+    return process.env.EBAY_ENVIRONMENT?.trim().toLowerCase() === 'production' ? 'production' : 'sandbox';
+  },
+  // The eBay marketplace we list on. Only EBAY_US is supported for now: card conditions, fees and categories are US-specific
+  ebayMarketplaceId: 'EBAY_US',
+  get ebayClientId(): string {
+    return process.env.EBAY_CLIENT_ID?.trim() ?? '';
+  },
+  get ebayClientSecret(): string {
+    return process.env.EBAY_CLIENT_SECRET?.trim() ?? '';
+  },
+  // The RuName from the eBay developer portal (User Tokens > Get a Token from eBay via Your Application).
+  // eBay's sign-in page sends the seller back to the "accept URL" saved with it, which must be this backend's /api/ebay/callback
+  get ebayRuName(): string {
+    return process.env.EBAY_RU_NAME?.trim() ?? '';
+  },
+  // Encrypts the sellers' eBay tokens in the database. Any long random string. Defaults to JWT_SECRET, but a separate key
+  // means changing JWT_SECRET (which signs everyone out) doesn't also disconnect everyone's eBay account
+  get ebayTokenKey(): string {
+    return process.env.EBAY_TOKEN_KEY?.trim() || process.env.JWT_SECRET?.trim() || '';
+  },
+  // For eBay's account deletion notifications (api/ebay/ebay.controller.ts). Both are typed into the developer portal too
+  get ebayVerificationToken(): string {
+    return process.env.EBAY_VERIFICATION_TOKEN?.trim() ?? '';
+  },
+  get ebayNotificationEndpoint(): string {
+    return process.env.EBAY_NOTIFICATION_ENDPOINT?.trim() ?? '';
+  },
+  // True when sellers can connect: all three values from the developer portal are set
+  get ebayConfigured(): boolean {
+    return this.ebayClientId !== '' && this.ebayClientSecret !== '' && this.ebayRuName !== '';
   },
 };

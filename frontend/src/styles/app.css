@@ -1506,3 +1506,43 @@ button.account.is-active {
 @media (prefers-reduced-motion: reduce) {
   .gate-ticker-track { animation: none; }
 }
+
+/* eBay: the Integrations panel, and the eBay listing block in Publisher */
+.integrations { display: flex; flex-direction: column; gap: 16px; }
+.integrations-soon { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.integrations-soon .platform { height: auto; min-height: 180px; }
+.integrations-soon .platform .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.ebay-panel { padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18); }
+.ebay-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.ebay-title { display: flex; align-items: center; gap: 14px; }
+.ebay-title h2 { margin: 0; font-size: 18px; font-weight: 400; }
+.ebay-title p { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.ebay-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ebay-section { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--line); padding-top: 18px; }
+.ebay-section h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.ebay-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.ebay-address { max-width: 420px; }
+.ebay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.ebay-actions .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.ebay-listing-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.ebay-listing-row:last-child { border-bottom: 0; }
+.ebay-listing-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.ebay-listing-info strong { font-size: 13px; overflow-wrap: anywhere; }
+.ebay-listing-actions { display: flex; align-items: center; flex: none; gap: 10px; }
+.ebay-listing-actions .btn { height: 34px; padding: 0 12px; font-size: 12px; text-decoration: none; display: inline-flex; align-items: center; }
+
+/* Publisher: shown under the marketplace toggles when eBay is on */
+.ebay-listing-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--inset); }
+.ebay-listing-box h3 { margin: 0; font-size: 13px; font-weight: 700; }
+.ebay-listing-box .market-warning, .ebay-listing-box .market-reason { margin: 0; }
+.ebay-problem { color: var(--rose); }
+.ebay-live { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; margin-bottom: 16px; border: 1px solid var(--green); border-radius: 12px; background: rgba(52, 211, 153, 0.09); font-size: 13px; }
+.ebay-live a { color: var(--green); font-weight: 700; overflow-wrap: anywhere; }
+
+@media (max-width: 1100px) {
+  .ebay-grid, .integrations-soon { grid-template-columns: minmax(0, 1fr); }
+  .ebay-head { flex-direction: column; }
+  .ebay-pills { justify-content: flex-start; }
+  .ebay-listing-row { flex-direction: column; align-items: flex-start; }
+}

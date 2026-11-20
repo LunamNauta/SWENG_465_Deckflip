@@ -25,6 +25,20 @@
 - [ ] Nothing stops two `POST /api/inventory` requests at the same moment from both creating one. Add a `UNIQUE` on `user_id`.
 - [ ] Connect the Inventory screen. It lists drafts for now.
 
+## eBay
+
+Built: connect, policies, ship-from address, list a card, end a listing, account deletion notices. Not built:
+
+- [ ] **Try it against eBay's sandbox.** The code was checked against a fake eBay, not the real one. The first real run may turn up an item specific eBay wants for card games (the error says which; add it in `build_aspects` in `integrations/ebay/listing.ts`), or an image address it won't take.
+- [ ] **Photos.** Listings use TCGplayer's stock image. Let the seller upload their own (eBay's Media API, or the Scanner's photo), especially for graded cards. `POST /api/ebay/publish` already takes `imageUrls`.
+- [ ] **Verify the signature on account deletion notices** (`X-EBAY-SIGNATURE`, checked against a public key from eBay's Notification API). They're accepted without it for now.
+- [ ] **Know when a card sells.** Nothing reads eBay orders yet, so a sold card stays "Live" in Deckflip. Poll or subscribe to orders (Fulfillment API), mark the listing and inventory sold, and end the card's other listings.
+- [ ] **Keep prices in step.** Changing a card's price in Deckflip doesn't change a live listing. `update_offer` in `inventory-api.ts` can already do it.
+- [ ] **Create default policies** for sellers who have none, instead of sending them to Seller Hub (Account API `createFulfillmentPolicy` and friends).
+- [ ] Quantity is always 1, so a seller with three copies makes three drafts. Decide whether to list one offer with a quantity.
+- [ ] Only the US marketplace (`EBAY_US`, dollars) is supported.
+- [ ] Sandbox connections are not carried over to production, by design. Sellers connect again.
+
 ## Database commands
 
 The SQL in `backend/db/init/` only runs on a fresh volume, and `db:reset` wipes everything (including the ~7 min card import). `initDatabase()` in `core/db.ts` adds tables and columns to existing databases, but has to be edited by hand.
@@ -63,6 +77,6 @@ Right now loading is shown as plain text ("Loading drafts…", "Saving…") or n
 Search for `MOCK DATA:` to find most of it.
 
 - [ ] **Overview:** wire it up once `/api/orders` exists. The numbers at the top are hardcoded too.
-- [ ] **Publisher:** ranks marketplaces by payout after fees and links to the card on each one, but doesn't list the card for the user yet. CardMarket and Depop have no prices, and their fees in `frontend/src/util/marketplaces.ts` are placeholders. eBay's price is for the base card only, so it's left out for foil, reverse holo and 1st edition printings.
+- [ ] **Publisher:** ranks marketplaces by payout after fees and links to the card on each one. Only eBay is really listed on; the others only record the site. CardMarket and Depop have no prices, and their fees in `frontend/src/util/marketplaces.ts` are placeholders. eBay's price is for the base card only, so it's left out for foil, reverse holo and 1st edition printings.
 - [ ] **Fulfillment:** placeholder shipping and delisting data.
-- [ ] **Integrations:** hidden in `App.tsx`. Decide whether to keep it.
+- [ ] **Integrations:** eBay is real. TCGplayer, CardMarket and Depop are "Coming soon" cards.
