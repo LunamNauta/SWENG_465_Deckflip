@@ -413,7 +413,7 @@ img { display: block; }
   padding-top: 12px;
   padding-bottom: 12px;
 }
-.orders-grid { grid-template-columns: 220px 180px 140px 90px 160px 120px 1fr; }
+.orders-grid { grid-template-columns: 1fr 1fr 1fr 1fr 1fr 1fr 1fr; }
 .inventory-grid { grid-template-columns: minmax(220px, 1.6fr) minmax(140px, 1fr) 1fr 1fr 1fr 1fr; }
 .inventory-grid.table-head span:first-child { padding-left: 58px; }
 .inventory-card { display: flex; align-items: center; gap: 12px; min-width: 0; }
@@ -434,7 +434,7 @@ img { display: block; }
 }
 .cell-title { margin: 0; font-size: 13px; font-weight: 700; }
 .cell-sub { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
-.money { font-weight: 700; color: var(--green); text-align: right; }
+.money { font-weight: 700; color: var(--green); }
 .right { text-align: right; }
 .sites { display: flex; gap: 6px; flex-wrap: wrap; }
 .end { justify-self: end; }

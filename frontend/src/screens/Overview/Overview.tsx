@@ -111,7 +111,7 @@ export function Overview() {
         ) : null}
         {cards.length > 0 ? (
           <div className="table-head orders-grid">
-            <span>CARD / CARD ID</span><span>SET</span><span>PUBLISHED ON</span><span className="right">PRICE</span><span>STATUS</span><span>CONDITION</span><span className="right">ACTIONS</span>
+            <span>CARD / CARD ID</span><span>SET</span><span>PUBLISHED ON</span><span>PRICE</span><span>STATUS</span><span>CONDITION</span><span className="right">ACTIONS</span>
           </div>
         ) : null}
         {cards.map((card, index) => (
