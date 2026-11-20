@@ -203,7 +203,7 @@ export function Inventory() {
                 {card.grade || 'Ungraded'}
               </span>
             </span>
-            <span style={{ color: 'var(--muted)', fontSize: 12 }}>{card.value}</span>
+            <span style={{ color: 'var(--muted)', fontSize: 12 }}>${card.value}</span>
             {card.sites?.[0] &&
               card.sites.map((site, index) => (
                 <span key={index}>
