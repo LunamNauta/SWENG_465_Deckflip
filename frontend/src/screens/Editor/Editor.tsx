@@ -10,6 +10,7 @@ import { apiRequest } from '../../api/apiHelper';
 import type { CardSet, CardVersion } from '../../types/cards';
 import type { Condition, DraftInput, Game, GradingAuthority } from '../../types/drafts';
 import type { ScannedCard } from '../../types/scanner';
+import type { PricingCard } from '../../types/publisher';
 import { errorMessage } from '../../util/errorHelpers';
 import { largeImage } from '../../util/cardImage';
 import { SearchField } from './components/SearchField';
@@ -59,9 +60,16 @@ function printingsOf(version: CardVersion): string[] {
 
 // The card Scanner sent with navigate('/editor', { state: { scan } }), or null if it was typed in
 function readScan(state: unknown): ScannedCard | null {
-  if (typeof state !== 'object' || state === null || !('scan' in state)) return null;
+  if (typeof state !== 'object' || state === null || !('scan' in state) ) return null;
   const scan = state.scan as ScannedCard | null;
   return scan && typeof scan.cardsightId === 'string' && typeof scan.cardName === 'string' ? scan : null;
+}
+
+function readPrev(state: unknown): PricingCard | null {
+  if (typeof state !== 'object' || state === null || !('pricingCard' in state))
+  return null;
+  const card = state.pricingCard as PricingCard | null;
+  return card;
 }
 
 // Lowercase letters and digits only. Sets also drop a code prefix and the word 'Set' ('SWSH07: Evolving Skies', 'Base Set')
@@ -175,8 +183,9 @@ export function Editor() {
   const { toast } = useUi();
   // Only re-read when the history entry changes
   const scan = useMemo(() => readScan(location.state), [location.state]);
+  const prevCard = useMemo(() => readPrev(location.state), [location.state])
   // A scan picks the game. The user still picks the exact card below, since drafts need TCGplayer's id
-  const [card, setCard] = useState<DraftInput>(() => ({ ...EMPTY_CARD, game: scan?.game ?? EMPTY_CARD.game }));
+  const [card, setCard] = useState<DraftInput>(() => ({ ...EMPTY_CARD, game: scan?.game ?? prevCard?.game ?? EMPTY_CARD.game, cardName: scan?.cardName ?? prevCard?.cardName ?? EMPTY_CARD.cardName, setName: scan?.setName ?? prevCard?.setName ?? EMPTY_CARD.setName, cardNumber: scan?.cardNumber ?? prevCard?.cardNumber ?? EMPTY_CARD.cardNumber, tcgplayerId: prevCard?.tcgplayerId ?? EMPTY_CARD.tcgplayerId, printing: prevCard?.printing ?? EMPTY_CARD.printing, cardsightId: scan?.cardsightId ?? prevCard?.cardsightId ?? EMPTY_CARD.cardsightId}));
   const [picked, setPicked] = useState<CardVersion | null>(null); // The exact card picked in the number field
   const [saving, setSaving] = useState(false);
   // Filling the fields from a scan: what happened, shown under the "Scanned:" line
@@ -274,48 +283,38 @@ export function Editor() {
 
   // Coming from the Scanner: fill in as much of the card as the scan decides, once, when the Editor opens
   useEffect(() => {
-    if (!scan) return;
+    if (!prevCard || scan) return;
     let cancelled = false;
 
-    matchScan(scan, scan.game ?? EMPTY_CARD.game)
-      .then((match) => {
+    const params = new URLSearchParams({ game: prevCard.game, name: prevCard.cardName });
+    if (prevCard.setName) params.set('set', prevCard.setName);
+
+    apiRequest<CardVersion[]>(`/api/cards/versions?${params}`)
+      .then((versions) => {
         if (cancelled || userEdited.current) return;
 
-        if (match.version) {
-          setPicked(match.version);
-          setCard((current) => ({
-            ...current,
-            cardName: match.version!.cardName,
-            setName: match.version!.setName,
-            cardNumber: match.version!.cardNumber ?? '',
-            tcgplayerId: match.version!.tcgplayerId,
-            printing: printingsOf(match.version!)[0] ?? 'Normal',
-          }));
-          setScanFill('Filled in from the scan. Check it matches your card, then pick the printing.');
-        }
-        else if (match.setName) {
-          setCard((current) => ({ ...current, cardName: match.cardName ?? '', setName: match.setName ?? '' }));
-          setScanFill(`Filled in the name and set. Pick the number: ${match.candidates} versions match.`);
-        }
-        else if (match.cardName) {
-          setCard((current) => ({ ...current, cardName: match.cardName ?? '' }));
-          setScanFill(match.candidates > 1
-            ? `Filled in the name. Pick the set: ${match.candidates} sets have this number.`
-            : 'Filled in the name. Pick the set; only sets with this card are listed.');
-        }
-        else {
-          setScanFill("Couldn't match the scanned name to one card in the TCGplayer catalog. Search for it below.");
-        }
+        const version = versions.find((v) => v.tcgplayerId === prevCard.tcgplayerId);
+        if (!version) return;
+
+        setPicked(version);
+        setCard((current) => ({
+          ...current,
+          cardName: version.cardName,
+          setName: version.setName,
+          cardNumber: version.cardNumber ?? '',
+          tcgplayerId: version.tcgplayerId,
+          // Keep the printing they had chosen, if this card still offers it
+          printing: printingsOf(version).includes(prevCard.printing) ? prevCard.printing : (printingsOf(version)[0] ?? 'Normal'),
+        }));
       })
       .catch((err: unknown) => {
-        if (!cancelled) setScanFill(`Could not look up the scanned card: ${errorMessage(err)}`);
+        if (!cancelled) toast(`Could not restore the card: ${errorMessage(err)}`);
       });
 
-    // React runs effects twice in development; the first run's result is ignored
     return () => {
       cancelled = true;
     };
-  }, [scan]);
+  }, [prevCard, scan, toast]);
 
   const isGraded = card.gradingAuthority !== 'None';
 
@@ -364,6 +363,14 @@ export function Editor() {
   // Save the card as a draft too, remember it for the Publisher, then go to Pricing
   async function proceedToPricing() {
     if (picked === null) return;
+    
+    const alreadySaved = prevCard !== null && prevCard.tcgplayerId === picked.tcgplayerId;
+    if (alreadySaved) {
+      setPublishCard(picked.tcgplayerId);
+      navigate('/pricing', { state: { card: cardToSend } });
+      return;
+    }
+    
     setSaving(true);
 
     try {

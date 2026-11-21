@@ -122,6 +122,12 @@ export function Pricing() {
     navigate('/publisher', { state: { publish } });
   }
 
+  /*
+  function backToEditor() {
+    navigate('/editor')
+  }
+  */
+
   const rows = useMemo(() => {
     const typedPrice = Number(listPrice) || 0;
     const cost = Number(cogs) || 0;
@@ -262,6 +268,7 @@ export function Pricing() {
             ))}
           </div>
           <div className="push-end">
+            <button className="btn btn-danger btn-lg" type="button" disabled={!pricingCard || loading} style={{ marginRight: '10px'}} onClick={() => navigate('/editor', { state: { pricingCard }})}>Go Back</button>
             <button className="btn btn-primary btn-lg" type="button" disabled={!pricingCard || loading} onClick={goToPublisher}>{loading ? 'Loading prices…' : 'Proceed to Publishing'}</button>
           </div>
         </section>
