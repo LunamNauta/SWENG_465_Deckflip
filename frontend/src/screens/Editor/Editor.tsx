@@ -399,7 +399,7 @@ export function Editor() {
           <div className="art-frame">
             {picked?.imageUrl
               ? <img className="is-card" src={largeImage(picked.imageUrl)} alt={picked.fullName} />
-              : <img src="/assets/card-luffy.png" alt="Card preview" />}
+              : <img src="/assets/pikachu_card.jpg" alt="Card preview" />}
           </div>
           <div className="spec"><span>Card</span><strong>{card.cardName || '—'}</strong></div>
           <div className="spec"><span>Game System</span><strong>{card.game}</strong></div>
