@@ -1109,6 +1109,81 @@
       ]
     },
     {
+      "name": "Storefronts",
+      "item": [
+        {
+          "name": "List Sellers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const sellers = pm.response.json().sellers;",
+                  "pm.test('Has sellers', () => pm.expect(sellers).to.be.an('array'));",
+                  "pm.test('No seller has an email', () => sellers.forEach((seller) => pm.expect(seller).to.not.have.property('email')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/storefronts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "storefronts"
+              ]
+            },
+            "description": "Every seller with at least one published card, most cards first. No login."
+          }
+        },
+        {
+          "name": "Get Storefront",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Is that seller', () => pm.expect(body.username).to.eql(pm.collectionVariables.get('username')));",
+                  "pm.test('Has cards', () => pm.expect(body.cards).to.be.an('array'));",
+                  "pm.test('Never sends the email', () => pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('email')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/storefronts/{{username}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "storefronts",
+                "{{username}}"
+              ]
+            },
+            "description": "One seller's storefront. No login. Uses the user **Users > Sign Up** made, who has nothing published, so `cards` is empty. Change `username` to a seller with published cards to see some."
+          }
+        }
+      ]
+    },
+    {
       "name": "Analytics",
       "item": [
         {
@@ -1650,6 +1725,39 @@
                 "99999999999"
               ]
             }
+          }
+        },
+        {
+          "name": "Unknown Seller",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/storefronts/no-such-seller",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "storefronts",
+                "no-such-seller"
+              ]
+            },
+            "description": "No user has this username, so there is no storefront. No login."
           }
         },
         {

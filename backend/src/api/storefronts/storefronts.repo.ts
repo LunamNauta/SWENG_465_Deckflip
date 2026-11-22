@@ -1,0 +1,143 @@
+// SQL for the public storefronts: what anyone, signed in or not, can see about a seller and the cards they've published.
+// Reads the users and inventories tables. Only usernames, sign-up dates and published cards leave this file, never emails,
+// drafts, or anything else a seller hasn't put up for sale
+import { query } from '../../core/db.ts';
+import type { Game } from '../../core/games.ts';
+
+// One seller on the Sellers page
+export interface SellerSummary {
+  username: string;
+  memberSince: Date;      // When they signed up (users.created_at)
+  cardCount: number;      // Published cards
+  totalValue: number;     // Sum of those cards' prices in USD. A card with no price counts as $0
+  marketplaces: string[]; // Every site any of their published cards is listed on, A to Z
+}
+
+// What the seller query sends back, before the sites are read
+interface SellerRow {
+  username: string;
+  memberSince: Date;
+  cardCount: number;
+  totalValue: number;
+  sites: (string | null)[]; // One JSON text per published card, e.g. '["eBay","TCGplayer"]' (see inventories.repo.ts)
+}
+
+// One card's sites as inventories.sites stores them. A missing or unreadable value counts as no sites,
+// so one bad card can't break the Sellers page for everyone
+function parse_sites(text: string | null): string[] {
+  if (!text) return [];
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((site): site is string => typeof site === 'string' && site.trim() !== '');
+  }
+  catch {
+    return [];
+  }
+}
+
+// Every site in a list of stored sites values, once each, A to Z
+function distinct_sites(texts: (string | null)[]): string[] {
+  return [...new Set(texts.flatMap(parse_sites))].sort((a, b) => a.localeCompare(b));
+}
+
+/*
+ * Every seller with at least one published card, most cards first, then by username.
+ * inventories keeps one list per field, where card i is element i of every list, so unnest() reads the status, price and
+ * sites lists side by side to get one row per card. The published ones are then added up per user.
+ *
+ * @returns {Promise<SellerSummary[]>} An empty list when nobody has published anything
+ */
+export async function db_list_sellers(): Promise<SellerSummary[]> {
+  const rows = await query<SellerRow>(
+    `SELECT u.username,
+            u.created_at AS "memberSince",
+            COUNT(*)::int AS "cardCount",
+            COALESCE(SUM(c.price), 0) AS "totalValue",
+            array_agg(c.sites) AS sites
+     FROM users u
+     JOIN inventories i ON i.user_id = u.id
+     CROSS JOIN LATERAL unnest(i.card_status, i.price, i.sites) AS c(status, price, sites)
+     WHERE lower(c.status) = 'published'
+     GROUP BY u.id
+     ORDER BY "cardCount" DESC, u.username`,
+  );
+
+  return rows.map(({ sites, ...seller }) => ({ ...seller, marketplaces: distinct_sites(sites) }));
+}
+
+// One published card on a seller's storefront
+export interface StorefrontCard {
+  tcgplayerId: number;
+  cardName: string;
+  setName: string;
+  cardNumber: string | null;
+  printing: string;          // TCGplayer's printing, e.g. 'Normal' or 'Holofoil'. Not the condition
+  cardImage: string | null;
+  game: Game;
+  condition: string | null;  // 'Near Mint' for a raw card, or the grade for a graded one, e.g. 'PSA 10'
+  price: number | null;      // USD. Null when the seller published it without a price
+  marketplaces: string[];    // Where this card is listed, A to Z
+}
+
+// A seller's whole storefront: the same summary as the Sellers page, plus every card
+export interface Storefront extends SellerSummary {
+  cards: StorefrontCard[];
+}
+
+// What the card query sends back, before the sites are read
+interface StorefrontCardRow extends Omit<StorefrontCard, 'marketplaces'> {
+  sites: string | null;
+}
+
+/*
+ * One seller's storefront: who they are and every card they've published, newest first.
+ * The username must match exactly. It's never matched against emails, unlike sign in, so this public lookup can't be
+ * used to find out whether an email has an account.
+ *
+ * @param {string} username The seller's username, as in /u/:username
+ * @returns {Promise<Storefront | null>} null if no user has that username. A user with nothing published gets cards: []
+ */
+export async function db_get_storefront(username: string): Promise<Storefront | null> {
+  const users = await query<{ id: number; username: string; memberSince: Date }>(
+    'SELECT id, username, created_at AS "memberSince" FROM users WHERE username = $1',
+    [username],
+  );
+  const user = users[0];
+  if (!user) return null;
+
+  // WITH ORDINALITY numbers the cards in the order they were added, so the newest can come first
+  const rows = await query<StorefrontCardRow>(
+    `SELECT c.card_id AS "tcgplayerId",
+            c.card_name AS "cardName",
+            c.set_name AS "setName",
+            NULLIF(c.card_number, '') AS "cardNumber",
+            c.printing,
+            NULLIF(c.card_image, '') AS "cardImage",
+            c.game,
+            NULLIF(c.grade, '') AS "condition",
+            c.price,
+            c.sites
+     FROM inventories i
+     CROSS JOIN LATERAL unnest(i.card_id, i.card_name, i.set_name, i.card_number, i.printing, i.card_image, i.game,
+                               i.grade, i.price, i.card_status, i.sites)
+       WITH ORDINALITY AS c(card_id, card_name, set_name, card_number, printing, card_image, game,
+                            grade, price, status, sites, position)
+     WHERE i.user_id = $1 AND lower(c.status) = 'published'
+     ORDER BY i.id DESC, c.position DESC`,
+    [user.id],
+  );
+
+  const cards = rows.map(({ sites, ...card }) => ({ ...card, marketplaces: distinct_sites([sites]) }));
+  // Added up in cents so the total doesn't pick up floating point noise like 184.26000000000002
+  const totalCents = cards.reduce((sum, card) => sum + Math.round((card.price ?? 0) * 100), 0);
+
+  return {
+    username: user.username,
+    memberSince: user.memberSince,
+    cardCount: cards.length,
+    totalValue: totalCents / 100,
+    marketplaces: distinct_sites(rows.map((row) => row.sites)),
+    cards,
+  };
+}

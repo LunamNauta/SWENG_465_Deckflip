@@ -33,6 +33,8 @@ tags:
     description: Lists of card ids a user owns. No screen uses these yet
   - name: Market
     description: TCGplayer and eBay prices, and price trends
+  - name: Storefronts
+    description: Public pages of each seller's published cards. No login
   - name: Analytics
     description: Totals for the Analytics screen
   - name: Stripe
@@ -807,6 +809,64 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+
+  /api/storefronts:
+    get:
+      operationId: listSellers
+      summary: Every seller with at least one published card
+      description: >
+        Public, so the Sellers page works without logging in. Sends only usernames, sign-up dates and totals of
+        published cards, never emails or drafts.
+      tags:
+        - Storefronts
+      security: []
+      responses:
+        '200':
+          description: Sellers, most published cards first, then by username. Empty when nobody has published anything.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerList'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/storefronts/{username}:
+    get:
+      operationId: getStorefront
+      summary: One seller and every card they've published
+      description: >
+        Public, so a storefront link works for someone who isn't logged in. The username must match exactly. It's never
+        matched against emails, unlike sign in, so this can't be used to find out whether an email has an account.
+      tags:
+        - Storefronts
+      security: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+          example: test
+          description: The seller's username.
+      responses:
+        '200':
+          description: The seller and their published cards, newest first. cards is empty when they have nothing published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Storefront'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No user has that username.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: No seller is named no-such-seller.
+        '500':
+          $ref: '#/components/responses/ServerError'
 
   /api/analytics/summary:
     get:
@@ -1596,6 +1656,97 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/PricePoint'
+
+    # Storefronts
+    SellerSummary:
+      type: object
+      required: [username, memberSince, cardCount, totalValue, marketplaces]
+      properties:
+        username:
+          type: string
+          example: test
+        memberSince:
+          type: string
+          format: date-time
+          description: When the seller signed up.
+          example: '2026-11-15T05:24:21.959Z'
+        cardCount:
+          type: integer
+          description: How many cards the seller has published.
+          example: 4
+        totalValue:
+          type: number
+          description: USD, the sum of the published cards' prices. A card with no price counts as 0.
+          example: 184.26
+        marketplaces:
+          type: array
+          description: Every site any of the seller's published cards is listed on, A to Z.
+          items:
+            type: string
+          example: [TCGplayer]
+    SellerList:
+      type: object
+      required: [sellers]
+      properties:
+        sellers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerSummary'
+    StorefrontCard:
+      type: object
+      required: [tcgplayerId, cardName, setName, cardNumber, printing, cardImage, game, condition, price, marketplaces]
+      properties:
+        tcgplayerId:
+          type: integer
+          example: 642536
+        cardName:
+          type: string
+          example: Snivy
+        setName:
+          type: string
+          example: 'SV: Black Bolt'
+        cardNumber:
+          type: string
+          nullable: true
+          example: 087/086
+        printing:
+          type: string
+          description: TCGplayer's printing, such as Normal, Holofoil or Reverse Holofoil. Not the card's condition.
+          example: Holofoil
+        cardImage:
+          type: string
+          nullable: true
+          example: https://tcgplayer-cdn.tcgplayer.com/product/642536_400w.jpg
+        game:
+          $ref: '#/components/schemas/Game'
+        condition:
+          type: string
+          nullable: true
+          description: The condition of a raw card, such as Near Mint, or the grade of a graded one, such as PSA 10.
+          example: Near Mint
+        price:
+          type: number
+          nullable: true
+          description: USD. Null when the seller published the card without a price.
+          example: 18.58
+        marketplaces:
+          type: array
+          description: Where this card is listed, A to Z.
+          items:
+            type: string
+          example: [TCGplayer]
+    Storefront:
+      description: The same summary as the Sellers page, plus every published card.
+      allOf:
+        - $ref: '#/components/schemas/SellerSummary'
+        - type: object
+          required: [cards]
+          properties:
+            cards:
+              type: array
+              description: Newest first. Empty when the seller has nothing published.
+              items:
+                $ref: '#/components/schemas/StorefrontCard'
 
     # Analytics
     AnalyticsSummary:
