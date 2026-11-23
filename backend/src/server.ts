@@ -27,6 +27,7 @@ import { register_drafts_api } from './api/drafts/drafts.routes.ts';
 import { register_inventories_api } from './api/inventories/inventories.routes.ts';
 import { register_market_api } from './api/market/market.routes.ts';
 import { register_storefronts_api } from './api/storefronts/storefronts.routes.ts';
+import { register_offers_api } from './api/offers/offers.routes.ts';
 import { register_scanner_api } from './api/scanner/scanner.routes.ts';
 import { register_analytics_api } from './api/analytics/analytics.routes.ts';
 import { post_stripe_webhook } from './api/stripe/stripe.controller.ts';
@@ -68,6 +69,7 @@ register_drafts_api(app);       // /api/drafts/*       saved cards
 register_inventories_api(app);  // /api/inventory/*    owned cards
 register_market_api(app);       // /api/market/*       TCGplayer and eBay prices, price trends, public movers
 register_storefronts_api(app);  // /api/storefronts/*  public seller storefronts
+register_offers_api(app);       // /api/offers/*       offers and counters on storefront cards
 register_analytics_api(app);    // /api/analytics/*    Analytics screen totals
 register_stripe_api(app);       // /api/stripe/*       checkout and invoices (webhook is above)
 register_scanner_api(app);      // /api/external/cardsight-identify-card   card scanning
