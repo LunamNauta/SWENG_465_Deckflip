@@ -1952,7 +1952,7 @@ components:
             $ref: '#/components/schemas/SellerPreview'
     StorefrontCard:
       type: object
-      required: [tcgplayerId, cardName, setName, cardNumber, printing, cardImage, game, condition, price, marketplaces]
+      required: [tcgplayerId, cardName, setName, cardNumber, printing, cardImage, game, condition, price, marketplaces, offerAccepted]
       properties:
         tcgplayerId:
           type: integer
@@ -1993,6 +1993,10 @@ components:
           items:
             type: string
           example: [TCGplayer]
+        offerAccepted:
+          type: boolean
+          description: The seller accepted an offer on this card, so it takes no new offers.
+          example: false
     Storefront:
       description: The same summary as the Sellers page, plus every published card.
       allOf:

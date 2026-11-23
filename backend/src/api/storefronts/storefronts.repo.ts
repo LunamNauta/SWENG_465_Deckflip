@@ -109,6 +109,7 @@ export interface StorefrontCard {
   condition: string | null;  // 'Near Mint' for a raw card, or the grade for a graded one, e.g. 'PSA 10'
   price: number | null;      // USD. Null when the seller published it without a price
   marketplaces: string[];    // Where this card is listed, A to Z
+  offerAccepted: boolean;    // The seller accepted an offer on this card, so it takes no new offers (see offers.service.ts)
 }
 
 // A seller's whole storefront: the same summary as the Sellers page, plus every card
@@ -148,7 +149,11 @@ export async function db_get_storefront(username: string): Promise<Storefront | 
             c.game,
             NULLIF(c.grade, '') AS "condition",
             c.price,
-            c.sites
+            c.sites,
+            EXISTS (
+              SELECT 1 FROM offers o
+              WHERE o.seller_id = i.user_id AND o.tcgplayer_id = c.card_id AND o.printing = c.printing AND o.status = 'accepted'
+            ) AS "offerAccepted"
      FROM inventories i
      CROSS JOIN LATERAL unnest(i.card_id, i.card_name, i.set_name, i.card_number, i.printing, i.card_image, i.game,
                                i.grade, i.price, i.card_status, i.sites)

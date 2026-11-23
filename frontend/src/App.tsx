@@ -9,6 +9,7 @@ import { SignIn } from './screens/SignIn/SignIn';
 import { SignUp } from './screens/SignUp/SignUp';
 import { Sellers } from './screens/Sellers/Sellers';
 import { Storefront } from './screens/Storefront/Storefront';
+import { Offers } from './screens/Offers/Offers';
 import { Overview } from './screens/Overview/Overview';
 // Integrations is hidden for now (may be removed later). Uncomment to bring it back
 // import { Integrations } from './screens/Integrations/Integrations';
@@ -48,6 +49,7 @@ export function App() {
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/inventory" element={<Inventory />} />
               <Route path="/search" element={<Search />} />
+              <Route path="/offers" element={<Offers />} />
               <Route path="/inventory/:draftId" element={<InventoryCard />} />
               <Route path="/drafts" element={<Drafts />} />
               <Route path="/scanner" element={<Scanner />} />

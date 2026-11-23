@@ -1,7 +1,7 @@
 // Sign in screen: checks the username and password with the backend, then starts the session.
 // The page is the public face of the workspace: a ticker and the cards that moved most on TCGplayer.
 import { useEffect, useRef, useState } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { useAuth } from '../../auth/AuthContext';
 import type { AuthResponse } from '../../types/users';
@@ -9,6 +9,7 @@ import type { PublicMover } from '../../types/market';
 import { ThemeToggle } from '../../components/ThemeToggle';
 import { errorMessage } from '../../util/errorHelpers';
 import { money } from '../../util/formatHelpers';
+import { returnPath } from '../../util/returnPath';
 
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 
@@ -43,6 +44,9 @@ function TickerItem({ card }: { card: PublicMover }) {
 
 export function SignIn() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // A page that sent the user here to sign in first, e.g. a storefront where they pressed Make an offer
+  const from = returnPath(location.state);
   const { login, isAuthenticated, loading } = useAuth();
   const inputUser = useRef<HTMLInputElement>(null);
   const inputPswd = useRef<HTMLInputElement>(null);
@@ -97,7 +101,7 @@ export function SignIn() {
 
       // Save the session so RequireAuth lets the user into the app
       login(data, staySignedIn);
-      navigate('/overview');
+      navigate(from ?? '/overview');
     }
     catch (err) {
       setServerError(errorMessage(err));
@@ -108,7 +112,7 @@ export function SignIn() {
   };
 
   if (loading) return null;
-  if (isAuthenticated) return <Navigate to="/overview" replace />;
+  if (isAuthenticated) return <Navigate to={from ?? '/overview'} replace />;
 
   const featured = movers.slice(0, 6);
   const ticker = movers.length > 0 ? [...movers, ...movers] : [];
@@ -234,7 +238,7 @@ export function SignIn() {
           </form>
           <p className="gate-switch">
             New to Deckflip?
-            <button className="btn" type="button" onClick={() => navigate('/signup')}>Create account</button>
+            <button className="btn" type="button" onClick={() => navigate('/signup', { state: location.state })}>Create account</button>
           </p>
           <p className="gate-switch">
             Just looking?

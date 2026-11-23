@@ -41,6 +41,7 @@ export interface StorefrontCard {
   condition: string | null; // 'Near Mint' for a raw card, or the grade for a graded one, e.g. 'PSA 10'
   price: number | null;     // USD. Null when the seller published it without a price
   marketplaces: string[];
+  offerAccepted: boolean;   // The seller accepted an offer on this card, so it takes no new offers
 }
 
 // GET /api/storefronts/:username: the seller's summary plus every published card, newest first

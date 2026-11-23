@@ -1775,3 +1775,202 @@ button.account.is-active {
   .sellers-sort select { flex: 1; }
   .showcase-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
+
+/* Offers: the sidebar count, the Make an offer dialog, the storefront card's offer area, and the Offers page */
+.nav-badge {
+  margin-left: auto;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--purple);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+}
+
+.offer-dialog { width: min(460px, calc(100% - 32px)); }
+/* The shared dialog styles give every p a bottom margin and muted color. This form spaces itself with gap instead */
+.offer-dialog p { margin: 0; }
+.offer-form, .counter-form { display: flex; flex-direction: column; gap: 14px; }
+.offer-card { display: flex; gap: 14px; align-items: flex-start; }
+.offer-card img {
+  width: 72px;
+  max-width: 100%;
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--inset);
+  flex: none;
+}
+.offer-card h2 { margin: 0 0 6px; }
+.offer-card-name { color: var(--text); font-size: 15px; font-weight: 800; }
+/* .offer-dialog p above resets margins, so these need the same .offer-dialog prefix to win */
+.offer-dialog .offer-card-sub { margin-top: 2px; font-size: 12px; }
+.offer-dialog .offer-asking { margin-top: 8px; font-size: 13px; }
+.offer-asking strong { color: var(--green); }
+.offer-field { display: flex; flex-direction: column; gap: 8px; color: var(--text); font-size: 12px; font-weight: 700; }
+.offer-optional { color: var(--muted); font-weight: 400; }
+.money-input {
+  height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.money-input:focus-within { border-color: var(--purple); }
+.money-input span { color: var(--muted); font-size: 15px; font-weight: 700; }
+.money-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.offer-field textarea {
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  resize: vertical;
+}
+.offer-field textarea:focus { outline: none; border-color: var(--purple); }
+.offer-field textarea::placeholder, .money-input input::placeholder { color: var(--muted); font-weight: 400; }
+.offer-compare { margin: -6px 0 0; color: var(--muted); font-size: 12px; }
+.offer-error { margin: 0; color: var(--rose); font-size: 13px; font-weight: 700; line-height: 1.45; }
+.offer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+
+/* The bottom of a storefront card: the button, or where the viewer's offer stands */
+.listing-offer-btn { width: 100%; }
+.listing-offer {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--elevated);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.listing-offer strong { color: var(--text); }
+.listing-offer a { color: var(--cyan); font-weight: 700; }
+.listing-offer.is-turn { border-color: var(--amber); }
+.listing-offer.is-accepted { border-color: var(--green); }
+
+/* Offers page */
+.offer-tabs {
+  align-self: flex-start;
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.offer-tab {
+  height: 36px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.offer-tab:hover { color: var(--text); }
+.offer-tab.is-on { background: var(--elevated); color: var(--text); box-shadow: inset 0 0 0 1px var(--purple); }
+.offer-tab:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.tab-count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--purple);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.negotiation-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.negotiation { padding: 18px; display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 18px; align-items: start; }
+.negotiation.is-turn { border-color: var(--amber); }
+.negotiation-image {
+  width: 96px;
+  max-width: 100%;
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--inset);
+}
+.negotiation-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.negotiation-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 12px; }
+.negotiation-who { min-width: 0; }
+.negotiation-title { margin: 0; font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.negotiation-who .cell-sub strong { color: var(--text); }
+.negotiation-who .cell-sub a { color: var(--cyan); font-weight: 700; }
+/* The back-and-forth as a timeline: a line down the left, a dot per offer, the waiting one in purple */
+.negotiation-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 18px;
+  border-left: 2px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.negotiation-steps li { position: relative; display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.negotiation-steps li::before {
+  content: "";
+  position: absolute;
+  left: -24px;
+  top: 4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--line);
+}
+.negotiation-steps li.is-newest::before { background: var(--purple); }
+.negotiation-steps li.is-accepted::before { background: var(--green); }
+.negotiation-steps li.is-declined::before { background: var(--rose); }
+.negotiation-steps strong { color: var(--text); }
+.negotiation-steps time { color: var(--muted); font-size: 11px; }
+.negotiation-steps q { color: var(--text); font-style: italic; overflow-wrap: anywhere; }
+.negotiation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.negotiation-note { margin: 0; color: var(--muted); font-size: 13px; }
+.negotiation-actions .negotiation-note { margin-right: auto; }
+.counter-form { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--elevated); }
+
+@media (max-width: 1100px) {
+  /* The sidebar shrinks to icons, so the count sits on the icon's corner */
+  .nav-item { position: relative; }
+  .nav-badge { position: absolute; top: 4px; right: 6px; min-width: 16px; height: 16px; padding: 0 4px; font-size: 10px; }
+}
+
+@media (max-width: 640px) {
+  .negotiation { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; padding: 14px; }
+  .negotiation-image { width: 64px; }
+}
