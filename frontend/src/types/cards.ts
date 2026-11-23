@@ -33,6 +33,27 @@ export interface CatalogSearch {
   popular: boolean; // True when the search box was empty and these are popular cards
 }
 
+// GET /api/cards/set-progress: one set and how much of it the logged-in user has collected
+export interface SetProgress {
+  setName: string;
+  total: number;
+  owned: number;
+}
+
+// GET /api/cards/in-set: one card in a set checklist. No live price; the Collector page only needs the card itself
+export interface SetCard {
+  tcgplayerId: number;
+  game: Game;
+  cardName: string;
+  setName: string;
+  cardNumber: string | null;
+  variant: string | null;
+  rarity: string | null;
+  printings: string[];
+  imageUrl: string | null;
+  fullName: string;
+}
+
 // GET /api/cards/sets: a set, narrowed by the picked card name if there is one
 export interface CardSet {
   setName: string;
