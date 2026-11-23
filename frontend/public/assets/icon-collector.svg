@@ -1,0 +1,7 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="18" height="18" viewBox="0 0 18 18" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="icon-collector">
+<path d="M6.5 3.5H13.25C13.6642 3.5 14 3.83579 14 4.25V13.5" stroke="#94A3B8" stroke-linecap="round"/>
+<path d="M3.75 2.25H11.25C11.6642 2.25 12 2.58579 12 3V15C12 15.4142 11.6642 15.75 11.25 15.75H3.75C3.33579 15.75 3 15.4142 3 15V3C3 2.58579 3.33579 2.25 3.75 2.25Z" stroke="#94A3B8" stroke-linejoin="round"/>
+<path d="M5.25 6.25H9.75M5.25 9H9.75M5.25 11.75H8.25" stroke="#94A3B8" stroke-linecap="round"/>
+</g>
+</svg>

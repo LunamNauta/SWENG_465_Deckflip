@@ -205,6 +205,40 @@ export async function db_list_game_sets(game: ExistingCard['game']): Promise<str
   return rows.map((row) => row.setName);
 }
 
+// One set on the Collector page: how many cards it has, and how many of those the user already owns
+export interface SetProgress {
+  setName: string;
+  total: number;
+  owned: number;
+}
+
+// Every set for one game, newest first, with a collected count. ownedIds are the user's inventory card ids.
+// A card owned more than once still counts once.
+export async function db_list_set_progress(game: ExistingCard['game'], ownedIds: number[]): Promise<SetProgress[]> {
+  return await query<SetProgress>(
+    `SELECT set_name AS "setName",
+        count(*)::int AS total,
+        count(*) FILTER (WHERE tcgplayer_id = ANY($2::int[]))::int AS owned
+     FROM existing_cards
+     WHERE game = $1
+     GROUP BY set_name
+     ORDER BY max(tcgplayer_id) DESC, set_name`,
+    [game, ownedIds]
+  );
+}
+
+// Every card in one set, in collector-number order. No row cap: a set checklist has to show the whole set.
+export async function db_list_set_cards(game: ExistingCard['game'], setName: string): Promise<CatalogCard[]> {
+  return await query<CatalogCard>(
+    `SELECT tcgplayer_id AS "tcgplayerId", card_name AS "cardName", set_name AS "setName",
+        card_number AS "cardNumber", variant, rarity, printings, image_url AS "imageUrl", full_name AS "fullName"
+     FROM existing_cards
+     WHERE game = $1 AND set_name = $2
+     ORDER BY card_number IS NULL, length(card_number), card_number, card_name, variant NULLS FIRST`,
+    [game, setName]
+  );
+}
+
 // Search page catalog. setName narrows the cards only; sets is every set that matches the text, so the filter can list them
 export async function db_search_catalog(
   game: ExistingCard['game'],
