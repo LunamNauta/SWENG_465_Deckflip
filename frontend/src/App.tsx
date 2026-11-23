@@ -4,8 +4,11 @@ import { AuthProvider } from './auth/AuthContext';
 import { RequireAuth } from './auth/RequireAuth';
 import { UiProvider } from './components/UiContext';
 import { AppLayout } from './components/AppLayout';
+import { PublicLayout } from './components/PublicLayout';
 import { SignIn } from './screens/SignIn/SignIn';
 import { SignUp } from './screens/SignUp/SignUp';
+import { Sellers } from './screens/Sellers/Sellers';
+import { Storefront } from './screens/Storefront/Storefront';
 import { Overview } from './screens/Overview/Overview';
 // Integrations is hidden for now (may be removed later). Uncomment to bring it back
 // import { Integrations } from './screens/Integrations/Integrations';
@@ -31,6 +34,12 @@ export function App() {
           <Routes>
             <Route path="/signin" element={<SignIn />} />
             <Route path="/signup" element={<SignUp />} />
+
+            {/* Public pages: anyone can open them, signed in or not. PublicLayout adds a brand bar instead of the sidebar */}
+            <Route element={<PublicLayout />}>
+              <Route path="/sellers" element={<Sellers />} />
+              <Route path="/u/:username" element={<Storefront />} />
+            </Route>
 
             {/* Logged-in pages: RequireAuth checks the session, AppLayout adds the sidebar */}
             <Route element={<RequireAuth><AppLayout /></RequireAuth>}>

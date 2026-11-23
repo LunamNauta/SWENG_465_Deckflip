@@ -13,13 +13,31 @@ export interface SellerSummary {
   marketplaces: string[]; // Every site any of their published cards is listed on, A to Z
 }
 
-// What the seller query sends back, before the sites are read
+// One of the few cards shown on a seller's card on the Sellers page
+export interface PreviewCard {
+  tcgplayerId: number;
+  cardName: string;
+  cardImage: string | null;
+  printing: string;
+  price: number | null; // USD. Null when the seller published it without a price
+}
+
+// How many of a seller's newest cards the Sellers page shows
+const PREVIEW_CARDS = 4;
+
+// A seller on the Sellers page: their summary, plus a look at what they sell
+export interface SellerPreview extends SellerSummary {
+  previewCards: PreviewCard[]; // Their newest published cards, at most PREVIEW_CARDS
+}
+
+// What the seller query sends back, before the sites are read and the cards cut down
 interface SellerRow {
   username: string;
   memberSince: Date;
   cardCount: number;
   totalValue: number;
   sites: (string | null)[]; // One JSON text per published card, e.g. '["eBay","TCGplayer"]' (see inventories.repo.ts)
+  cards: PreviewCard[];     // Every published card, newest first
 }
 
 // One card's sites as inventories.sites stores them. A missing or unreadable value counts as no sites,
@@ -42,28 +60,41 @@ function distinct_sites(texts: (string | null)[]): string[] {
 }
 
 /*
- * Every seller with at least one published card, most cards first, then by username.
- * inventories keeps one list per field, where card i is element i of every list, so unnest() reads the status, price and
- * sites lists side by side to get one row per card. The published ones are then added up per user.
+ * Every seller with at least one published card, most cards first, then by username, each with their newest few cards.
+ * inventories keeps one list per field, where card i is element i of every list, so unnest() reads the lists side by side
+ * to get one row per card. WITH ORDINALITY numbers the cards in the order they were added, so the newest can come first.
+ * The published ones are then added up per user.
  *
- * @returns {Promise<SellerSummary[]>} An empty list when nobody has published anything
+ * @returns {Promise<SellerPreview[]>} An empty list when nobody has published anything
  */
-export async function db_list_sellers(): Promise<SellerSummary[]> {
+export async function db_list_sellers(): Promise<SellerPreview[]> {
   const rows = await query<SellerRow>(
     `SELECT u.username,
             u.created_at AS "memberSince",
             COUNT(*)::int AS "cardCount",
             COALESCE(SUM(c.price), 0) AS "totalValue",
-            array_agg(c.sites) AS sites
+            array_agg(c.sites) AS sites,
+            json_agg(json_build_object(
+              'tcgplayerId', c.card_id,
+              'cardName', c.card_name,
+              'cardImage', NULLIF(c.card_image, ''),
+              'printing', c.printing,
+              'price', c.price
+            ) ORDER BY i.id DESC, c.position DESC) AS cards
      FROM users u
      JOIN inventories i ON i.user_id = u.id
-     CROSS JOIN LATERAL unnest(i.card_status, i.price, i.sites) AS c(status, price, sites)
+     CROSS JOIN LATERAL unnest(i.card_status, i.price, i.sites, i.card_id, i.card_name, i.card_image, i.printing)
+       WITH ORDINALITY AS c(status, price, sites, card_id, card_name, card_image, printing, position)
      WHERE lower(c.status) = 'published'
      GROUP BY u.id
      ORDER BY "cardCount" DESC, u.username`,
   );
 
-  return rows.map(({ sites, ...seller }) => ({ ...seller, marketplaces: distinct_sites(sites) }));
+  return rows.map(({ sites, cards, ...seller }) => ({
+    ...seller,
+    marketplaces: distinct_sites(sites),
+    previewCards: cards.slice(0, PREVIEW_CARDS),
+  }));
 }
 
 // One published card on a seller's storefront

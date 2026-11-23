@@ -236,6 +236,10 @@ export function SignIn() {
             New to Deckflip?
             <button className="btn" type="button" onClick={() => navigate('/signup')}>Create account</button>
           </p>
+          <p className="gate-switch">
+            Just looking?
+            <button className="btn" type="button" onClick={() => navigate('/sellers')}>Browse sellers</button>
+          </p>
         </section>
       </main>
     </div>

@@ -1684,6 +1684,40 @@ components:
           items:
             type: string
           example: [TCGplayer]
+    PreviewCard:
+      type: object
+      required: [tcgplayerId, cardName, cardImage, printing, price]
+      properties:
+        tcgplayerId:
+          type: integer
+          example: 642536
+        cardName:
+          type: string
+          example: Snivy
+        cardImage:
+          type: string
+          nullable: true
+          example: https://tcgplayer-cdn.tcgplayer.com/product/642536_400w.jpg
+        printing:
+          type: string
+          example: Holofoil
+        price:
+          type: number
+          nullable: true
+          description: USD. Null when the seller published the card without a price.
+          example: 18.58
+    SellerPreview:
+      description: A seller on the Sellers page, with a look at what they sell.
+      allOf:
+        - $ref: '#/components/schemas/SellerSummary'
+        - type: object
+          required: [previewCards]
+          properties:
+            previewCards:
+              type: array
+              description: The seller's newest published cards, at most 4.
+              items:
+                $ref: '#/components/schemas/PreviewCard'
     SellerList:
       type: object
       required: [sellers]
@@ -1691,7 +1725,7 @@ components:
         sellers:
           type: array
           items:
-            $ref: '#/components/schemas/SellerSummary'
+            $ref: '#/components/schemas/SellerPreview'
     StorefrontCard:
       type: object
       required: [tcgplayerId, cardName, setName, cardNumber, printing, cardImage, game, condition, price, marketplaces]

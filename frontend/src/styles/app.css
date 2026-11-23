@@ -1506,3 +1506,272 @@ button.account.is-active {
 @media (prefers-reduced-motion: reduce) {
   .gate-ticker-track { animation: none; }
 }
+
+/* Public pages (Sellers, Storefront): PublicLayout's brand bar over one centered column. Colors come from the theme
+   variables only, so both themes work */
+.public-brand { color: inherit; text-decoration: none; border-radius: 10px; }
+.public-brand:focus-visible { outline: 2px solid var(--purple); outline-offset: 4px; }
+.public-actions { display: flex; align-items: center; gap: 10px; }
+.public-main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px 28px 56px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.public-hero h1 { margin: 0; font-size: 36px; line-height: 1.1; letter-spacing: -0.02em; }
+.public-hero .gate-lead { margin-bottom: 0; }
+.public-actions .btn { white-space: nowrap; }
+.public-panel { padding: 18px; display: flex; flex-direction: column; gap: 16px; }
+/* .search grows with flex: 1 in a row. In this column that would squash its height, so it keeps its own */
+.public-panel .search { flex: none; }
+.public-note { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.public-note a { color: var(--cyan); font-weight: 700; }
+.public-back { align-self: flex-start; color: var(--muted); font-size: 13px; font-weight: 700; text-decoration: none; }
+.public-back:hover, .public-back:focus-visible { color: var(--text); }
+.pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Sellers: the hero next to Deckflip-wide totals, then the seller list, then a grid of card art from every seller */
+.sellers-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 28px;
+  align-items: end;
+}
+.sellers-top .public-hero { display: flex; flex-direction: column; align-items: flex-start; }
+.sellers-top .public-hero .btn { margin-top: 18px; }
+.sellers-totals {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+/* The same look as the KPI tiles on the logged-in screens */
+.sellers-totals > div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.18);
+}
+.sellers-totals dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sellers-totals dd { margin: 0; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+.sellers-toolbar { display: flex; align-items: center; gap: 12px; }
+.sellers-toolbar .search { flex: 1; min-width: 0; }
+.sellers-sort { display: flex; align-items: center; gap: 8px; flex: none; color: var(--muted); font-size: 12px; font-weight: 700; }
+.sellers-sort select {
+  height: 42px;
+  padding: 0 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.seller-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+}
+/* A seller's 4 newest cards, like a page in a binder. Empty pockets are dashed */
+.binder {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--inset);
+}
+.binder-card, .binder-pocket { display: block; width: 100%; max-width: 100%; aspect-ratio: 5 / 7; border-radius: 5px; }
+.binder-card { object-fit: cover; background: var(--card); }
+.binder-pocket { border: 1px dashed var(--line); }
+.seller-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--elevated);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 120ms ease;
+}
+.seller-card:hover { border-color: var(--purple); }
+.seller-card:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.seller-top { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.seller-who { min-width: 0; }
+.seller-initials { width: 42px; height: 42px; font-size: 14px; flex: none; }
+.seller-name { margin: 0; font-size: 16px; font-weight: 800; overflow-wrap: anywhere; }
+.seller-stats, .storefront-stats { margin: 0; }
+.seller-stats { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+/* > div, so the pill row inside the "Sells on" stat isn't styled as a stat itself */
+.seller-stats > div, .storefront-stats > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.seller-stats dt, .storefront-stats dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.seller-stats dd, .storefront-stats dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.seller-stats dd { font-size: 17px; }
+.seller-cta { margin-top: auto; color: var(--cyan); font-size: 13px; font-weight: 700; }
+
+.sellers-showcase { display: flex; flex-direction: column; gap: 14px; }
+.section-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+.section-head h2 { margin: 0; font-size: 20px; }
+.section-head p { margin: 0; color: var(--muted); font-size: 13px; }
+.showcase-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px;
+}
+.showcase-link {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+  overflow: hidden;
+  transition: border-color 120ms ease;
+}
+.showcase-link:hover { border-color: var(--purple); }
+.showcase-link:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.showcase-image {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  padding: 10px;
+  background: var(--inset);
+}
+.showcase-copy { flex: 1; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px 12px; min-width: 0; }
+.showcase-name { font-size: 13px; font-weight: 800; overflow-wrap: anywhere; }
+.showcase-meta { color: var(--muted); font-size: 11px; }
+/* margin-top: auto lines the prices up along the bottom of every card in a row */
+.showcase-foot { margin-top: auto; padding-top: 6px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+.showcase-foot strong { color: var(--green); font-size: 15px; font-variant-numeric: tabular-nums; }
+.showcase-no-price { color: var(--muted); font-size: 12px; font-weight: 700; }
+.showcase-seller { color: var(--cyan); font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+
+/* Storefront */
+.storefront-head {
+  padding: 22px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 18px;
+  align-items: center;
+}
+.storefront-initials { width: 64px; height: 64px; font-size: 22px; flex: none; }
+.storefront-title { min-width: 0; }
+.storefront-title .gate-kicker { margin-bottom: 6px; }
+.storefront-title h1 { margin: 0; font-size: 30px; line-height: 1.1; overflow-wrap: anywhere; }
+.storefront-stats {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.storefront-stats > div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--elevated); }
+.storefront-stats dd { font-size: 20px; }
+.listing-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+}
+.listing-card {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--card);
+  overflow: hidden;
+  min-width: 0;
+}
+.listing-image {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  aspect-ratio: 5 / 7;
+  object-fit: contain;
+  padding: 14px;
+  background: var(--inset);
+}
+.listing-copy { flex: 1; display: flex; flex-direction: column; gap: 12px; padding: 14px; min-width: 0; }
+.listing-name { margin: 0; font-size: 15px; font-weight: 800; overflow-wrap: anywhere; }
+.listing-facts { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; font-size: 12px; }
+.listing-facts dt { color: var(--muted); }
+.listing-facts dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+/* margin-top: auto lines the prices up along the bottom of every card in a row */
+.listing-price { margin: auto 0 0; display: flex; align-items: baseline; gap: 8px; }
+.listing-price strong { color: var(--green); font-size: 20px; font-variant-numeric: tabular-nums; }
+.listing-price span { color: var(--muted); font-size: 13px; font-weight: 700; }
+
+/* Sharing a storefront link (Overview and every storefront) */
+.share-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.share-link-input {
+  width: min(100%, 320px);
+  min-width: 0;
+  height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--input);
+  color: var(--text);
+  font-size: 12px;
+}
+.share-strip { padding: 16px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.share-strip .kpi-label { margin: 0; }
+.share-strip-copy { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.share-strip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+@media (max-width: 1100px) {
+  .sellers-top { grid-template-columns: 1fr; align-items: start; }
+  .storefront-head { grid-template-columns: auto minmax(0, 1fr); }
+  .storefront-head .share-link { grid-column: 1 / -1; }
+}
+
+@media (max-width: 640px) {
+  .public-bar { padding-inline: 16px; gap: 10px; }
+  .public-bar .brand-sub { display: none; }
+  .public-main { padding: 20px 16px 40px; }
+  .public-hero h1 { font-size: 28px; }
+  .storefront-stats { grid-template-columns: 1fr; }
+  .listing-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .sellers-totals { gap: 8px; }
+  .sellers-totals > div { padding: 12px; }
+  .sellers-totals dd { font-size: 17px; }
+  .sellers-toolbar { flex-direction: column; align-items: stretch; }
+  .sellers-toolbar .search { flex: none; }
+  .sellers-sort select { flex: 1; }
+  .showcase-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+}

@@ -12,6 +12,8 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { path: '/search', label: 'Search', icon: '/assets/search.svg' },
+  // A public page, so it opens without the sidebar. Its header has a Back to dashboard button
+  { path: '/sellers', label: 'Sellers', icon: '/assets/icon-sellers.svg' },
   { path: '/overview', label: 'Overview', icon: '/assets/house.svg', also: ['/fulfillment'] },
   // Integrations is hidden for now (may be removed later). Uncomment to bring it back
   // { path: '/integrations', label: 'Integrations', icon: '/assets/icon-integrations.svg' },
