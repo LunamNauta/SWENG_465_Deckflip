@@ -115,8 +115,15 @@ export interface ShipFrom {
   stateOrProvince: string | null;
 }
 
-function location_body(from: ShipFrom) {
-  return {
+/*
+ * Saves a ship-from address on the seller's eBay account under a new key. Every offer names a location, which is how eBay
+ * knows where the item ships from.
+ *
+ * It only creates. eBay doesn't allow a saved address to be changed (its update call is for the name, phone and hours),
+ * so a seller who moves gets a new location and the next offers use its key.
+ */
+export async function create_location(auth: Auth, key: string, from: ShipFrom): Promise<void> {
+  const body = {
     name: 'Deckflip ship-from address',
     merchantLocationStatus: 'ENABLED',
     locationTypes: ['WAREHOUSE'],
@@ -129,25 +136,5 @@ function location_body(from: ShipFrom) {
       },
     },
   };
-}
-
-// eBay's error id when a location with this key already exists
-const LOCATION_EXISTS = 25802;
-
-/*
- * Saves the seller's ship-from address on their eBay account under our key, or updates it if one is already there.
- * Every offer names a location, which is how eBay knows where the item ships from.
- */
-export async function save_location(auth: Auth, key: string, from: ShipFrom): Promise<void> {
-  try {
-    await ebay_request<unknown>({ ...auth, method: 'POST', path: `${BASE}/location/${encodeURIComponent(key)}`, body: location_body(from) });
-  }
-  catch (err) {
-    if (!(err instanceof EbayApiError) || !err.has_error_id(LOCATION_EXISTS)) throw err;
-    // Already there: change the address. This call takes only the parts that can change
-    const { name, location } = location_body(from);
-    await ebay_request<unknown>({
-      ...auth, method: 'POST', path: `${BASE}/location/${encodeURIComponent(key)}/update_location_details`, body: { name, location },
-    });
-  }
+  await ebay_request<unknown>({ ...auth, method: 'POST', path: `${BASE}/location/${encodeURIComponent(key)}`, body });
 }

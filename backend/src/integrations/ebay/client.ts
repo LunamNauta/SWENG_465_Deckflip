@@ -27,7 +27,7 @@ export class EbayApiError extends Error {
     this.oauthError = oauthError;
   }
 
-  // True if eBay listed this error id, e.g. 25802 when a ship-from address already exists
+  // True if eBay listed this error id, e.g. 25803 when something being created already exists
   has_error_id(errorId: number): boolean {
     return this.errors.some((item) => item.errorId === errorId);
   }
@@ -112,6 +112,9 @@ export async function ebay_request<T>(request: EbayRequest): Promise<T | null> {
   const headers: Record<string, string> = {
     Authorization: `Bearer ${request.token}`,
     Accept: 'application/json',
+    // Always sent. Node's fetch adds 'Accept-Language: *' when there's none, and eBay answers that with
+    // error 25709 "Invalid value for header Accept-Language"
+    'Accept-Language': CONTENT_LANGUAGE,
   };
   if (request.body !== undefined) headers['Content-Type'] = 'application/json';
   if (request.contentLanguage) headers['Content-Language'] = CONTENT_LANGUAGE;

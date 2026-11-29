@@ -136,7 +136,7 @@ Start in eBay's **sandbox**, a test copy of eBay where nothing is real.
 ### Using it
 
 1. **Integrations**, then **Connect eBay account**. Sign in on eBay's page and agree. You land back on Integrations.
-2. Choose the three policies and enter the postal code you ship from, then **Save settings**. It says **Ready to publish** when that's done.
+2. Choose the three policies and enter the city, state and postal code you ship from, then **Save settings**. It says **Ready to publish** when that's done.
 3. **Publisher**: eBay is now a toggle. When it's on, an eBay box shows the title (you can change it), the condition, and anything that would stop the listing. **Publish** lists the card live on eBay first, and only saves it as published if eBay accepted it.
 4. **Integrations** lists your eBay listings, with **View on eBay** and **End listing**. Deleting a draft that's live on eBay takes the listing down first.
 

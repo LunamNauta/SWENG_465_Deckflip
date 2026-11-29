@@ -17,11 +17,13 @@ interface Form {
   shipping: string;   // Policy ids. '' means none chosen yet
   payment: string;
   returns: string;
+  city: string;
+  state: string;
   postalCode: string;
   country: string;
 }
 
-const EMPTY_FORM: Form = { shipping: '', payment: '', returns: '', postalCode: '', country: 'US' };
+const EMPTY_FORM: Form = { shipping: '', payment: '', returns: '', city: '', state: '', postalCode: '', country: 'US' };
 
 // The form as the saved settings have it
 function formFrom(status: EbayStatus): Form {
@@ -29,6 +31,8 @@ function formFrom(status: EbayStatus): Form {
     shipping: status.policies.fulfillmentPolicyId ?? '',
     payment: status.policies.paymentPolicyId ?? '',
     returns: status.policies.returnPolicyId ?? '',
+    city: status.location?.city ?? '',
+    state: status.location?.stateOrProvince ?? '',
     postalCode: status.location?.postalCode ?? '',
     country: status.location?.country ?? 'US',
   };
@@ -182,10 +186,20 @@ export function EbayIntegration() {
     if (form.payment !== '' && form.payment !== status.policies.paymentPolicyId) input.paymentPolicyId = form.payment;
     if (form.returns !== '' && form.returns !== status.policies.returnPolicyId) input.returnPolicyId = form.returns;
 
+    // The address is all three of city, state and postal code, or none. eBay refuses a listing whose location lacks the city and state
+    const city = form.city.trim();
+    const state = form.state.trim();
     const postalCode = form.postalCode.trim();
     const country = form.country.trim().toUpperCase() || 'US';
-    if (postalCode !== '' && (postalCode !== status.location?.postalCode || country !== status.location.country)) {
-      input.location = { postalCode, country };
+    const typedAny = city !== '' || state !== '' || postalCode !== '';
+    if (typedAny && (city === '' || state === '' || postalCode === '')) {
+      toast('Enter the city, state and postal code you ship from.');
+      return;
+    }
+    const saved = status.location;
+    const changed = saved === null || city !== saved.city || state !== saved.stateOrProvince || postalCode !== saved.postalCode || country !== saved.country;
+    if (typedAny && changed) {
+      input.location = { postalCode, city, stateOrProvince: state, country };
     }
 
     if (Object.keys(input).length === 0) {
@@ -314,19 +328,29 @@ export function EbayIntegration() {
               </p>
             ) : null}
 
-            <div className="row-2 ebay-address">
-              <label className="field">SHIP FROM POSTAL CODE
-                <input
-                  inputMode="text"
-                  autoComplete="postal-code"
-                  maxLength={12}
-                  value={form.postalCode}
-                  onChange={(event) => setForm({ ...form, postalCode: event.target.value })}
-                />
-              </label>
-              <label className="field">COUNTRY (2 LETTERS)
-                <input maxLength={2} value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} />
-              </label>
+            <div className="ebay-address">
+              <div className="row-2">
+                <label className="field">SHIP FROM CITY
+                  <input autoComplete="address-level2" maxLength={64} value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} />
+                </label>
+                <label className="field">STATE (E.G. PA)
+                  <input autoComplete="address-level1" maxLength={64} value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} />
+                </label>
+              </div>
+              <div className="row-2">
+                <label className="field">POSTAL CODE
+                  <input
+                    inputMode="text"
+                    autoComplete="postal-code"
+                    maxLength={12}
+                    value={form.postalCode}
+                    onChange={(event) => setForm({ ...form, postalCode: event.target.value })}
+                  />
+                </label>
+                <label className="field">COUNTRY (2 LETTERS)
+                  <input maxLength={2} value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} />
+                </label>
+              </div>
             </div>
 
             <div className="ebay-actions">

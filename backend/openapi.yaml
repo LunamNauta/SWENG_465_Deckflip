@@ -633,7 +633,8 @@ paths:
       summary: Choose the policies and ship-from address to list with
       description: >
         Send any of the fields. Policy ids are checked against the seller's real policies on eBay, and the address is
-        saved on their eBay account too, since every listing names one. Calls eBay.
+        saved on their eBay account too, since every listing names one. eBay can't edit a saved address, so a changed
+        address is saved as a new location and later listings use it. Calls eBay.
       tags:
         - eBay
       security:
@@ -2390,6 +2391,8 @@ components:
           type: object
           required:
             - postalCode
+            - city
+            - stateOrProvince
           properties:
             postalCode:
               type: string
@@ -2400,8 +2403,13 @@ components:
               description: Two-letter country code.
             city:
               type: string
+              example: Erie
+              description: >
+                Required. eBay documents postal code and country as enough, but a listing also shows where the item is,
+                and a location with only a postal code was refused when publishing (error 25012).
             stateOrProvince:
               type: string
+              example: PA
 
     EbayPreview:
       type: object

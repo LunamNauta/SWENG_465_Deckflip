@@ -40,7 +40,7 @@ export interface EbaySettingsInput {
   fulfillmentPolicyId?: string;
   paymentPolicyId?: string;
   returnPolicyId?: string;
-  location?: { postalCode: string; country?: string; city?: string; stateOrProvince?: string };
+  location?: { postalCode: string; city: string; stateOrProvince: string; country?: string }; // City and state are required with a location
 }
 
 // GET /api/ebay/preview: what would be listed for a card

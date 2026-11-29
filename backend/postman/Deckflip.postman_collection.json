@@ -1071,7 +1071,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"location\": {\n    \"postalCode\": \"16501\",\n    \"country\": \"US\"\n  }\n}",
+              "raw": "{\n  \"location\": {\n    \"postalCode\": \"16501\",\n    \"city\": \"Erie\",\n    \"stateOrProvince\": \"PA\",\n    \"country\": \"US\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1089,7 +1089,7 @@
                 "settings"
               ]
             },
-            "description": "Choose the policies and ship-from address. Send any of fulfillmentPolicyId, paymentPolicyId, returnPolicyId, and location { postalCode, country, city, stateOrProvince }."
+            "description": "Choose the policies and ship-from address. Send any of fulfillmentPolicyId, paymentPolicyId, returnPolicyId, and location { postalCode, city, stateOrProvince, country }. A location needs the city and state as well as the postal code."
           }
         },
         {

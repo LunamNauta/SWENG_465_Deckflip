@@ -12,13 +12,13 @@ import { config } from '../../core/config.ts';
 import { decrypt_text, encrypt_text } from '../../core/crypto.ts';
 import { logger } from '../../core/logger.ts';
 import { EbayApiError } from '../../integrations/ebay/client.ts';
-import { EBAY_SCOPES, listing_url, merchant_location_key } from '../../integrations/ebay/constants.ts';
+import { EBAY_SCOPES, listing_url, new_location_key } from '../../integrations/ebay/constants.ts';
 import type { EbayEnvironment } from '../../integrations/ebay/constants.ts';
 import { build_consent_url, exchange_code, get_identity, refresh_access_token } from '../../integrations/ebay/oauth.ts';
 import { is_opted_in_to_policies, list_policies, opt_in_to_policies } from '../../integrations/ebay/account-api.ts';
 import type { SellerPolicies } from '../../integrations/ebay/account-api.ts';
 import {
-  create_offer, delete_offer, get_offer, get_offers_for_sku, publish_offer, put_inventory_item, save_location,
+  create_location, create_offer, delete_offer, get_offer, get_offers_for_sku, publish_offer, put_inventory_item,
   update_offer, withdraw_offer,
 } from '../../integrations/ebay/inventory-api.ts';
 import {
@@ -65,7 +65,9 @@ function from_ebay(err: unknown): unknown {
     return new EbayServiceError(409, 'ebay_not_authorized', `${err.message} Try connecting eBay again.`);
   }
   // eBay looked at the request and said no, e.g. a bad item specific or a policy that doesn't exist
-  return new EbayServiceError(422, 'ebay_rejected', err.message);
+  // 25012: it didn't accept the ship-from address. Its own text doesn't say what to change, so say where
+  const hint = err.has_error_id(25012) ? ' Check the city, state and postal code you ship from on the Integrations screen, and save them again.' : '';
+  return new EbayServiceError(422, 'ebay_rejected', err.message + hint);
 }
 
 function require_configured(): void {
@@ -286,7 +288,10 @@ export async function get_status(userId: number): Promise<EbayStatus> {
     if (!status.policies.fulfillmentPolicyId) status.missing.push('Choose a shipping policy.');
     if (!status.policies.paymentPolicyId) status.missing.push('Choose a payment policy.');
     if (!status.policies.returnPolicyId) status.missing.push('Choose a return policy.');
-    if (!status.location) status.missing.push('Enter the postal code you ship from.');
+    // A location saved before city and state were asked for doesn't count: eBay refused to publish those (error 25012)
+    if (!status.location || !status.location.city || !status.location.stateOrProvince) {
+      status.missing.push('Enter the city, state and postal code you ship from.');
+    }
   }
   status.ready = status.missing.length === 0;
   return status;
@@ -339,7 +344,7 @@ export interface SettingsInput {
  */
 export async function save_settings(userId: number, input: SettingsInput): Promise<void> {
   try {
-    await with_seller(userId, async (auth) => {
+    await with_seller(userId, async (auth, account) => {
       const wanted = [input.fulfillmentPolicyId, input.paymentPolicyId, input.returnPolicyId].some((id) => id !== undefined);
       if (wanted) {
         const policies = await list_policies(auth.env, auth.token, config.ebayMarketplaceId);
@@ -351,14 +356,19 @@ export async function save_settings(userId: number, input: SettingsInput): Promi
         if (problem) throw new EbayServiceError(400, 'ebay_unknown_policy', problem);
       }
 
-      const key = merchant_location_key(userId);
-      if (input.location) await save_location(auth, key, input.location);
+      // eBay can't edit a saved address, so a new one is a new location under a new key. Offers made from now on point at it.
+      // An address that hasn't changed is left alone, so pressing Save twice doesn't pile up locations on the seller's account
+      const unchanged = input.location !== undefined && account.ship_postal_code === input.location.postalCode
+        && account.ship_country === input.location.country && account.ship_city === input.location.city
+        && account.ship_state === input.location.stateOrProvince && account.merchant_location_key !== null;
+      const key = new_location_key(userId);
+      if (input.location && !unchanged) await create_location(auth, key, input.location);
 
       await db_save_settings(userId, {
         ...(input.fulfillmentPolicyId !== undefined ? { fulfillmentPolicyId: input.fulfillmentPolicyId } : {}),
         ...(input.paymentPolicyId !== undefined ? { paymentPolicyId: input.paymentPolicyId } : {}),
         ...(input.returnPolicyId !== undefined ? { returnPolicyId: input.returnPolicyId } : {}),
-        ...(input.location ? { location: { key, ...input.location } } : {}),
+        ...(input.location && !unchanged ? { location: { key, ...input.location } } : {}),
       });
     });
   }
@@ -476,7 +486,9 @@ export async function publish_card(userId: number, input: PublishInput): Promise
         paymentPolicyId: account.payment_policy_id ?? '',
         returnPolicyId: account.return_policy_id ?? '',
       };
-      const locationKey = account.merchant_location_key ?? merchant_location_key(userId);
+      // Set together with the postal code, and get_status above won't say ready without it
+      const locationKey = account.merchant_location_key;
+      if (locationKey === null) throw new EbayServiceError(409, 'ebay_not_ready', 'Enter the city, state and postal code you ship from.');
 
       const record = await db_start_listing({
         userId, draftId: draft.id, tcgplayerId: draft.tcgplayerId, printing: draft.printing, cardName: draft.cardName,

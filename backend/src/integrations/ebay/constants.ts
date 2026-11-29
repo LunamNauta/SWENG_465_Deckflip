@@ -42,9 +42,11 @@ export const MAX_TITLE_LENGTH = 80;
 // Sent as Content-Language, which eBay's Inventory API requires on the calls that write a listing
 export const CONTENT_LANGUAGE = 'en-US';
 
-// Our name for the one ship-from address we save on each seller's eBay account
-export function merchant_location_key(userId: number): string {
-  return `deckflip-${userId}`;
+// Our name for a ship-from address saved on a seller's eBay account. eBay doesn't let an address be edited once it's saved, so
+// a changed postal code is a new location with a new key, and later offers use that one. The key is at most 36 characters on eBay.
+// 'deckflip-' + a user id + '-' + the time in base 36 stays well under that (about 26)
+export function new_location_key(userId: number): string {
+  return `deckflip-${userId}-${Date.now().toString(36)}`;
 }
 
 // The page of a live listing

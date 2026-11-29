@@ -1522,7 +1522,7 @@ button.account.is-active {
 .ebay-section { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--line); padding-top: 18px; }
 .ebay-section h3 { margin: 0; font-size: 14px; font-weight: 700; }
 .ebay-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.ebay-address { max-width: 420px; }
+.ebay-address { display: flex; flex-direction: column; gap: 14px; max-width: 420px; }
 .ebay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .ebay-actions .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .ebay-listing-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }

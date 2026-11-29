@@ -144,17 +144,21 @@ export async function put_ebay_settings(req: Request, res: Response): Promise<vo
       res.status(400).json({ error: 'Invalid country. Use a two-letter code such as US.' });
       return;
     }
-    for (const [name, value] of [['city', city], ['stateOrProvince', stateOrProvince]] as const) {
-      if (value !== undefined && value !== null && (typeof value !== 'string' || value.length > 64)) {
-        res.status(400).json({ error: `Invalid ${name}.` });
-        return;
-      }
+    // City and state are required too. eBay documents postal code and country as enough, but a listing also shows where the
+    // item is ("Located in: Erie, PA"), and publishing a location with only a postal code was refused with error 25012
+    if (!is_filled(city) || city.length > 64) {
+      res.status(400).json({ error: 'Invalid city.' });
+      return;
+    }
+    if (!is_filled(stateOrProvince) || stateOrProvince.length > 64) {
+      res.status(400).json({ error: 'Invalid stateOrProvince.' });
+      return;
     }
     input.location = {
       country: typeof country === 'string' ? country.trim().toUpperCase() : 'US',
       postalCode: postalCode.trim(),
-      city: is_filled(city) ? city.trim() : null,
-      stateOrProvince: is_filled(stateOrProvince) ? stateOrProvince.trim() : null,
+      city: city.trim(),
+      stateOrProvince: stateOrProvince.trim(),
     };
   }
 
