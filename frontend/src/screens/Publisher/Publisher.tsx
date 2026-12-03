@@ -1,6 +1,8 @@
 // Publisher screen: every marketplace for a card, best first (highest payout after fees), then publish the card.
 // Publishing saves the card as 'published' with the chosen marketplaces as its sites, which the Overview then shows.
-// It doesn't list the card on those marketplaces yet. Clicking a marketplace opens the card there in a new tab.
+// eBay is real: when it's chosen, the card is listed live on eBay first (POST /api/ebay/publish), and only saved as published
+// if that works. eBay needs an account connected and set up on Integrations, so until then its toggle leads there instead.
+// The other marketplaces aren't connected yet: choosing them only records the site. Clicking a marketplace opens the card there in a new tab.
 // Opened three ways:
 //   from Pricing: navigate('/publisher', { state: { publish } }) with the prices Pricing already loaded
 //   from Drafts:  navigate('/publisher', { state: { card } }) with just the card, so this screen loads its prices
@@ -10,6 +12,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
 import { apiRequest } from '../../api/apiHelper';
+import { getEbayStatus, previewEbayListing, publishToEbay } from '../../api/ebayApi';
 import { getPriceRecommendation } from '../../api/marketApi';
 import { errorMessage } from '../../util/errorHelpers';
 import { money } from '../../util/formatHelpers';
@@ -17,6 +20,7 @@ import { rankMarketplaces } from '../../util/marketplaces';
 import type { MarketplaceOption } from '../../util/marketplaces';
 import { clearPublishCard, readPublishCard } from '../../util/publishState';
 import type { Game } from '../../types/drafts';
+import type { EbayPreview, EbayPublishResult, EbayStatus } from '../../types/ebay';
 import type { Inventory } from '../../types/inventories';
 import type { EbayMiss, MarketData } from '../../types/market';
 import type { PricingCard, PublishState } from '../../types/publisher';
@@ -35,6 +39,10 @@ interface InventoryDraft {
   cardStatus: string;
   sites: string[];
 }
+
+// The marketplace that's really listed on. Matches the name in util/marketplaces.ts
+const EBAY = 'eBay';
+const DOTS_GREEN = '/assets/dot-green.svg';
 
 //-----------------
 // Helper functions
@@ -156,6 +164,14 @@ function payoutWarning(best: MarketplaceOption): string | null {
   return null;
 }
 
+// The line under eBay's toggle while it can't be listed on yet, saying what's left. Clicking the toggle goes to Integrations
+function ebaySetupHint(status: EbayStatus | null): string {
+  if (status === null) return 'Checking your eBay account…';
+  if (!status.configured) return "eBay isn't set up on this server";
+  if (!status.connected) return 'Connect eBay to list here →';
+  return 'Finish eBay setup to list here →';
+}
+
 //-----------
 // Components
 //-----------
@@ -183,8 +199,9 @@ function MarketplaceLink({ option, best }: { option: MarketplaceOption; best: bo
   );
 }
 
-// One marketplace the card can be published to. When it's on, publishing saves it in the card's sites
-function SiteToggle({ option, on, onToggle }: { option: MarketplaceOption; on: boolean; onToggle: () => void }) {
+// One marketplace the card can be published to. When it's on, publishing saves it in the card's sites.
+// hint replaces the line under the name, e.g. to say eBay needs setting up first
+function SiteToggle({ option, on, onToggle, hint }: { option: MarketplaceOption; on: boolean; onToggle: () => void; hint?: string }) {
   const { marketplace, payout } = option;
 
   return (
@@ -193,7 +210,7 @@ function SiteToggle({ option, on, onToggle }: { option: MarketplaceOption; on: b
         <span className={`mark sm ${marketplace.markClass}`}><img src={marketplace.logo} alt="" /></span>
         <span>
           <strong>{marketplace.name}</strong>
-          <span>{payout === null ? 'No price yet' : `You keep ${money(payout)}`}</span>
+          <span>{hint ?? (payout === null ? 'No price yet' : `You keep ${money(payout)}`)}</span>
         </span>
       </span>
       <span className="check">{on ? '✓' : ''}</span>
@@ -223,6 +240,29 @@ export function Publisher() {
   // The marketplaces the user turned on. null until they change one, so it follows the ranking: every marketplace with a price
   const [picked, setPicked] = useState<string[] | null>(null);
   const [saving, setSaving] = useState(false);
+  // eBay: where the user is in setting it up (null until loaded), and what would be listed for the chosen draft
+  const [ebayStatus, setEbayStatus] = useState<EbayStatus | null>(null);
+  const [ebayPreview, setEbayPreview] = useState<EbayPreview | null>(null);
+  const [ebayPreviewError, setEbayPreviewError] = useState<string | null>(null);
+  // The title if the user changed it. null means use the one made from the card
+  const [ebayTitle, setEbayTitle] = useState<string | null>(null);
+  // The card just listed on eBay, kept on screen so the user can open it
+  const [ebayLive, setEbayLive] = useState<EbayPublishResult | null>(null);
+
+  // Whether eBay can be listed on. No answer, or an error, counts as not ready: the toggle then leads to Integrations
+  useEffect(() => {
+    let cancelled = false;
+    getEbayStatus()
+      .then((status) => {
+        if (!cancelled) setEbayStatus(status);
+      })
+      .catch(() => {
+        // Leave it null. Every other marketplace still works without eBay
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Load the drafts, then open on the card sent here, else the card Editor last sent to Pricing, else the first draft
   useEffect(() => {
@@ -296,11 +336,16 @@ export function Publisher() {
   const publish = usePricing ? fromPricing : loaded && card && sameCard(loaded.card, card) ? loaded : null;
   const options = useMemo(() => (publish ? rankMarketplaces(publish) : []), [publish]);
 
+  const ebayReady = ebayStatus?.ready === true;
   const ranked = options.map((option) => option.marketplace.name);
-  const defaults = options.filter((option) => option.payout !== null).map((option) => option.marketplace.name);
+  // eBay is only on by default once it can really be listed on. Otherwise publishing would fail until the user turned it off
+  const defaults = options
+    .filter((option) => option.payout !== null && (option.marketplace.name !== EBAY || ebayReady))
+    .map((option) => option.marketplace.name);
   const chosen = picked ?? defaults;
   // Saved in ranking order, best first
-  const sites = ranked.filter((name) => chosen.includes(name));
+  const sites = ranked.filter((name) => chosen.includes(name) && (name !== EBAY || ebayReady));
+  const listsOnEbay = sites.includes(EBAY);
 
   // The price saved with the card when it's published, and where it came from: the list price typed on Pricing,
   // else the recommended price, else the best marketplace's price. null when there's no price at all
@@ -310,6 +355,41 @@ export function Publisher() {
     : publish?.recommendedPrice != null ? { amount: publish.recommendedPrice, from: 'the recommended price' }
     : top?.price != null ? { amount: top.price, from: `the ${top.marketplace.name} price` }
     : null;
+
+  // When eBay is chosen, ask what would be listed: the title (which the user can change) and anything that would stop it.
+  // Sent to the backend by card and printing, which is how it finds the draft's condition and grading details
+  const draftCardId = draft?.cardId ?? null;
+  const draftPrinting = draft?.printing ?? null;
+  useEffect(() => {
+    setEbayPreview(null);
+    setEbayPreviewError(null);
+    setEbayTitle(null);
+    if (draftCardId === null || draftPrinting === null || !listsOnEbay) return;
+
+    let cancelled = false;
+    previewEbayListing(draftCardId, draftPrinting)
+      .then((preview) => {
+        if (!cancelled) setEbayPreview(preview);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setEbayPreviewError(errorMessage(err));
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [draftCardId, draftPrinting, listsOnEbay]);
+
+  // The title that would be listed, and whether eBay is holding up the publish and why
+  const titleShown = ebayTitle ?? ebayPreview?.title ?? '';
+  const ebayBlock: string | null = !listsOnEbay ? null
+    : publishPrice === null ? 'eBay needs a price, and this card has none.'
+    : ebayPreviewError ? null // Shown on its own below
+    : ebayPreview === null ? 'Checking the eBay listing…'
+    : ebayPreview.problems.length > 0 ? 'Fix the problems above to list on eBay, or turn eBay off.'
+    : titleShown.trim() === '' ? 'The eBay title can\'t be empty.'
+    : null;
+  const ebayBlocked = listsOnEbay && (ebayBlock !== null || ebayPreviewError !== null);
 
   function toggleSite(name: string) {
     const current = picked ?? defaults;
@@ -322,10 +402,24 @@ export function Publisher() {
   }
 
   async function publishCard() {
-    if (!draft || sites.length === 0 || saving) return;
+    if (!draft || sites.length === 0 || saving || ebayBlocked) return;
     setSaving(true);
 
+    // Set once the card is live on eBay, so a failure after that can say so instead of looking like nothing happened
+    let listed: EbayPublishResult | null = null;
     try {
+      // eBay first. It's the one that can be refused, and nothing should say "published" if it was
+      if (listsOnEbay && publishPrice) {
+        const edited = ebayTitle !== null && ebayTitle.trim() !== ebayPreview?.title ? ebayTitle.trim() : undefined;
+        listed = await publishToEbay({
+          tcgplayerId: draft.cardId,
+          printing: draft.printing,
+          price: publishPrice.amount,
+          ...(edited !== undefined ? { title: edited } : {}),
+        });
+        setEbayLive(listed);
+      }
+
       // The route answers null when the card isn't in the inventory
       const saved = await apiRequest<Inventory | null>(
         '/api/inventory/me',
@@ -336,7 +430,7 @@ export function Publisher() {
       );
       if (!saved) throw new Error('That card is no longer in your inventory.');
 
-      toast(`${draft.cardName} published to ${sites.length} marketplace${sites.length === 1 ? '' : 's'}.`);
+      toast(`${draft.cardName} published to ${sites.length} marketplace${sites.length === 1 ? '' : 's'}.${listed ? ' It is live on eBay.' : ''}`);
       // It isn't a draft anymore, so don't open on it again
       clearPublishCard();
       const remaining = drafts.filter((_, i) => i !== selected);
@@ -346,18 +440,33 @@ export function Publisher() {
       setPicked(null);
     }
     catch (err) {
-      toast(`Could not publish: ${errorMessage(err)}`);
+      if (listed) {
+        // The listing exists, but Deckflip couldn't record it. Say so clearly: a second publish would find it already live
+        toast(`${draft.cardName} is live on eBay, but Deckflip couldn't save that: ${errorMessage(err)}. Don't publish it again; check Integrations.`);
+      }
+      else {
+        toast(`Could not publish: ${errorMessage(err)}`);
+      }
     }
     finally {
       setSaving(false);
     }
   }
 
+  // The card that was just listed on eBay. Shown in both layouts below, since publishing the last draft switches to the empty one
+  const liveBanner = ebayLive ? (
+    <div className="ebay-live">
+      <span className="pill pill-green"><img src={DOTS_GREEN} alt="" width={6} height={6} />Live on eBay</span>
+      <a href={ebayLive.url} target="_blank" rel="noopener noreferrer">{ebayLive.title} ↗</a>
+    </div>
+  ) : null;
+
   // No card sent here, and no draft to open on
   if (!card) {
     return (
       <>
         <PageHeader title="Publish a Card" subtitle="Price a card first, then pick where to sell it." />
+        {liveBanner}
         <section className="panel">
           {loadingDrafts ? <p>Loading your drafts…</p> : null}
           {!loadingDrafts && loadError ? <p className="market-warning">Could not load your drafts: {loadError}</p> : null}
@@ -385,6 +494,7 @@ export function Publisher() {
         title="Publish a Card"
         subtitle="Ranked by what you keep after fees, using each marketplace's own price. Pick where to list your card, then publish it."
       />
+      {liveBanner}
       <div className="publish">
         <section className="panel">
           {!publish ? <p>Getting prices for {card.cardName}…</p> : (
@@ -444,14 +554,39 @@ export function Publisher() {
           {!loadingDrafts && !draft ? (
             <p className="market-warning">This card isn't one of your drafts (it may already be published), so it can't be published from here.</p>
           ) : null}
-          {draft && publish ? options.map((option) => (
-            <SiteToggle
-              key={option.marketplace.name}
-              option={option}
-              on={chosen.includes(option.marketplace.name)}
-              onToggle={() => toggleSite(option.marketplace.name)}
-            />
-          )) : null}
+          {draft && publish ? options.map((option) => {
+            const name = option.marketplace.name;
+            // eBay needs an account connected and set up. Until then its toggle is a way there, not an on/off switch
+            const needsSetup = name === EBAY && !ebayReady;
+            return (
+              <SiteToggle
+                key={name}
+                option={option}
+                on={chosen.includes(name) && !needsSetup}
+                hint={needsSetup ? ebaySetupHint(ebayStatus) : undefined}
+                onToggle={needsSetup ? () => navigate('/integrations') : () => toggleSite(name)}
+              />
+            );
+          }) : null}
+
+          {draft && publish && listsOnEbay ? (
+            <div className="ebay-listing-box">
+              <h3>eBay listing</h3>
+              <p className="market-reason">Publishing lists this card live on eBay{ebayStatus?.environment === 'sandbox' ? ' (sandbox: eBay\'s test site, so it isn\'t a real sale)' : ''}.</p>
+              {ebayPreviewError ? <p className="ebay-problem">{ebayPreviewError}</p> : null}
+              {ebayPreview ? (
+                <>
+                  <label className="field">TITLE ({titleShown.length}/80)
+                    <input value={titleShown} maxLength={80} onChange={(event) => setEbayTitle(event.target.value)} />
+                  </label>
+                  <p className="market-reason">{ebayPreview.conditionLabel}</p>
+                  {ebayPreview.problems.map((problem) => <p className="ebay-problem" key={problem}>{problem}</p>)}
+                  {ebayPreview.warnings.map((warn) => <p className="market-warning" key={warn}>{warn}</p>)}
+                </>
+              ) : null}
+              {ebayBlock ? <p className="market-warning">{ebayBlock}</p> : null}
+            </div>
+          ) : null}
 
           <div className="form-actions" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
             {draft && publish ? (
@@ -464,7 +599,7 @@ export function Publisher() {
             <button
               className="btn btn-primary btn-lg"
               type="button"
-              disabled={saving || !draft || !publish || sites.length === 0}
+              disabled={saving || !draft || !publish || sites.length === 0 || ebayBlocked}
               onClick={publishCard}
             >
               {saving ? 'Publishing…' : `Publish to ${sites.length} Marketplace${sites.length === 1 ? '' : 's'}`}

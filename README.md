@@ -33,7 +33,7 @@ Make sure Docker is running (Docker Desktop open, or the `docker` service starte
    TCGAPI_DEV_KEY=your-key-here        # TCGplayer prices
    CARDSIGHT_AI_KEY=your-key-here      # card scanning and eBay prices
    ```
-   `backend/.env` is gitignored — never commit it.
+   `backend/.env` is gitignored — never commit it. Listing cards on eBay needs a few more values, which are optional: see [eBay](#ebay).
 
 4. **Start the database:**
    ```bash
@@ -109,6 +109,55 @@ Some requests spend something, and say so in their name: TCGAPI allows 100 reque
 Update `backend/openapi.yaml` and the Postman collection in the same change, then run `npm run api:check`. It fails if a route is missing from either one, if they list a route that doesn't exist, or if they disagree with the code about needing a login. It compares routes, not request and response shapes, so check those by hand.
 
 All `/api` errors are JSON in the shape `{ "error": "..." }`, including unknown URLs and malformed bodies.
+
+## eBay
+
+Sellers can connect their eBay account on the **Integrations** screen and list cards on eBay from **Publisher**. Without the eBay keys the server still runs, and the Integrations screen says eBay isn't set up.
+
+### One-time setup (you, the developer)
+
+Start in eBay's **sandbox**, a test copy of eBay where nothing is real.
+
+1. Sign up at [developer.ebay.com](https://developer.ebay.com) and create an application keyset under **Application Keys**. Copy the sandbox **App ID (Client ID)** and **Cert ID (Client Secret)**.
+2. Under **User Tokens** for that keyset, choose **Get a Token from eBay via Your Application** and add a redirect. This makes the **RuName**, eBay's name for your redirect settings:
+   - **Auth accepted URL:** `http://localhost:5050/api/ebay/callback` (the backend, not the frontend). If eBay refuses `http`, point an HTTPS tunnel such as ngrok at the backend and use its address.
+   - **Auth declined URL:** `http://localhost:3000/integrations`
+3. Put the three values in `backend/.env`, then restart the backend:
+   ```env
+   EBAY_ENVIRONMENT=sandbox
+   EBAY_CLIENT_ID=...
+   EBAY_CLIENT_SECRET=...
+   EBAY_RU_NAME=...
+   ```
+   `EBAY_TOKEN_KEY` encrypts the sellers' eBay tokens in the database. It falls back to `JWT_SECRET`, but a separate key means changing `JWT_SECRET` doesn't disconnect everyone's eBay.
+4. Make a **sandbox test seller** (developer.ebay.com, under Sandbox, Create a test user). That's the account you sign in with when you press Connect.
+5. The seller needs a **shipping, payment and return policy**. In the real eBay they make them in Seller Hub (Account, then Business policies). If your sandbox seller can't, create them through eBay's Account API instead (`createFulfillmentPolicy`, `createPaymentPolicy`, `createReturnPolicy`).
+
+### Using it
+
+1. **Integrations**, then **Connect eBay account**. Sign in on eBay's page and agree. You land back on Integrations.
+2. Choose the three policies and enter the postal code you ship from, then **Save settings**. It says **Ready to publish** when that's done.
+3. **Publisher**: eBay is now a toggle. When it's on, an eBay box shows the title (you can change it), the condition, and anything that would stop the listing. **Publish** lists the card live on eBay first, and only saves it as published if eBay accepted it.
+4. **Integrations** lists your eBay listings, with **View on eBay** and **End listing**. Deleting a draft that's live on eBay takes the listing down first.
+
+### What gets sent to eBay
+
+All of it is built in `integrations/ebay/listing.ts`, which has no network calls, so it's easy to test.
+
+- **Category:** Collectible Card Games, CCG Individual Cards (`183454`).
+- **Condition:** eBay treats cards as *graded* or *ungraded*. A graded card sends its grader (PSA, BGS or CGC), grade and certification number. An ungraded card sends one of eBay's card conditions: Near Mint → Near Mint or Better, Lightly Played, Moderately Played, Heavily Played. eBay has no "Damaged", so it's sent as Heavily Played and the description says so. A grade eBay doesn't have (it takes 1 to 10 in halves, and Authentic) stops the listing with a message. The ids are from eBay's trading card condition descriptor table, linked in `listing.ts`.
+- **Title:** at most 80 characters, built from the card's name, number, set, finish, language, game and condition, most important first. The seller can change it.
+- **Photo:** the TCGplayer catalog image, enlarged. The Publisher box warns that it's a stock photo. Uploading the seller's own photos isn't built yet (see `TODO.md`); the API already takes `imageUrls`.
+- **Price:** the same price Publisher shows for the card, from $0.99 to $99,999.99. One copy, fixed price, good until cancelled.
+
+### Before using real eBay
+
+- Change `EBAY_ENVIRONMENT=production` and use the **production** keyset and RuName. A connection made in one environment doesn't count in the other, so sellers connect again.
+- eBay requires every developer to subscribe to **marketplace account deletion notifications** before production keys work (developer portal, Alerts and Notifications). Set `EBAY_VERIFICATION_TOKEN` (32 to 80 letters, numbers, `_` or `-`, you invent it) and `EBAY_NOTIFICATION_ENDPOINT` (the public HTTPS address of `/api/ebay/account-deletion`), and type the same two values into the portal. eBay then calls that endpoint, and Deckflip deletes the eBay data it keeps for a closed account.
+
+### If a publish fails
+
+The error on screen is eBay's own reason. Every step is safe to repeat, so after fixing the cause, press **Publish** again: it continues the half-made listing instead of making a second one. Integrations shows a listing that failed part way as **Not finished**, with the reason. `npm run logs -- --category ebay` shows each call to eBay.
 
 ## Logs
 
@@ -220,6 +269,8 @@ api/                  every resource. Each folder has the same files: routes, co
   users/                accounts, sign in, refresh and logout          /api/users/*
   cards/                Editor's card search over existing_cards       /api/cards/*
   drafts/               cards saved from the Editor                    /api/drafts/*
+  ebay/                 connect eBay, list cards on it, end listings   /api/ebay/*
+                          ebay.service.ts: tokens, setup status, the publish steps
   inventories/          cards a user owns                              /api/inventory/*
   market/               TCGplayer and eBay prices, price trends        /api/market/*
                           market.service.ts: eBay caching, portfolio totals and top movers
@@ -234,6 +285,7 @@ core/                 support code every resource uses
   logger.ts             logger('category') for writing log lines, plus shape() and preview(). See "Logs" above
   logging.middleware.ts log_requests: logs every /api request and gives it the id its other log lines share
   logged-fetch.ts       logged_fetch(): fetch() with a log line, used by every integration
+  crypto.ts             encrypt_text / decrypt_text for secrets kept in the database (eBay tokens)
   auth.middleware.ts    requireAuth: checks 'Authorization: Bearer <token>', sets res.locals.userId
   openapi.ts            Swagger UI at /api/docs and the spec at /api/docs/openapi.json, from backend/openapi.yaml
   games.ts              GAMES list and Game type ('Pokemon' | 'Magic')
@@ -249,6 +301,13 @@ integrations/         clients for other companies' APIs. Plain functions, no rou
     isolate-card.ts       crops and straightens the card in a photo before scanning
     ebay.ts               eBay prices
   stripe.ts             Stripe payments client
+  ebay/                 eBay's own APIs (not CardSight's eBay prices above)
+    listing.ts            turns a draft into an eBay title, condition and payloads. Pure, no network
+    oauth.ts              sign a seller in and refresh their tokens
+    inventory-api.ts      create, publish and end listings
+    account-api.ts        the seller's shipping, payment and return policies
+    client.ts             the one request helper, and EbayApiError
+    notifications.ts      account deletion notices
 
 scripts/              run from the command line, not by requests
   import-cards.ts       npm run cards:import, fills existing_cards from tcgcsv.com
@@ -278,10 +337,13 @@ To find something: **a URL** → `api/`. **Something every resource uses** → `
 | Card catalog | `existing_cards` table | `npm run cards:import` | Editor search (`api/cards/`), drafts |
 | Drafts | `drafts` table | Editor → `api/drafts/` | Drafts screen |
 | Inventories | `inventories` table | `api/inventories/` | not used by a screen yet (the Inventory screen lists drafts) |
+| eBay connection, policies, ship-from address | `ebay_accounts` table (tokens encrypted) | `api/ebay/` | `api/ebay/` |
+| Cards listed on eBay | `ebay_listings` table | `api/ebay/` | Integrations screen, `api/drafts/` (before a delete) |
 | Saved eBay prices | `market_data_cache` table | `api/market/market.service.ts` | same, kept 1 day |
 | Daily TCGplayer prices | `card_price_days`, `card_price_fetches` tables | `api/market/price-history.ts` | Analytics and Inventory charts |
 | TCGplayer prices | TCGAPI.dev, live | — | `api/market/` |
 | Payments | Stripe, live | — | `api/stripe/` |
+| Live eBay listings | eBay's Inventory API, live | `api/ebay/` | eBay |
 | eBay prices, card scans | CardSight AI, live | — | `api/market/`, `api/scanner/` |
 | Session tokens | browser storage (`frontend/src/auth/session.ts`) | sign in | every API request |
 | Theme, profile photo | browser localStorage (`frontend/src/util/`) | Profile, theme toggle | same browser only |

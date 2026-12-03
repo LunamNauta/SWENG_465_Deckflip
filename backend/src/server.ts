@@ -24,6 +24,7 @@ import { register_openapi } from './core/openapi.ts';
 import { register_users_api } from './api/users/users.routes.ts';
 import { register_cards_api } from './api/cards/cards.routes.ts';
 import { register_drafts_api } from './api/drafts/drafts.routes.ts';
+import { register_ebay_api } from './api/ebay/ebay.routes.ts';
 import { register_inventories_api } from './api/inventories/inventories.routes.ts';
 import { register_market_api } from './api/market/market.routes.ts';
 import { register_scanner_api } from './api/scanner/scanner.routes.ts';
@@ -64,6 +65,7 @@ app.get('/api/health', async (_req: Request, res: Response) => {
 register_users_api(app);        // /api/users/*        accounts and sign in
 register_cards_api(app);        // /api/cards/*        Editor's card search
 register_drafts_api(app);       // /api/drafts/*       saved cards
+register_ebay_api(app);         // /api/ebay/*         connect eBay, list cards on it
 register_inventories_api(app);  // /api/inventory/*    owned cards
 register_market_api(app);       // /api/market/*       TCGplayer and eBay prices, price trends, public movers
 register_analytics_api(app);    // /api/analytics/*    Analytics screen totals

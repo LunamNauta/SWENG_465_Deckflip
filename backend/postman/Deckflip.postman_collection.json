@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Deckflip API",
-    "description": "Every Deckflip backend endpoint, grouped by resource. backend/openapi.yaml has the full description of each one.\n\n**Start here:** run **Users > Sign Up**. It makes a new user and saves the tokens, and every other request then uses `Bearer {{token}}` from the collection's Authorization tab. Access tokens last 15 minutes, so run **Users > Refresh Token** or **Users > Sign In** when you start getting 401s.\n\n**Run everything:** use the Collection Runner, or `npm run api:test` from the repo root (which skips the requests below).\n\n**Requests that spend something** say so in their name. Market requests use TCGAPI's 100 a day and CardSight's 750 a month. Stripe requests create real objects in whichever Stripe account STRIPE_SECRET_KEY belongs to, so use a test key.\n\n**Other things to know:** `baseUrl` is the backend directly (port 5050), not the Vite dev server. Card requests need `npm run cards:import` to have been run.",
+    "description": "Every Deckflip backend endpoint, grouped by resource. backend/openapi.yaml has the full description of each one.\n\n**Start here:** run **Users > Sign Up**. It makes a new user and saves the tokens, and every other request then uses `Bearer {{token}}` from the collection's Authorization tab. Access tokens last 15 minutes, so run **Users > Refresh Token** or **Users > Sign In** when you start getting 401s.\n\n**Run everything:** use the Collection Runner, or `npm run api:test` from the repo root (which skips the requests below).\n\n**Requests that spend something** say so in their name. Market requests use TCGAPI's 100 a day and CardSight's 750 a month. Stripe requests create real objects in whichever Stripe account STRIPE_SECRET_KEY belongs to, so use a test key.\n\n**Other things to know:** `baseUrl` is the backend directly (port 5050), not the Vite dev server. Card requests need `npm run cards:import` to have been run. The **eBay** folder never calls eBay: a user made by Sign Up has no eBay account connected.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -62,6 +62,14 @@
     {
       "key": "printing",
       "value": "Holofoil"
+    },
+    {
+      "key": "ebayDraftId",
+      "value": ""
+    },
+    {
+      "key": "ebayListingId",
+      "value": "999999"
     }
   ],
   "item": [
@@ -620,6 +628,584 @@
               ]
             },
             "description": "Deletes one of your drafts. Uses {{draftId}} from Add Draft."
+          }
+        }
+      ]
+    },
+    {
+      "name": "eBay",
+      "description": "Connect a seller's eBay account and list cards on it. A user made by Sign Up has no eBay account connected, so these requests check setup and the answers for an unconnected user, and none of them calls eBay. Connecting needs a browser (the seller signs in on eBay's own page), so use the Integrations screen for that, then run **Preview Listing** and **Publish To eBay** with your own user.",
+      "item": [
+        {
+          "name": "Get eBay Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const status = pm.response.json();",
+                  "pm.test('Says whether eBay is set up and connected', () => {",
+                  "  pm.expect(status.configured).to.be.a('boolean');",
+                  "  pm.expect(status.connected).to.be.a('boolean');",
+                  "  pm.expect(status.environment).to.be.oneOf(['sandbox', 'production']);",
+                  "});",
+                  "pm.test('A new user is not ready, and missing says why', () => {",
+                  "  pm.expect(status.ready).to.equal(false);",
+                  "  pm.expect(status.missing).to.be.an('array').that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/status",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "status"
+              ]
+            },
+            "description": "Where you are in setting up eBay. Never calls eBay."
+          }
+        },
+        {
+          "name": "Start Connect",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));",
+                  "if (pm.response.code === 200) pm.test('Returns the eBay sign-in url', () => pm.expect(pm.response.json().url).to.include('/oauth2/authorize'));",
+                  "else pm.test('Says what is missing', () => pm.expect(pm.response.json().error).to.include('EBAY_'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/connect",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "connect"
+              ]
+            },
+            "description": "Returns the eBay page to send the seller to (200), or says the server has no eBay keys yet (503). Saves a one-time state that expires in 10 minutes."
+          }
+        },
+        {
+          "name": "Callback (bad sign-in)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 302', () => pm.response.to.have.status(302));",
+                  "pm.test('Sends the browser back to Integrations with an error', () => {",
+                  "  const location = pm.response.headers.get('Location');",
+                  "  pm.expect(location).to.include('/integrations?');",
+                  "  pm.expect(location).to.include('ebay=error');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/callback?code=not-a-real-code&state=not-a-real-state",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "callback"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "not-a-real-code"
+                },
+                {
+                  "key": "state",
+                  "value": "not-a-real-state"
+                }
+              ]
+            },
+            "description": "eBay's redirect, with a made-up code and state. It is rejected, and the answer is a redirect to the Integrations screen, which this request doesn't follow. No login: eBay's redirect carries no Authorization header."
+          },
+          "protocolProfileBehavior": {
+            "followRedirects": false
+          }
+        },
+        {
+          "name": "Setup: Add Draft To Preview",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const draft = pm.response.json();",
+                  "if (draft.id) pm.collectionVariables.set('ebayDraftId', draft.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"game\": \"{{game}}\",\n  \"tcgplayerId\": {{tcgplayerId}},\n  \"printing\": \"{{printing}}\",\n  \"condition\": \"Near Mint\",\n  \"language\": \"English\",\n  \"gradingAuthority\": \"None\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/addDraft",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "addDraft"
+              ]
+            },
+            "description": "Saves a draft for the next requests to preview and publish. Saves its id into {{ebayDraftId}}. Uses the same card as Drafts > Add Draft."
+          }
+        },
+        {
+          "name": "Preview Listing",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const preview = pm.response.json();",
+                  "pm.test('Title fits eBay', () => pm.expect(preview.title).to.be.a('string').with.length.within(1, 80));",
+                  "pm.test('Item id is made from the draft id', () => pm.expect(preview.sku).to.equal('DF' + pm.collectionVariables.get('ebayDraftId')));",
+                  "pm.test('Category is CCG Individual Cards', () => pm.expect(preview.categoryId).to.equal('183454'));",
+                  "pm.test('Lists its problems and warnings', () => {",
+                  "  pm.expect(preview.problems).to.be.an('array');",
+                  "  pm.expect(preview.warnings).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/preview?tcgplayerId={{tcgplayerId}}&printing={{printing}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "preview"
+              ],
+              "query": [
+                {
+                  "key": "tcgplayerId",
+                  "value": "{{tcgplayerId}}"
+                },
+                {
+                  "key": "printing",
+                  "value": "{{printing}}"
+                }
+              ]
+            },
+            "description": "What would be sent to eBay for the draft from the request above, without sending it. Needs no eBay connection."
+          }
+        },
+        {
+          "name": "Publish To eBay (not connected)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));",
+                  "pm.test('Says setup is not finished', () => pm.expect(pm.response.json().code).to.equal('ebay_not_ready'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"tcgplayerId\": {{tcgplayerId}},\n  \"printing\": \"{{printing}}\",\n  \"price\": 149.5\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/publish",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "publish"
+              ]
+            },
+            "description": "Lists a card on eBay. A user who hasn't connected eBay and chosen policies gets 409 listing what is missing, and nothing is sent to eBay. With a connected, set-up user this answers 201 with the live listing's url."
+          }
+        },
+        {
+          "name": "Get My eBay Listings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is an array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/listings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "listings"
+              ]
+            },
+            "description": "The user's eBay listings, newest first."
+          }
+        },
+        {
+          "name": "End eBay Listing (not found)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/listings/{{ebayListingId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "listings",
+                "{{ebayListingId}}"
+              ]
+            },
+            "description": "Takes a listing off eBay. {{ebayListingId}} is a made-up id, so this shows the not-found answer; use the id from a real listing's `id` to end it."
+          }
+        },
+        {
+          "name": "Cleanup: Delete Draft",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/drafts/deleteDraft/{{ebayDraftId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "drafts",
+                "deleteDraft",
+                "{{ebayDraftId}}"
+              ]
+            },
+            "description": "Deletes the draft from Setup. A draft that is live on eBay would be taken down first."
+          }
+        },
+        {
+          "name": "Get eBay Policies",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([409, 503]));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/policies",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "policies"
+              ]
+            },
+            "description": "The seller's shipping, payment and return policies, from eBay. A user who hasn't connected eBay gets 409 (503 if the server has no eBay keys)."
+          }
+        },
+        {
+          "name": "Opt In To eBay Policies",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([409, 503]));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/policies/opt-in",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "policies",
+                "opt-in"
+              ]
+            },
+            "description": "Turns on business policies on the seller's eBay account. Changes their eBay account, so only use it with a seller who asks for it."
+          }
+        },
+        {
+          "name": "Save eBay Settings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([409, 503]));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"location\": {\n    \"postalCode\": \"16501\",\n    \"country\": \"US\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/settings",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "settings"
+              ]
+            },
+            "description": "Choose the policies and ship-from address. Send any of fulfillmentPolicyId, paymentPolicyId, returnPolicyId, and location { postalCode, country, city, stateOrProvince }."
+          }
+        },
+        {
+          "name": "Account Deletion Challenge",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 503]));",
+                  "if (pm.response.code === 200) pm.test('Answers with a SHA-256 hex string', () => pm.expect(pm.response.json().challengeResponse).to.match(/^[0-9a-f]{64}$/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/account-deletion?challenge_code=postman-test-challenge",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "account-deletion"
+              ],
+              "query": [
+                {
+                  "key": "challenge_code",
+                  "value": "postman-test-challenge"
+                }
+              ]
+            },
+            "description": "eBay's check, when the endpoint is saved in the developer portal, that the endpoint is ours. No login: eBay's servers call it."
+          }
+        },
+        {
+          "name": "Account Deletion Notice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([204, 503]));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"metadata\": {\n    \"topic\": \"MARKETPLACE_ACCOUNT_DELETION\",\n    \"schemaVersion\": \"1.0\",\n    \"deprecated\": false\n  },\n  \"notification\": {\n    \"notificationId\": \"postman-test\",\n    \"data\": {\n      \"username\": \"postman-nobody\",\n      \"userId\": \"postman-nobody\",\n      \"eiasToken\": \"x\"\n    }\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/account-deletion",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "account-deletion"
+              ]
+            },
+            "description": "eBay says an eBay account was closed. This one names an account we don't have, which is answered the same way (204). No login: eBay's servers call it."
+          }
+        },
+        {
+          "name": "Disconnect eBay",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is not connected afterwards', () => pm.expect(pm.response.json().connected).to.equal(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "url": {
+              "raw": "{{baseUrl}}/api/ebay/connection",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "ebay",
+                "connection"
+              ]
+            },
+            "description": "Forgets the eBay connection. Listings already live on eBay stay live."
           }
         }
       ]

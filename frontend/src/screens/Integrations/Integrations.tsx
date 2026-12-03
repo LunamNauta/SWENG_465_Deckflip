@@ -1,92 +1,62 @@
-// Integrations screen (hidden for now): connect marketplace storefronts (placeholder data for now)
-import { useState } from 'react';
+// Integrations screen: connect marketplace storefronts. eBay is real (EbayIntegration.tsx). The others aren't built yet
+import { useEffect } from 'react';
+import { useSearchParams } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
+import { EbayIntegration } from './EbayIntegration';
 
-type Connection = 'disconnected' | 'connected' | 'failed';
-
-interface Platform {
+interface ComingSoon {
   name: string;
   blurb: string;
   logo: string;
   markClass: string;
-  status: Connection;
 }
 
-// MOCK DATA: made-up connection states. Nothing connects to a storefront yet
-const INITIAL_PLATFORMS: Platform[] = [
-  { name: 'CardMarket', blurb: 'Expand listings across Europe', logo: '/assets/cardmarket.png', markClass: 'mark', status: 'disconnected' },
-  { name: 'eBay', blurb: 'Sync auctions and Buy It Now listings', logo: '/assets/ebay.png', markClass: 'mark ebay', status: 'connected' },
-  { name: 'TCGplayer', blurb: 'Reach the largest TCG buyer network', logo: '/assets/tcgplayer.png', markClass: 'mark tcg', status: 'connected' },
-  { name: 'Depop', blurb: 'List collectibles to a social audience', logo: '/assets/depop.png', markClass: 'mark depop', status: 'failed' },
+// Not built yet. Shown so it's clear they're planned, with nothing that pretends to connect
+const COMING_SOON: ComingSoon[] = [
+  { name: 'TCGplayer', blurb: 'Reach the largest TCG buyer network', logo: '/assets/tcgplayer.png', markClass: 'mark tcg' },
+  { name: 'CardMarket', blurb: 'Expand listings across Europe', logo: '/assets/cardmarket.png', markClass: 'mark' },
+  { name: 'Depop', blurb: 'List collectibles to a social audience', logo: '/assets/depop.png', markClass: 'mark depop' },
 ];
-
-function statusLabel(status: Connection) {
-  if (status === 'connected') return 'Connected';
-  if (status === 'failed') return 'Connection failed';
-  return 'Not connected';
-}
-
-function statusPill(status: Connection) {
-  if (status === 'connected') return 'pill pill-green';
-  if (status === 'failed') return 'pill pill-rose';
-  return 'pill';
-}
-
-function statusDot(status: Connection) {
-  if (status === 'connected') return '/assets/dot-green.svg';
-  if (status === 'failed') return '/assets/dot-rose.svg';
-  return '/assets/dot-muted.svg';
-}
 
 export function Integrations() {
   const { toast } = useUi();
-  const [platforms, setPlatforms] = useState(INITIAL_PLATFORMS);
+  const [params, setParams] = useSearchParams();
+  const outcome = params.get('ebay');
+  const message = params.get('message');
 
-  function connect(name: string) {
-    const current = platforms.find((platform) => platform.name === name);
-    if (current?.status === 'connected') {
-      toast(`${name} connection is active.`);
-      return;
-    }
-    setPlatforms((items) => items.map((platform) => (
-      platform.name === name ? { ...platform, status: 'connected' } : platform
-    )));
-    toast(`${name} is connected.`);
-  }
+  // eBay sends the seller back here as /integrations?ebay=connected (or ?ebay=error&message=...). Say what happened,
+  // then clear it from the address, so refreshing the page doesn't say it again
+  useEffect(() => {
+    if (outcome === null) return;
+    if (outcome === 'connected') toast('eBay connected.');
+    else toast(`Could not connect eBay: ${message ?? 'something went wrong.'}`);
+    setParams({}, { replace: true });
+  }, [outcome, message, toast, setParams]);
 
   return (
     <>
       <PageHeader
         title="Marketplace integrations"
-        subtitle="Connect storefronts and manage payout routing from one place."
+        subtitle="Connect storefronts so you can list your cards from one place."
       />
-      <div className="card-grid">
-        {platforms.map((platform) => (
-          <article
-            key={platform.name}
-            className={platform.status === 'failed' ? 'card platform is-failed' : 'card platform'}
-          >
-            <div className="platform-top">
-              <div className={platform.markClass}><img src={platform.logo} alt="" /></div>
-              <span className={statusPill(platform.status)}>
-                <img src={statusDot(platform.status)} alt="" width={6} height={6} />
-                {statusLabel(platform.status)}
-              </span>
-            </div>
-            <div>
-              <h2>{platform.name}</h2>
-              <p>{platform.blurb}</p>
-            </div>
-            <button
-              className={platform.status === 'failed' ? 'btn btn-danger connect' : 'btn connect'}
-              type="button"
-              onClick={() => connect(platform.name)}
-            >
-              {platform.status === 'connected' ? 'Manage connection' : platform.status === 'failed' ? 'Retry connection' : 'Connect platform'}
-            </button>
-          </article>
-        ))}
+      <div className="integrations">
+        <EbayIntegration />
+        <div className="card-grid integrations-soon">
+          {COMING_SOON.map((platform) => (
+            <article key={platform.name} className="card platform">
+              <div className="platform-top">
+                <div className={platform.markClass}><img src={platform.logo} alt="" /></div>
+                <span className="pill">Coming soon</span>
+              </div>
+              <div>
+                <h2>{platform.name}</h2>
+                <p>{platform.blurb}</p>
+              </div>
+              <button className="btn connect" type="button" disabled>Not available yet</button>
+            </article>
+          ))}
+        </div>
       </div>
     </>
   );
