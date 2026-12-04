@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
+import { EmptyState, Notice, Skeleton, SkeletonRows } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
+import type { IconName } from '../../components/Icon';
 import { money } from '../../util/formatHelpers';
 import { apiRequest } from '../../api/apiHelper';
 import { errorMessage } from '../../util/errorHelpers';
@@ -28,14 +31,38 @@ const isPublished = (status: string | undefined): boolean => status?.toLowerCase
 // GET /api/inventory/me answers 404 with this message until the user has saved their first card. That's an empty list, not an error
 const isNoInventory = (message: string): boolean => message.toLowerCase().includes('no inventory yet');
 
+function Kpi({ label, icon, tone, loading, value, note, index }: {
+  label: string;
+  icon: IconName;
+  tone: 'purple' | 'green' | 'cyan';
+  loading: boolean;
+  value: string;
+  note: string;
+  index: number;
+}) {
+  return (
+    <article className="card kpi" style={{ '--i': index } as React.CSSProperties}>
+      <div className="kpi-label">
+        <span>{label}</span>
+        <span className={`kpi-icon tone-${tone}`}><Icon name={icon} size={16} /></span>
+      </div>
+      {loading ? <Skeleton width={110} height={30} /> : <strong>{value}</strong>}
+      {loading ? <Skeleton width={150} height={11} /> : <span>{note}</span>}
+    </article>
+  );
+}
+
 export function Overview() {
   const navigate = useNavigate();
   const [cards, setCards] = useState<PublishedCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setLoadError(null);
     // One inventory row per user, holding a parallel array per field, so card i is index i of each array
     apiRequest<InventoryRecord>('/api/inventory/me')
       .then((inventory) => {
@@ -66,7 +93,7 @@ export function Overview() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const stats = useMemo(() => {
     const totalValue = cards.reduce((sum, card) => sum + card.value, 0);
@@ -82,71 +109,109 @@ export function Overview() {
         subtitle="The cards you have published and the marketplaces they are on."
       />
       <div className="kpi-row">
-        <article className="card kpi">
-          <div className="kpi-label">Published Cards <img className="kpi-dot" src="/assets/dot-active.svg" alt="" width={8} height={8} /></div>
-          <strong>{cards.length} Published</strong>
-          <span>Across {stats.storefronts} storefront{stats.storefronts === 1 ? '' : 's'}</span>
-        </article>
-        <article className="card kpi">
-          <div className="kpi-label">Total Published Value <img className="kpi-dot" src="/assets/dot-sales.svg" alt="" width={8} height={8} /></div>
-          <strong>{money(stats.totalValue)}</strong>
-          <span>Combined value of published cards</span>
-        </article>
-        <article className="card kpi">
-          <div className="kpi-label">Graded Cards <img className="kpi-dot" src="/assets/dot-payouts.svg" alt="" width={8} height={8} /></div>
-          <strong>{stats.graded} Graded</strong>
-          <span>{stats.raw} raw</span>
-        </article>
+        <Kpi
+          index={0}
+          label="Published cards"
+          icon="check-circle"
+          tone="purple"
+          loading={loading}
+          value={`${cards.length} Published`}
+          note={`Across ${stats.storefronts} storefront${stats.storefronts === 1 ? '' : 's'}`}
+        />
+        <Kpi
+          index={1}
+          label="Total published value"
+          icon="trend-up"
+          tone="green"
+          loading={loading}
+          value={money(stats.totalValue)}
+          note="Combined value of published cards"
+        />
+        <Kpi
+          index={2}
+          label="Graded cards"
+          icon="shield"
+          tone="cyan"
+          loading={loading}
+          value={`${stats.graded} Graded`}
+          note={`${stats.raw} raw`}
+        />
       </div>
-      <section className="card table-card">
-        <div className="table-toolbar">
-          <span style={{ color: 'var(--text)', fontSize: 14, fontWeight: 700 }}>
-            {loading ? 'Loading published cards…' : 'Published cards'}
-          </span>
-          <span>Press Enter to open a card's price history</span>
+
+      <section className="card dlist-card" aria-busy={loading}>
+        <div className="dlist-toolbar">
+          <h2>Published cards</h2>
+          <span>{loading ? 'Loading…' : 'Press Enter on a row to open its price history'}</span>
         </div>
-        {loadError ? <p className="trend-empty">Could not load inventory: {loadError}</p> : null}
+
+        {loading ? <SkeletonRows label="Loading published cards" /> : null}
+
+        {loadError ? (
+          <div className="dlist-pad">
+            <Notice
+              tone="error"
+              title="Could not load your inventory"
+              action={<button className="btn btn-sm" type="button" onClick={() => setAttempt((n) => n + 1)}><Icon name="refresh" size={14} />Try again</button>}
+            >
+              {loadError}
+            </Notice>
+          </div>
+        ) : null}
+
         {!loading && !loadError && cards.length === 0 ? (
-          <p className="trend-empty" style={{ padding: '16px' }}>No published cards yet. Publish a card from your inventory and it will show up here.</p>
-        ) : null}
-        {cards.length > 0 ? (
-          <div className="table-head orders-grid">
-            <span>CARD / CARD ID</span><span>SET</span><span>PUBLISHED ON</span><span className="right">PRICE</span><span>STATUS</span><span>CONDITION</span><span className="right">ACTIONS</span>
-          </div>
-        ) : null}
-        {cards.map((card, index) => (
-          <div
-            key={`${card.cardId}-${index}`} // The same card can be in the inventory twice
-            className="table-row orders-grid"
-            tabIndex={0}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') navigate(`/inventory/${card.cardId}`);
-            }}
+          <EmptyState
+            icon="home"
+            title="Nothing published yet"
+            action={<button className="btn btn-primary" type="button" onClick={() => navigate('/inventory')}>Go to inventory</button>}
           >
-            <div>
-              <p className="cell-title">{card.name}</p>
-              <p className="cell-sub">#{card.cardId}</p>
-            </div>
-            <div>
-              <p className="cell-title" style={{ fontWeight: 400 }}>{card.setName}</p>
-              <p className="cell-sub">{card.cardNumber}</p>
-            </div>
-            <span style={{ color: 'var(--muted)', fontSize: 13 }}>
-              {card.sites.length > 0 ? card.sites.join(', ') : '—'}
-            </span>
-            <span className="money">{money(card.value)}</span>
-            <span><span className="pill pill-green">Published</span></span>
-            <span>
-              <span className="pill pill-cyan">
-                <img src="/assets/dot-cyan.svg" alt="" width={6} height={6} />
-                {card.grade || 'Ungraded'}
-              </span>
-            </span>
-            <span className="end">
-              <button className="btn" type="button" onClick={() => navigate(`/inventory/${card.cardId}`)}>Edit Price / View History</button>
-            </span>
-          </div>
-        ))}
+            Publish a card from your inventory and it will show up here with its marketplaces and price.
+          </EmptyState>
+        ) : null}
+
+        {cards.length > 0 ? (
+          <ul className="dlist dlist-overview">
+            <li className="dlist-head" aria-hidden="true">
+              <span className="c-main">Card / card ID</span>
+              <span className="c-set">Set</span>
+              <span className="c-sites">Published on</span>
+              <span className="c-price">Price</span>
+              <span className="c-status">Status</span>
+              <span className="c-grade">Condition</span>
+              <span className="c-action" />
+            </li>
+            {cards.map((card, index) => (
+              <li
+                key={`${card.cardId}-${index}`} // The same card can be in the inventory twice
+                className="dlist-row is-link"
+                style={{ '--i': Math.min(index, 12) } as React.CSSProperties}
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && event.target === event.currentTarget) navigate(`/inventory/${card.cardId}`);
+                }}
+              >
+                <div className="c-main">
+                  <p className="cell-title">{card.name}</p>
+                  <p className="cell-sub">#{card.cardId}</p>
+                </div>
+                <div className="c-set">
+                  <p className="cell-title is-regular">{card.setName}</p>
+                  <p className="cell-sub">{card.cardNumber}</p>
+                </div>
+                <span className="c-sites cell-muted">{card.sites.length > 0 ? card.sites.join(', ') : '—'}</span>
+                <span className="c-price money">{money(card.value)}</span>
+                <span className="c-status"><span className="pill pill-green"><span className="pill-dot" />Published</span></span>
+                <span className="c-grade">
+                  <span className="pill pill-cyan">{card.grade || 'Ungraded'}</span>
+                </span>
+                <span className="c-action">
+                  <button className="btn btn-sm" type="button" onClick={() => navigate(`/inventory/${card.cardId}`)}>
+                    Price history<Icon name="chevron-right" size={14} />
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
       </section>
     </>
   );

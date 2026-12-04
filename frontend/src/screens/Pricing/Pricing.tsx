@@ -6,6 +6,8 @@ import { money } from '../../util/formatHelpers';
 import { MARKETPLACES } from '../../util/marketplaces';
 import type { EbayMiss, MarketData } from '../../types/market';
 import { useUi } from '../../components/UiContext';
+import { EmptyState, Notice, Skeleton } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
 import { getPriceRecommendation } from '../../api/marketApi';
 import { errorMessage } from '../../util/errorHelpers';
 import { largeImage } from '../../util/cardImage';
@@ -60,7 +62,7 @@ export function Pricing() {
   // Only re-read when the history entry changes, so the fetch below doesn't rerun on every render
   const pricingCard = useMemo(() => readCard(location.state), [location.state]);
   const { toast } = useUi();
-  const [listPrice, setListPrice] = useState('120.00');
+  const [listPrice, setListPrice] = useState('');
   const [recommended, setRecommended] = useState<number | null>(null);
   const [cogs, setCogs] = useState('0');
   const [tcgplayer, setTcgplayer] = useState<MarketData | null>(null);
@@ -69,6 +71,8 @@ export function Pricing() {
   const [ebayMiss, setEbayMiss] = useState<EbayMiss | null>(null);
   // True while prices load, so Publisher is never opened with prices that haven't arrived yet
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   // Get TCGplayer's and eBay's prices and the recommended price in one request when the page opens with a card from Editor.
   // The backend saves each marketplace's result for a day, so reopening this page doesn't use more API requests
@@ -78,6 +82,7 @@ export function Pricing() {
     setEbay(null);
     setEbayMiss(null);
     setRecommended(null);
+    setLoadError(null);
 
     if (!pricingCard || !pricingCard.cardName.trim()) return;
 
@@ -94,7 +99,9 @@ export function Pricing() {
         setListPrice(result.price.toFixed(2));   // start the fee calculator at the recommended price
       })
       .catch((err) => {
-        if (!cancelled) toast(`Could not get a recommended price: ${errorMessage(err)}`);
+        if (cancelled) return;
+        setLoadError(errorMessage(err));
+        toast(`Could not get a recommended price: ${errorMessage(err)}`);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -104,7 +111,7 @@ export function Pricing() {
     return () => {
       cancelled = true;
     };
-  }, [pricingCard, toast]);
+  }, [pricingCard, toast, attempt]);
 
   // Everything Publisher needs, so it can rank marketplaces without asking the backend again
   function goToPublisher() {
@@ -121,6 +128,12 @@ export function Pricing() {
     };
     navigate('/publisher', { state: { publish } });
   }
+
+  /*
+  function backToEditor() {
+    navigate('/editor')
+  }
+  */
 
   const rows = useMemo(() => {
     const typedPrice = Number(listPrice) || 0;
@@ -141,6 +154,10 @@ export function Pricing() {
       return { ...row, price, usesMarketPrice, fee, net, margin };
     });
   }, [listPrice, cogs, tcgplayer, ebay]);
+
+  const typedPrice = Number(listPrice);
+  const priceInvalid = listPrice.trim() !== '' && (!Number.isFinite(typedPrice) || typedPrice <= 0);
+  const costInvalid = cogs.trim() !== '' && (!Number.isFinite(Number(cogs)) || Number(cogs) < 0);
 
   const best = rows.reduce((top, row) => (row.margin > top.margin ? row : top));
   const ranked = [...rows].sort((a, b) => b.margin - a.margin);
@@ -173,7 +190,7 @@ export function Pricing() {
         subtitle="Determine optimal pricing using live trading data and evaluate real-time payout structures."
       />
       <div className="calc">
-        {/* The card from the Editor and its real market prices. This panel used to be a made-up One Piece card and sales */}
+        {/* The card from the Editor and its real market prices */}
         <section className="panel">
           <div className="feed-head">
             <h2>Market prices</h2>
@@ -196,60 +213,101 @@ export function Pricing() {
                   <span className="pill pill-cyan">{pricingCard.printing}</span>
                 </div>
               </div>
+              {loadError ? (
+                <Notice
+                  tone="error"
+                  title="Could not get prices"
+                  action={<button className="btn btn-sm" type="button" onClick={() => setAttempt((n) => n + 1)}><Icon name="refresh" size={14} />Try again</button>}
+                >
+                  {loadError}
+                </Notice>
+              ) : null}
               <div className="recommend">
-                <span>RECOMMENDED LIST PRICE</span>
-                <strong>{recommended === null ? '—' : money(recommended)}</strong>
+                <span>Recommended list price</span>
+                {loading ? <Skeleton width={140} height={36} /> : <strong>{recommended === null ? '—' : money(recommended)}</strong>}
                 <p>{recommendNote}</p>
+                {recommended !== null && Number(listPrice) !== recommended ? (
+                  <button className="btn btn-sm" type="button" onClick={() => setListPrice(recommended.toFixed(2))}>
+                    Use this price
+                  </button>
+                ) : null}
               </div>
-              <h2 style={{ fontSize: 13 }}>Where the prices come from</h2>
-              {sources.map((source) => (
-                <div className="sale" key={`${source.market}-${source.detail}`}>
-                  <div>
-                    <strong>{source.market}</strong>
-                    <p>{source.price === null && source.missing ? source.missing : source.detail}</p>
+              <h3 className="panel-sub">Where the prices come from</h3>
+              <div className="sale-list">
+                {sources.map((source) => (
+                  <div className="sale" key={`${source.market}-${source.detail}`}>
+                    <div>
+                      <strong>{source.market}</strong>
+                      <p>{source.price === null && source.missing ? source.missing : source.detail}</p>
+                    </div>
+                    {loading ? <Skeleton width={56} height={16} /> : <strong>{source.price !== null ? money(source.price) : '—'}</strong>}
                   </div>
-                  <strong>{source.price !== null ? money(source.price) : loading ? '…' : '—'}</strong>
-                </div>
-              ))}
+                ))}
+              </div>
             </>
           ) : (
             // Opened from the sidebar: there's no card to price
-            <>
-              <p className="trend-empty">No card selected. Pick a card in the Editor, then choose Proceed to Pricing.</p>
-              <button className="btn btn-primary" type="button" onClick={() => navigate('/editor')}>Go to Editor</button>
-            </>
+            <EmptyState
+              icon="tag"
+              title="No card selected"
+              action={<button className="btn btn-primary" type="button" onClick={() => navigate('/editor')}>Go to Editor</button>}
+            >
+              Pick a card in the Editor, then choose Proceed to pricing.
+            </EmptyState>
           )}
         </section>
         <section className="panel">
-          <h2 className="lg">Multi-Platform Fee Calculator</h2>
+          <h2 className="lg">Multi-platform fee calculator</h2>
           <div className="row-2">
-            <label className="field">YOUR LISTING PRICE ($)
-              <input inputMode="decimal" value={listPrice} onChange={(event) => setListPrice(event.target.value)} />
-            </label>
-            <label className="field">ACQUISITION COST (COGS)
-              <input inputMode="decimal" value={cogs} onChange={(event) => setCogs(event.target.value)} />
-            </label>
-          </div>
-          <div className="fee-table">
-            <div className="table-head fee-grid">
-              <span>MARKETPLACE</span><span>FEE STRUCTURE</span><span className="right">EST. FEES</span><span className="right">NET PAYOUT</span><span className="right">NET MARGIN</span>
+            <div className="field">
+              <label htmlFor="list-price">Your listing price ($)</label>
+              <input
+                id="list-price"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={listPrice}
+                aria-invalid={priceInvalid}
+                aria-describedby={priceInvalid ? 'list-price-error' : undefined}
+                onChange={(event) => setListPrice(event.target.value)}
+              />
+              {priceInvalid ? <span className="field-error" id="list-price-error">Enter a price above $0.</span> : null}
             </div>
-            {rows.map((row) => (
-              <div className="table-row fee-grid" key={row.name}>
-                <div>
-                  <strong>{row.name}</strong>
-                  {row.usesMarketPrice ? <p className="cell-sub">Market price {money(row.price)}</p> : null}
-                  {/* No eBay price: say why, instead of quietly using the typed price */}
-                  {row.name === 'eBay' && !row.usesMarketPrice && ebayMiss ? <p className="market-warning">{ebayMiss.message}</p> : null}
-                </div>
-                <span style={{ color: 'var(--muted)' }}>{row.structure}</span>
-                <span className="fee right">{money(row.fee)}</span>
-                <strong className="right">{money(row.net)}</strong>
-                <span className={row.name === best.name ? 'margin best right' : 'margin right'}>{row.margin.toFixed(1)}%</span>
-              </div>
-            ))}
+            <div className="field">
+              <label htmlFor="cogs">Acquisition cost (COGS)</label>
+              <input
+                id="cogs"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={cogs}
+                aria-invalid={costInvalid}
+                aria-describedby={costInvalid ? 'cogs-error' : undefined}
+                onChange={(event) => setCogs(event.target.value)}
+              />
+              {costInvalid ? <span className="field-error" id="cogs-error">Enter what you paid, as a number.</span> : null}
+            </div>
           </div>
-          <h2 style={{ fontSize: 13 }}>Relative Margin Performance Comparison</h2>
+          <div className="fee-table dlist-card">
+            <ul className="dlist dlist-fees dlist--facts">
+              <li className="dlist-head" aria-hidden="true">
+                <span className="c-main">Marketplace</span><span className="c-struct">Fee structure</span><span className="c-fee">Est. fees</span><span className="c-net">Net payout</span><span className="c-margin">Net margin</span>
+              </li>
+              {rows.map((row) => (
+                <li className={row.name === best.name ? 'dlist-row is-best' : 'dlist-row'} key={row.name}>
+                  <div className="c-main">
+                    <strong>{row.name}</strong>
+                    {row.usesMarketPrice ? <p className="cell-sub">Market price {money(row.price)}</p> : null}
+                    {/* No eBay price: say why, instead of quietly using the typed price */}
+                    {row.name === 'eBay' && !row.usesMarketPrice && ebayMiss ? <p className="market-warning">{ebayMiss.message}</p> : null}
+                  </div>
+                  <span className="c-struct cell-muted" data-label="Fee structure">{row.structure}</span>
+                  <span className="c-fee fee" data-label="Est. fees">{money(row.fee)}</span>
+                  <strong className="c-net" data-label="Net payout">{money(row.net)}</strong>
+                  <span className={row.name === best.name ? 'c-margin margin best' : 'c-margin margin'} data-label="Net margin">{row.margin.toFixed(1)}%</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <h3 className="panel-sub">Relative margin comparison</h3>
           <div className="bars">
             {ranked.map((row) => (
               <div className="bar" key={row.name}>
@@ -262,7 +320,22 @@ export function Pricing() {
             ))}
           </div>
           <div className="push-end">
-            <button className="btn btn-primary btn-lg" type="button" disabled={!pricingCard || loading} onClick={goToPublisher}>{loading ? 'Loading prices…' : 'Proceed to Publishing'}</button>
+            <button
+              className="btn btn-lg"
+              type="button"
+              disabled={!pricingCard || loading}
+              onClick={() => navigate('/editor', { state: { pricingCard } })}
+            >
+              <Icon name="arrow-left" size={16} />Go back
+            </button>
+            <button
+              className={loading ? 'btn btn-primary btn-lg is-busy' : 'btn btn-primary btn-lg'}
+              type="button"
+              disabled={!pricingCard || loading}
+              onClick={goToPublisher}
+            >
+              {loading ? 'Loading prices…' : <>Proceed to publishing<Icon name="chevron-right" size={16} /></>}
+            </button>
           </div>
         </section>
       </div>

@@ -72,3 +72,19 @@ export async function db_delete_draft(draftId: number, userId: number): Promise<
   );
   return rows[0] ?? null;
 }
+
+// Delete the newest draft for one card (matched by TCGplayer id and printing) once that card is removed from the inventory,
+// so a removed card does not leave an orphaned draft behind. A draft with a live eBay listing is never deleted,
+// because the listing record needs it. Returns how many drafts were deleted (0 or 1)
+export async function db_delete_unlisted_draft_for_card(userId: number, tcgplayerId: number, printing: string): Promise<number> {
+  const rows = await query<{ id: number }>(
+    `DELETE FROM drafts WHERE id = (
+       SELECT d.id FROM drafts d
+       WHERE d.user_id = $1 AND d.tcgplayer_id = $2 AND d.printing = $3
+         AND NOT EXISTS (SELECT 1 FROM ebay_listings l WHERE l.user_id = d.user_id AND l.draft_id = d.id AND l.status = 'published')
+       ORDER BY d.id DESC LIMIT 1
+     ) RETURNING id`,
+    [userId, tcgplayerId, printing]
+  );
+  return rows.length;
+}

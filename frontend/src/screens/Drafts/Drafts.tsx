@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
+import { EmptyState, Notice, SkeletonRows } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
 import { apiRequest } from '../../api/apiHelper';
 import type { Draft } from '../../types/drafts';
 import type { Inventory } from '../../types/inventories';
@@ -16,19 +18,14 @@ const publishedKey = (tcgplayerId: number, printing: string): string => `${tcgpl
 // Shown for drafts without a card image (mock drafts, or cards TCGplayer has no image for)
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 
-const DOTS = {
-  amber: '/assets/dot-amber.svg',
-  rose: '/assets/dot-rose.svg',
-  green: '/assets/dot-green.svg',
-};
-
 export function Drafts() {
   const navigate = useNavigate();
-  const { toast } = useUi();
+  const { toast, confirm } = useUi();
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
   // Cards the user has published, as publishedKey()s. Publishing only changes the inventory, not the drafts table
   const [published, setPublished] = useState<Set<string>>(new Set());
 
@@ -53,6 +50,14 @@ export function Drafts() {
 
   // Delete a draft on the backend, then remove it from the screen
   async function deleteDraft(draft: Draft) {
+    const sure = await confirm({
+      title: 'Delete this draft?',
+      message: `"${draft.cardName}" will be removed from your drafts and your inventory. This can't be undone.`,
+      confirmLabel: 'Delete draft',
+      tone: 'danger',
+    });
+    if (!sure) return;
+
     setDeletingId(draft.id);
 
     try {
@@ -81,6 +86,7 @@ export function Drafts() {
   useEffect(() => {
     let cancelled = false;
     setError(null);
+    setLoading(true);
 
     apiRequest<Draft[]>('/api/drafts/getUserDrafts')
       .then((data) => {
@@ -111,7 +117,7 @@ export function Drafts() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   return (
     <>
@@ -122,40 +128,49 @@ export function Drafts() {
       <div className="card draft-summary">
         <div className="count">
           <span className="pill pill-amber">
-            <img src="/assets/dot-amber.svg" alt="" width={6} height={6} />
-            <span>{unpublished} unpublished</span>
+            <span className="pill-dot" />
+            {unpublished} unpublished
           </span>
-          Drafts are saved automatically for 30 days.
+          <span>Drafts are saved automatically for 30 days.</span>
         </div>
         <button className="btn btn-primary" type="button" onClick={() => navigate('/scanner')}>
-          <img src="/assets/plus.svg" alt="" width={16} height={16} />Add Card
+          <Icon name="plus" size={16} />Add card
         </button>
       </div>
-      <div className="draft-list">
-        {loading ? <p className="meta">Loading drafts…</p> : null}
-        {error ? <p className="meta">Could not load drafts: {error}</p> : null}
-        {!loading && !error && drafts.length === 0 ? <p className="meta">No drafts yet. Add a card to get started.</p> : null}
-        {drafts.map((draft) => (
-          <article className="card draft" key={draft.id}>
-            <img className="card-art" src={draft.imageUrl ?? PLACEHOLDER_IMAGE} alt={`${draft.cardName} card`} />
+      <div className="draft-list" aria-busy={loading}>
+        {loading ? <div className="card"><SkeletonRows count={3} label="Loading drafts" /></div> : null}
+        {error ? (
+          <Notice
+            tone="error"
+            title="Could not load drafts"
+            action={<button className="btn btn-sm" type="button" onClick={() => setAttempt((n) => n + 1)}><Icon name="refresh" size={14} />Try again</button>}
+          >
+            {error}
+          </Notice>
+        ) : null}
+        {!loading && !error && drafts.length === 0 ? (
+          <div className="card">
+            <EmptyState
+              icon="file"
+              title="No drafts yet"
+              action={<button className="btn btn-primary" type="button" onClick={() => navigate('/scanner')}><Icon name="scan" size={16} />Scan a card</button>}
+            >
+              Scan or search for a card, and your saved listings will wait here until you publish them.
+            </EmptyState>
+          </div>
+        ) : null}
+        {drafts.map((draft, index) => (
+          <article className="card draft" key={draft.id} style={{ '--i': Math.min(index, 10) } as React.CSSProperties}>
+            <img className="card-art" src={draft.imageUrl ?? PLACEHOLDER_IMAGE} alt={`${draft.cardName} card`} loading="lazy" />
             <div className="draft-body">
               <div className="badges">
                 {isPublished(draft) ? (
-                  <span className="pill pill-green">
-                    <img src={DOTS.green} alt="" width={6} height={6} />
-                    Published
-                  </span>
+                  <span className="pill pill-green"><span className="pill-dot" />Published</span>
                 ) : (
-                  <span className="pill pill-amber">
-                    <img src={DOTS.amber} alt="" width={6} height={6} />
-                    Draft
-                  </span>
+                  <span className="pill pill-amber"><span className="pill-dot" />Draft</span>
                 )}
                 {draft.gradingAuthority !== 'None' ? (
-                  <span className="pill pill-green">
-                    <img src={DOTS.green} alt="" width={6} height={6} />
-                    {draft.gradingAuthority} {draft.grade}
-                  </span>
+                  <span className="pill pill-cyan">{draft.gradingAuthority} {draft.grade}</span>
                 ) : null}
               </div>
               <h2>{draft.cardName} · {draft.setName} ({draft.cardNumber ?? 'No number'})</h2>
@@ -181,12 +196,12 @@ export function Drafts() {
                 </button>
               )}
               <button
-                className="btn btn-danger"
+                className={deletingId === draft.id ? 'btn btn-danger is-busy' : 'btn btn-danger'}
                 type="button"
                 disabled={deletingId === draft.id}
                 onClick={() => deleteDraft(draft)}
               >
-                <img src="/assets/trash.svg" alt="" width={16} height={16} />
+                {deletingId === draft.id ? null : <Icon name="trash" size={16} />}
                 {deletingId === draft.id ? 'Deleting…' : 'Delete'}
               </button>
             </div>

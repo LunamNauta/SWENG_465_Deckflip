@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
+import { Icon } from '../../components/Icon';
 import type { IdentifyResponse, ScannedCard } from '../../types/scanner';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
@@ -68,6 +69,7 @@ export function Scanner() {
   const [captured, setCaptured] = useState(false);
   const [scan, setScan] = useState<ScannedCard | null>(null); // Sent to Editor so Pricing can use CardSight's id
   const [cameraReady, setCameraReady] = useState(false);
+  const [cameraProblem, setCameraProblem] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [uploadPreview, setUploadPreview] = useState<string | null>(null);
 
@@ -118,6 +120,12 @@ export function Scanner() {
         }
       } catch (err) {
         console.error('Error accessing the camera:', err);
+        const denied = err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+        setCameraProblem(
+          denied
+            ? 'Camera access is blocked. Allow it in your browser settings, or use one of the options on this page instead.'
+            : 'No camera could be started on this device. Upload a photo or enter the card by hand instead.',
+        );
         toast('Unable to access the camera.');
       }
     };
@@ -172,7 +180,6 @@ export function Scanner() {
         toast('No card was found in that image.');
         return false;
       }
-      console.log('Card identification result:', data);
 
       // Send CardSight's match to the Editor. If it didn't recognize the card, the Editor starts empty
       const scanned = readScan(data);
@@ -278,34 +285,40 @@ export function Scanner() {
         <section className="card capture">
           <div className="capture-head">
             <div className="live">
-              <img
-                src="/assets/live.svg"
-                alt=""
-                width={9}
-                height={9}
-              />
-              CAMERA LIVE
+              <span className={cameraReady ? 'live-dot is-on' : 'live-dot'} aria-hidden="true" />
+              {cameraProblem ? 'CAMERA OFF' : cameraReady ? 'CAMERA LIVE' : 'STARTING CAMERA'}
             </div>
 
             <span className="pill pill-green">
-              <img
-                src="/assets/dot-green.svg"
-                alt=""
-                width={6}
-                height={6}
-              />
+              <span className="pill-dot" />
               Auto-recognition on
             </span>
           </div>
 
-          <div className="camera">
+          <div className={cameraProblem && !uploadPreview ? 'camera is-failed' : 'camera'}>
+            {cameraProblem && !uploadPreview ? (
+              <div className="camera-problem" role="alert">
+                <Icon name="camera-off" size={30} />
+                <strong>Camera unavailable</strong>
+                <p>{cameraProblem}</p>
+              </div>
+            ) : null}
+            {cameraReady && !uploadPreview && !captured ? (
+              <div className="camera-guide" aria-hidden="true"><i /><i /><i /><i /></div>
+            ) : null}
+            {scanning || captured ? (
+              <div className="camera-overlay" role="status">
+                {scanning ? <><span className="scan-line" aria-hidden="true" /><span className="spinner" aria-hidden="true" />Identifying your card…</> : <><Icon name="check-circle" size={26} />Card found. Opening the editor…</>}
+              </div>
+            ) : null}
             <video
               ref={videoRef}
               className="camera-photo"
               autoPlay
               playsInline
               muted
-              style={{ display: uploadPreview ? 'none' : 'block' }}
+              aria-label="Live camera preview. Use Manual data input if you can't use the camera."
+              style={{ display: uploadPreview || cameraProblem ? 'none' : 'block' }}
             />
             {uploadPreview ? (
               <img
@@ -327,18 +340,13 @@ export function Scanner() {
             </span>
 
             <button
-              className="btn"
+              className={scanning && !uploadPreview ? 'btn btn-primary is-busy' : 'btn btn-primary'}
               type="button"
               onClick={handleCapture}
               disabled={!cameraReady || captured || scanning || uploadPreview != null}
             >
-              <img
-                src="/assets/camera.svg"
-                alt=""
-                width={16}
-                height={16}
-              />
-              {scanning && !uploadPreview ? 'Scanning…' : cameraReady ? 'Capture now' : 'Starting camera…'}
+              {scanning && !uploadPreview ? null : <Icon name="camera" size={16} />}
+              {scanning && !uploadPreview ? 'Scanning…' : cameraProblem ? 'Camera unavailable' : cameraReady ? 'Capture now' : 'Starting camera…'}
             </button>
           </div>
         </section>
@@ -358,8 +366,8 @@ export function Scanner() {
             <div className="step">
               <div className="step-num">2</div>
               <div>
-                <strong>Hold for 3 seconds</strong>
-                <span>Auto-recognition reads the artwork.</span>
+                <strong>Capture it</strong>
+                <span>We read the artwork to find the match.</span>
               </div>
             </div>
 
@@ -373,17 +381,12 @@ export function Scanner() {
           </section>
 
           <section className="card fallback">
-            <img
-              src="/assets/keyboard.svg"
-              alt=""
-              width={24}
-              height={24}
-            />
+            <Icon name="keyboard" size={24} />
 
             <h2>Camera not available?</h2>
 
             <p>
-              Add card details yourself or upload front and back images.
+              Add the card details yourself, or upload a photo of the card.
             </p>
 
             <button
@@ -391,22 +394,17 @@ export function Scanner() {
               type="button"
               onClick={() => navigate('/editor')}
             >
-              Manual Data Input
+              <Icon name="keyboard" size={16} />Manual data input
             </button>
 
             <button
-              className="btn"
+              className={scanning && uploadPreview ? 'btn btn-block is-busy' : 'btn btn-block'}
               type="button"
               onClick={() => fileInputRef.current?.click()}
               disabled={scanning || captured}
             >
-              <img
-                src="/assets/upload.svg"
-                alt=""
-                width={16}
-                height={16}
-              />
-              {scanning && uploadPreview ? 'Scanning…' : 'Upload card images'}
+              {scanning && uploadPreview ? null : <Icon name="upload" size={16} />}
+              {scanning && uploadPreview ? 'Scanning…' : 'Upload a card photo'}
             </button>
             <input
               ref={fileInputRef}

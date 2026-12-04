@@ -11,8 +11,8 @@ import { Integrations } from './screens/Integrations/Integrations';
 import { Analytics } from './screens/Analytics/Analytics';
 import { Inventory } from './screens/Inventory/Inventory';
 import { Search } from './screens/Search/Search';
+import { Collector } from './screens/Collector/Collector';
 import { InventoryCard } from './screens/Inventory/InventoryCard';
-import { Drafts } from './screens/Drafts/Drafts';
 import { Scanner } from './screens/Scanner/Scanner';
 import { Editor } from './screens/Editor/Editor';
 import { Pricing } from './screens/Pricing/Pricing';
@@ -37,9 +37,11 @@ export function App() {
               <Route path="/integrations" element={<Integrations />} />
               <Route path="/analytics" element={<Analytics />} />
               <Route path="/inventory" element={<Inventory />} />
+              <Route path="/collector" element={<Collector />} />
               <Route path="/search" element={<Search />} />
               <Route path="/inventory/:draftId" element={<InventoryCard />} />
-              <Route path="/drafts" element={<Drafts />} />
+              {/* Drafts used to be its own page. They live in the inventory now, so old links and bookmarks land there */}
+              <Route path="/drafts" element={<Navigate to="/inventory" replace />} />
               <Route path="/scanner" element={<Scanner />} />
               <Route path="/editor" element={<Editor />} />
               <Route path="/pricing" element={<Pricing />} />

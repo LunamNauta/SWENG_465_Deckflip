@@ -1,75 +1,51 @@
-// Left-hand navigation for the logged-in pages. Highlights the item for the current page
-import { useLocation, useNavigate } from 'react-router';
+// Left-hand navigation for the logged-in pages: full width on desktop, a slim icon rail on tablets.
+// Phones use TopBar + TabBar instead (see layout.css)
+import { NavLink, useLocation } from 'react-router';
 import { AvatarFace } from '../util/avatar';
 import { readSessionUser } from '../auth/session';
-
-interface NavItem {
-  path: string;
-  label: string;
-  icon: string;
-  also?: string[]; // Pages without their own sidebar item that highlight this one
-}
-
-const NAV: NavItem[] = [
-  { path: '/search', label: 'Search', icon: '/assets/search.svg' },
-  { path: '/overview', label: 'Overview', icon: '/assets/house.svg', also: ['/fulfillment'] },
-  { path: '/integrations', label: 'Integrations', icon: '/assets/icon-integrations.svg' },
-  { path: '/analytics', label: 'Analytics', icon: '/assets/icon-analytics.svg' },
-  { path: '/inventory', label: 'Inventory', icon: '/assets/icon-inventory.svg' },
-  { path: '/drafts', label: 'Drafts', icon: '/assets/icon-drafts.svg' },
-  { path: '/scanner', label: 'Scanner', icon: '/assets/icon-scanner.svg', also: ['/editor', '/pricing', '/publisher'] },
-];
+import { Brand } from './Brand';
+import { Icon } from './Icon';
+import { NAV, isOn } from './nav';
 
 export function Sidebar() {
   const { pathname } = useLocation();
-  const navigate = useNavigate();
   const account = readSessionUser();
   const accountName = account?.username ?? 'Seller';
   const accountOpen = pathname === '/profile' || pathname === '/logout';
 
   return (
     <aside className="sidebar">
-      <div className="brand">
-        <div className="brand-mark">
-          <div className="brand-logo">
-            <img src="/assets/logo.png" alt="The DeckFlip website logo" width={18} height={16} />
-          </div>
-        </div>
-        <div className="brand-copy">
-          <p className="brand-name">DECK FLIP</p>
-          <p className="brand-sub">SELLER WORKSPACE</p>
-        </div>
-      </div>
+      <Brand />
       <nav className="nav" aria-label="Workspace">
         {NAV.map((item) => {
-          const on = item.path === pathname || (item.also?.includes(pathname) ?? false);
+          const on = isOn(item, pathname);
           return (
-            <button
+            <NavLink
               key={item.path}
+              to={item.path}
               className={on ? 'nav-item is-active' : 'nav-item'}
-              type="button"
               aria-current={on ? 'page' : undefined}
-              onClick={() => navigate(item.path)}
+              data-label={item.label}
             >
-              <img src={item.icon} alt="" width={18} height={18} />
+              <Icon name={item.icon} />
               <span>{item.label}</span>
-            </button>
+            </NavLink>
           );
         })}
       </nav>
-      <button
+      <NavLink
+        to="/profile"
         className={accountOpen ? 'account is-active' : 'account'}
-        type="button"
         aria-current={accountOpen ? 'page' : undefined}
-        onClick={() => navigate('/profile')}
+        data-label="Profile"
       >
         <AvatarFace userId={account?.id} name={accountName} className="account-initials" />
-        <div>
+        <div className="account-copy">
           <p className="account-name">{accountName}</p>
           <p className="account-plan">Pro seller</p>
         </div>
-        <img className="more" src="/assets/more.svg" alt="" width={16} height={16} />
-      </button>
+        <Icon name="chevron-right" size={16} className="more" />
+      </NavLink>
     </aside>
   );
 }

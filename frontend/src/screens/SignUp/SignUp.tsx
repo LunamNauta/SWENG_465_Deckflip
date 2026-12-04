@@ -1,84 +1,69 @@
 // Sign up screen: validates the form, creates the account on the backend, then starts the session
-import { useState, useRef } from 'react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
 import { Navigate, useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { useAuth } from '../../auth/AuthContext';
 import type { AuthResponse } from '../../types/users';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { Brand } from '../../components/Brand';
+import { Icon } from '../../components/Icon';
+import { Notice } from '../../components/Feedback';
 import { errorMessage } from '../../util/errorHelpers';
 
-export function SignUp() {  
+const MAX_INPUT_LEN = 20;
+const MIN_PSWD_LEN = 8;
+// Basic email check
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function SignUp() {
   const navigate = useNavigate();
   const { login, isAuthenticated, loading: sessionLoading } = useAuth();
-  const inputUser = useRef<HTMLInputElement>(null);
-  const inputEmail = useRef<HTMLInputElement>(null);
-  const inputPswd = useRef<HTMLInputElement>(null);
-  const inputCpswd = useRef<HTMLInputElement>(null);
 
-  const [showUserWarn, setUserWarn] = useState(false);
-  const [showEmailWarn, setEmailWarn] = useState(false);
-  const [invalidEmail, setInvalidEmail] = useState(false);
-  const [showPswdWarn, setPswdWarn] = useState(false);
-  const [showCpswdWarn, setCpswdWarn] = useState(false);
-  const [isNotMatching, setMatching] = useState(false);
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [staySignedIn, setStaySignedIn] = useState(true);
+  // Errors only show after the first try to submit, so the form doesn't scold while it is being filled in
+  const [submitted, setSubmitted] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [isLongEnough, setLongEnough] = useState(false);
-  const [staySignedIn, setStaySignedIn] = useState(true);
 
-  const maxInputLen = 20;
-  const minPswdLen = 8;
+  const cleanUser = username.trim();
+  const cleanEmail = email.trim();
+  const longEnough = password.length >= MIN_PSWD_LEN;
+  const matching = password !== '' && password === confirmPassword;
 
-  const checkPswdParams = () => {
-    const password = inputPswd.current?.value ?? '';
-    if (inputPswd.current && inputCpswd.current) {
-      setMatching(inputPswd.current.value !== inputCpswd.current.value);
-    };
-    (password.length >= minPswdLen) ? setLongEnough(true) : setLongEnough(false);
+  const errors = {
+    username: cleanUser === '' ? 'Please enter your username' : null,
+    email: cleanEmail === '' ? 'Please enter your email' : !EMAIL_REGEX.test(cleanEmail) ? 'Please enter a valid email address' : null,
+    password: password === '' ? 'Please enter your password' : !longEnough ? `Passwords must be ${MIN_PSWD_LEN} to ${MAX_INPUT_LEN} characters long` : null,
+    confirm: confirmPassword === '' ? 'Please confirm your password' : !matching ? 'The passwords do not match' : null,
   };
+  const valid = Object.values(errors).every((error) => error === null);
+  const shown = (error: string | null) => (submitted ? error : null);
 
-  const validateForm = () => {
-    const username = inputUser.current?.value.trim() ?? '';
-    const email = inputEmail.current?.value.trim() ?? '';
-    const password = inputPswd.current?.value ?? '';
-    const confirmPassword = inputCpswd.current?.value ?? '';
-
-    const hasUser = username !== '';
-    const hasEmail = email !== '';
-    const hasPswd = password !== '';
-    const hasCpswd = confirmPassword !== '';
-
-    setUserWarn(!hasUser);
-    setEmailWarn(!hasEmail);
-
-    // Basic email regex validation
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const isEmailValid = hasEmail && emailRegex.test(email);
-    setInvalidEmail(hasEmail && !isEmailValid);
-
-    setPswdWarn(!hasPswd);
-    setCpswdWarn(!hasCpswd);
-
-    const passwordsMatch = password === confirmPassword;
-    setMatching(!passwordsMatch);
-
-    return hasUser && hasEmail && isEmailValid && hasPswd && hasCpswd && passwordsMatch && isLongEnough;
-  };
-
-  const handleSignUp = async () => {
+  async function handleSignUp(event?: FormEvent) {
+    event?.preventDefault();
     setServerError(null);
+    setSubmitted(true);
 
-    if (!validateForm()) {
+    if (!valid) {
+      // Put the cursor on the first field that needs fixing
+      const first = errors.username ? 'signup-username' : errors.email ? 'signup-email' : errors.password ? 'signup-password' : 'signup-confirm';
+      document.getElementById(first)?.focus();
       return;
     }
 
     setIsLoading(true);
     try {
       // Throws with the backend's error message (e.g. 'Username or email already exists.') if sign up fails
-      const data = await apiRequest<AuthResponse>('/api/users', 'POST', {'Content-Type': 'application/json'}, {
-        username: inputUser.current?.value.trim(),
-        email: inputEmail.current?.value.trim(),
-        password: inputPswd.current?.value,
+      const data = await apiRequest<AuthResponse>('/api/users', 'POST', { 'Content-Type': 'application/json' }, {
+        username: cleanUser,
+        email: cleanEmail,
+        password,
         remember: staySignedIn,
       });
 
@@ -92,165 +77,133 @@ export function SignUp() {
     finally {
       setIsLoading(false);
     }
-  };
+  }
 
   if (sessionLoading) return null;
   if (isAuthenticated) return <Navigate to="/overview" replace />;
 
   return (
-    <div className="app">
-      <div className="auth-screen" style={{
-        display: 'flex', 
-        flexDirection: 'column', 
-        alignItems: 'center',     
-        justifyContent: 'center',   
-        height: '100vh', 
-        width: '100vw',
-        backgroundColor: 'var(--bg)', 
-        boxSizing: 'border-box'
-      }}>
+    <div className="gate gate-solo">
+      <header className="gate-bar">
+        <Brand />
         <ThemeToggle />
-        <div style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          alignItems: 'center',
-          width: '100%',
-          maxWidth: '30vw',        
-          zIndex: 1
-        }}>
-          <img className="logo" src="/assets/logo.png" width="200" alt="Deckflip Logo" style={{ display: 'block', margin: '0 auto 20px auto' }}/>
-          <div className="kpi-row"  style={{ width: '100%', display: 'block', position: 'static', margin: '0' }}>
-            <article className="card kpi"  style={{ width: '100%', display: 'block', position: 'static', margin: '0 auto 20px' }}>
-              <strong style={{ display: 'block', textAlign: 'center', fontSize: '24px', margin: '10px 0', marginTop: '10px' }}>Create Account</strong>
-            
-              {serverError && (
-                <span className={'pill pill-rose'} style={{ color: '#fb7185', display: 'block', textAlign: 'center', marginBottom: '10px' }}>
-                  {serverError}
-                </span>
-              )}
+      </header>
 
-              <div className="kpi-label" style={{ display: 'block', fontSize: '16px', margin: '5px' }}>Username</div>
-              <label className="search" style={{alignItems: 'center', marginBottom: '5px'}}>
-                <input style={{fontSize: '16px'}}
-                  type="text"
-                  placeholder="johndoe"
-                  ref={inputUser}
-                  maxLength={maxInputLen}
-                  onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleSignUp();
-                      }
-                    }}
-                />
-              </label>
-              {showUserWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
-                  <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
-                  {'Please enter your username'}
-                </span>}
+      <main className="gate-center">
+        <section className="card gate-panel">
+          <p className="gate-eyebrow">Seller workspace</p>
+          <h1>Create account</h1>
+          {serverError ? <div className="gate-error"><Notice tone="error">{serverError}</Notice></div> : null}
+          <form noValidate onSubmit={handleSignUp}>
+            <div className="gate-field">
+              <label htmlFor="signup-username">Username</label>
+              <input
+                id="signup-username"
+                type="text"
+                placeholder="Choose a username"
+                maxLength={MAX_INPUT_LEN}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                value={username}
+                aria-invalid={shown(errors.username) !== null}
+                aria-describedby={shown(errors.username) ? 'signup-username-error' : undefined}
+                onChange={(event) => setUsername(event.target.value)}
+              />
+              {shown(errors.username) ? <span className="field-error" id="signup-username-error" role="alert">{errors.username}</span> : null}
+            </div>
 
-              <div className="kpi-label" style={{ display: 'block', fontSize: '16px', margin: '5px', marginTop:'15px' }}>Email</div>
-              <label className="search" style={{alignItems: 'center', marginBottom: '5px'}}>
-                <input style={{fontSize: '16px'}}
-                  type="email"
-                  placeholder="johndoe@email.com"
-                  ref={inputEmail}
-                  onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleSignUp();
-                      }
-                    }}
-                />
-              </label>
-              {showEmailWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
-                  <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
-                  {'Please enter your email'}
-                </span>}
-              {invalidEmail && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
-                  <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
-                  {'Please enter a valid email address'}
-                </span>}
+            <div className="gate-field">
+              <label htmlFor="signup-email">Email</label>
+              <input
+                id="signup-email"
+                type="email"
+                placeholder="you@example.com"
+                autoComplete="email"
+                value={email}
+                aria-invalid={shown(errors.email) !== null}
+                aria-describedby={shown(errors.email) ? 'signup-email-error' : undefined}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+              {shown(errors.email) ? <span className="field-error" id="signup-email-error" role="alert">{errors.email}</span> : null}
+            </div>
 
-              <div className="kpi-label" style={{ display: 'block', fontSize: '16px', margin: '5px', marginTop:'15px' }}>Password</div>
-              <label className='search' style={{alignItems: 'center', marginBottom: '5px'}}>
-                <input style={{fontSize: '16px'}}
-                  type="password"
-                  placeholder="password123"
-                  ref={inputPswd}
-                  maxLength={maxInputLen}
-                  onChange={checkPswdParams}
-                  onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleSignUp();
-                      }
-                    }}
-                />
-              </label>
-              {showPswdWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
-                  <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
-                  {'Please enter your password'}
-                </span>}
-
-              <div className="kpi-label" style={{ display: 'block', fontSize: '16px', margin: '5px', marginTop:'15px' }}>Confirm Password</div>
-              <label className='search' style={{alignItems: 'center', marginBottom: '5px'}}>
-                <input style={{fontSize: '16px'}}
-                  type="password"
-                  placeholder="password123"
-                  ref={inputCpswd}
-                  maxLength={maxInputLen}
-                  onChange={checkPswdParams}
-                  onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleSignUp();
-                      }
-                    }}
-                />
-              </label>
-              {showCpswdWarn && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
-                  <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
-                  {'Please confirm your password'}
-                </span>}
-              {!isLongEnough && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
-                  <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
-                  {`Passwords must be ${minPswdLen} to ${maxInputLen} characters long`}
-                </span>}
-              {isNotMatching && <span className={'pill pill-rose'} style={{ color: '#fb7185' }}>
-                  <img src={'/assets/dot-rose.svg'} alt="" width={6} height={6} />
-                  {'The passwords do not match'}
-                </span>}
-
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '14px 5px 0', fontSize: '14px', color: 'var(--muted)' }}>
+            <div className="gate-field">
+              <label htmlFor="signup-password">Password</label>
+              <div className="input-reveal">
                 <input
-                  type="checkbox"
-                  checked={staySignedIn}
-                  onChange={(event) => setStaySignedIn(event.target.checked)}
+                  id="signup-password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Create a password"
+                  maxLength={MAX_INPUT_LEN}
+                  autoComplete="new-password"
+                  value={password}
+                  aria-invalid={shown(errors.password) !== null}
+                  aria-describedby="signup-password-rules"
+                  onChange={(event) => setPassword(event.target.value)}
                 />
-                Stay signed in on this device
-              </label>
-
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', margin: '10px', marginTop: '15px' }}>
-                <button 
-                  className="btn btn-primary" 
-                  type="button" 
-                  aria-label="Sign Up Button"  
-                  style={{marginBottom: '5px'}} 
-                  disabled={isLoading}
-                  onClick={handleSignUp}
+                <button
+                  className="reveal"
+                  type="button"
+                  aria-label={showPassword ? 'Hide passwords' : 'Show passwords'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((on) => !on)}
                 >
-                  {isLoading ? 'Creating Account...' : 'Sign Up'}
+                  <Icon name={showPassword ? 'eye-off' : 'eye'} size={18} />
                 </button>
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center'}}>
-                <div className="kpi-label" style={{ marginBottom: '15px'}}>Already have an account?</div>
-                <button className="btn btn-primary" type="button" aria-label="Sign In Button" onClick={() => navigate('/signin')}>Sign In</button>
-              </div>
-            </article>
-          </div>
-        </div>
-      </div>
+              {shown(errors.password) ? <span className="field-error" role="alert">{errors.password}</span> : null}
+              <ul className="rules" id="signup-password-rules" aria-label="Password rules">
+                <li className={longEnough ? 'is-met' : ''}>
+                  <Icon name={longEnough ? 'check-circle' : 'info'} size={14} />
+                  {`${MIN_PSWD_LEN} to ${MAX_INPUT_LEN} characters`}
+                </li>
+              </ul>
+            </div>
+
+            <div className="gate-field">
+              <label htmlFor="signup-confirm">Confirm password</label>
+              <input
+                id="signup-confirm"
+                type={showPassword ? 'text' : 'password'}
+                placeholder="Repeat your password"
+                maxLength={MAX_INPUT_LEN}
+                autoComplete="new-password"
+                value={confirmPassword}
+                aria-invalid={shown(errors.confirm) !== null}
+                aria-describedby={shown(errors.confirm) ? 'signup-confirm-error' : undefined}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+              />
+              {shown(errors.confirm) ? <span className="field-error" id="signup-confirm-error" role="alert">{errors.confirm}</span> : null}
+              {!shown(errors.confirm) && confirmPassword !== '' && matching ? (
+                <span className="field-ok"><Icon name="check-circle" size={14} />Passwords match</span>
+              ) : null}
+            </div>
+
+            <label className="gate-stay">
+              <input
+                type="checkbox"
+                checked={staySignedIn}
+                onChange={(event) => setStaySignedIn(event.target.checked)}
+              />
+              Stay signed in on this device
+            </label>
+
+            <button
+              className={isLoading ? 'btn btn-primary btn-lg gate-submit is-busy' : 'btn btn-primary btn-lg gate-submit'}
+              type="submit"
+              aria-label="Sign Up Button"
+              disabled={isLoading}
+            >
+              {isLoading ? 'Creating account…' : 'Sign up'}
+            </button>
+          </form>
+          <p className="gate-switch">
+            <span>Already have an account?</span>
+            <button className="btn" type="button" aria-label="Sign In Button" onClick={() => navigate('/signin')}>Sign in</button>
+          </p>
+        </section>
+      </main>
     </div>
   );
 }

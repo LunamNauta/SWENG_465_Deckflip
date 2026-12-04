@@ -20,6 +20,6 @@ export function register_inventories_api(app: Express): void {
   // PUT /api/inventory/add - Add one card to the logged-in user's inventory
   app.put('/api/inventory/add', requireAuth, add_to_inventory);
 
-  // PUT /api/inventory/remove - Remove one card from the logged-in user's inventory
+  // DELETE /api/inventory/remove - Remove one card from the logged-in user's inventory
   app.delete('/api/inventory/remove', requireAuth, remove_from_inventory);
 }

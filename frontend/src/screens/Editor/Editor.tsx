@@ -6,10 +6,13 @@ import type { FormEvent } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
+import { Notice } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
 import { apiRequest } from '../../api/apiHelper';
 import type { CardSet, CardVersion } from '../../types/cards';
 import type { Condition, DraftInput, Game, GradingAuthority } from '../../types/drafts';
 import type { ScannedCard } from '../../types/scanner';
+import type { PricingCard } from '../../types/publisher';
 import { errorMessage } from '../../util/errorHelpers';
 import { largeImage } from '../../util/cardImage';
 import { SearchField } from './components/SearchField';
@@ -59,9 +62,16 @@ function printingsOf(version: CardVersion): string[] {
 
 // The card Scanner sent with navigate('/editor', { state: { scan } }), or null if it was typed in
 function readScan(state: unknown): ScannedCard | null {
-  if (typeof state !== 'object' || state === null || !('scan' in state)) return null;
+  if (typeof state !== 'object' || state === null || !('scan' in state) ) return null;
   const scan = state.scan as ScannedCard | null;
   return scan && typeof scan.cardsightId === 'string' && typeof scan.cardName === 'string' ? scan : null;
+}
+
+function readPrev(state: unknown): PricingCard | null {
+  if (typeof state !== 'object' || state === null || !('pricingCard' in state))
+  return null;
+  const card = state.pricingCard as PricingCard | null;
+  return card;
 }
 
 // Lowercase letters and digits only. Sets also drop a code prefix and the word 'Set' ('SWSH07: Evolving Skies', 'Base Set')
@@ -172,13 +182,15 @@ function inventoryCard(card: DraftInput, picked: CardVersion) {
 export function Editor() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { toast } = useUi();
+  const { toast, confirm } = useUi();
   // Only re-read when the history entry changes
   const scan = useMemo(() => readScan(location.state), [location.state]);
+  const prevCard = useMemo(() => readPrev(location.state), [location.state])
   // A scan picks the game. The user still picks the exact card below, since drafts need TCGplayer's id
-  const [card, setCard] = useState<DraftInput>(() => ({ ...EMPTY_CARD, game: scan?.game ?? EMPTY_CARD.game }));
+  const [card, setCard] = useState<DraftInput>(() => ({ ...EMPTY_CARD, game: scan?.game ?? prevCard?.game ?? EMPTY_CARD.game, cardName: scan?.cardName ?? prevCard?.cardName ?? EMPTY_CARD.cardName, setName: scan?.setName ?? prevCard?.setName ?? EMPTY_CARD.setName, cardNumber: scan?.cardNumber ?? prevCard?.cardNumber ?? EMPTY_CARD.cardNumber, tcgplayerId: prevCard?.tcgplayerId ?? EMPTY_CARD.tcgplayerId, printing: prevCard?.printing ?? EMPTY_CARD.printing, cardsightId: scan?.cardsightId ?? prevCard?.cardsightId ?? EMPTY_CARD.cardsightId}));
   const [picked, setPicked] = useState<CardVersion | null>(null); // The exact card picked in the number field
   const [saving, setSaving] = useState(false);
+  const [busyWith, setBusyWith] = useState<'save' | 'price' | null>(null);
   // Filling the fields from a scan: what happened, shown under the "Scanned:" line
   const [scanFill, setScanFill] = useState<string | null>(scan ? 'Filling in the scanned card…' : null);
   // Set once the user picks or clears anything, so a slow scan lookup never overwrites them
@@ -274,48 +286,38 @@ export function Editor() {
 
   // Coming from the Scanner: fill in as much of the card as the scan decides, once, when the Editor opens
   useEffect(() => {
-    if (!scan) return;
+    if (!prevCard || scan) return;
     let cancelled = false;
 
-    matchScan(scan, scan.game ?? EMPTY_CARD.game)
-      .then((match) => {
+    const params = new URLSearchParams({ game: prevCard.game, name: prevCard.cardName });
+    if (prevCard.setName) params.set('set', prevCard.setName);
+
+    apiRequest<CardVersion[]>(`/api/cards/versions?${params}`)
+      .then((versions) => {
         if (cancelled || userEdited.current) return;
 
-        if (match.version) {
-          setPicked(match.version);
-          setCard((current) => ({
-            ...current,
-            cardName: match.version!.cardName,
-            setName: match.version!.setName,
-            cardNumber: match.version!.cardNumber ?? '',
-            tcgplayerId: match.version!.tcgplayerId,
-            printing: printingsOf(match.version!)[0] ?? 'Normal',
-          }));
-          setScanFill('Filled in from the scan. Check it matches your card, then pick the printing.');
-        }
-        else if (match.setName) {
-          setCard((current) => ({ ...current, cardName: match.cardName ?? '', setName: match.setName ?? '' }));
-          setScanFill(`Filled in the name and set. Pick the number: ${match.candidates} versions match.`);
-        }
-        else if (match.cardName) {
-          setCard((current) => ({ ...current, cardName: match.cardName ?? '' }));
-          setScanFill(match.candidates > 1
-            ? `Filled in the name. Pick the set: ${match.candidates} sets have this number.`
-            : 'Filled in the name. Pick the set; only sets with this card are listed.');
-        }
-        else {
-          setScanFill("Couldn't match the scanned name to one card in the TCGplayer catalog. Search for it below.");
-        }
+        const version = versions.find((v) => v.tcgplayerId === prevCard.tcgplayerId);
+        if (!version) return;
+
+        setPicked(version);
+        setCard((current) => ({
+          ...current,
+          cardName: version.cardName,
+          setName: version.setName,
+          cardNumber: version.cardNumber ?? '',
+          tcgplayerId: version.tcgplayerId,
+          // Keep the printing they had chosen, if this card still offers it
+          printing: printingsOf(version).includes(prevCard.printing) ? prevCard.printing : (printingsOf(version)[0] ?? 'Normal'),
+        }));
       })
       .catch((err: unknown) => {
-        if (!cancelled) setScanFill(`Could not look up the scanned card: ${errorMessage(err)}`);
+        if (!cancelled) toast(`Could not restore the card: ${errorMessage(err)}`);
       });
 
-    // React runs effects twice in development; the first run's result is ignored
     return () => {
       cancelled = true;
     };
-  }, [scan]);
+  }, [prevCard, scan, toast]);
 
   const isGraded = card.gradingAuthority !== 'None';
 
@@ -342,6 +344,7 @@ export function Editor() {
     event.preventDefault();
     if (picked === null) return; // The button is disabled until a card is picked, so this is only for TypeScript
     setSaving(true);
+    setBusyWith('save');
 
     try {
       const inventoryError = await saveDraft(picked);
@@ -358,13 +361,23 @@ export function Editor() {
     }
     finally {
       setSaving(false);
+      setBusyWith(null);
     }
   }
 
   // Save the card as a draft too, remember it for the Publisher, then go to Pricing
   async function proceedToPricing() {
     if (picked === null) return;
+    
+    const alreadySaved = prevCard !== null && prevCard.tcgplayerId === picked.tcgplayerId;
+    if (alreadySaved) {
+      setPublishCard(picked.tcgplayerId);
+      navigate('/pricing', { state: { card: cardToSend } });
+      return;
+    }
+    
     setSaving(true);
+    setBusyWith('price');
 
     try {
       const inventoryError = await saveDraft(picked);
@@ -384,7 +397,23 @@ export function Editor() {
     }
     finally {
       setSaving(false);
+      setBusyWith(null);
     }
+  }
+
+  // Leaving with something half filled in asks first. An empty form just goes back
+  async function discard() {
+    if (picked !== null || card.cardName !== '' || card.setName !== '') {
+      const sure = await confirm({
+        title: 'Discard this card?',
+        message: 'What you entered here has not been saved and will be lost.',
+        confirmLabel: 'Discard',
+        cancelLabel: 'Keep editing',
+        tone: 'danger',
+      });
+      if (!sure) return;
+    }
+    navigate('/drafts');
   }
 
   return (
@@ -395,11 +424,16 @@ export function Editor() {
       />
       <div className="editor">
         <section className="panel">
-          <h2>Card Identification Preview</h2>
+          <h2>Card identification preview</h2>
           <div className="art-frame">
             {picked?.imageUrl
               ? <img className="is-card" src={largeImage(picked.imageUrl)} alt={picked.fullName} />
-              : <img src="/assets/card-luffy.png" alt="Card preview" />}
+              : (
+                <div className="art-empty">
+                  <Icon name="image" size={30} />
+                  <span>Pick a card and it shows up here</span>
+                </div>
+              )}
           </div>
           <div className="spec"><span>Card</span><strong>{card.cardName || '—'}</strong></div>
           <div className="spec"><span>Game System</span><strong>{card.game}</strong></div>
@@ -408,30 +442,28 @@ export function Editor() {
           <div className="spec"><span>Condition</span><strong>{isGraded ? `${card.gradingAuthority} ${card.grade}`.trim() : card.condition}</strong></div>
         </section>
         <form className="panel" onSubmit={save}>
-          <h2 className="lg">Card Identification</h2>
-          <p className="hint" style={{ margin: 0 }}>Start with any of name, set or number; the others only suggest what fits. Only cards sold on TCGplayer can be saved.</p>
+          <h2 className="lg">Card identification</h2>
+          <p className="hint">Start with any of name, set or number; the others only suggest what fits. Only cards sold on TCGplayer can be saved.</p>
           {scan ? (
-            <p className="hint" style={{ margin: 0 }}>
-              Scanned: <strong>{[scan.cardName, scan.setName, scan.cardNumber && `#${scan.cardNumber}`].filter(Boolean).join(' · ')}</strong>
-              {scanFill ? <><br />{scanFill}</> : null}
-            </p>
+            <Notice tone={scanFill?.startsWith('Could not') || scanFill?.startsWith("Couldn't") ? 'warning' : 'info'} title={`Scanned: ${[scan.cardName, scan.setName, scan.cardNumber && `#${scan.cardNumber}`].filter(Boolean).join(' · ')}`}>
+              {scanFill}
+            </Notice>
           ) : null}
           <div className="stack">
             <div className="row-2">
-              <label className="field">GAME
+              <label className="field">Game
                 <span className="select-wrap">
                   <select value={card.game} onChange={(event) => changeGame(event.target.value as Game)}>
                     <option value="Pokemon">Pokemon</option>
                     <option value="Magic">Magic: The Gathering</option>
                   </select>
-                  <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
                 </span>
               </label>
               {/* key={card.game}: a new game empties every card field. value: picking a number fills in name and set.
                 minLength 0 lists options as soon as the field is focused, once another field has narrowed them */}
               <SearchField
                 key={`card-name-${card.game}`}
-                label="CARD NAME"
+                label="Card name"
                 placeholder={card.setName ? 'Pick a card in this set' : 'e.g. Charizard ex'}
                 minLength={card.setName ? 0 : 2}
                 search={searchNames}
@@ -446,7 +478,7 @@ export function Editor() {
             <div className="row-2">
               <SearchField
                 key={`expansion-set-${card.game}`}
-                label="EXPANSION SET"
+                label="Expansion set"
                 placeholder={card.cardName ? 'Pick a set with this card' : 'e.g. Obsidian Flames'}
                 minLength={card.cardName ? 0 : 2}
                 search={searchSets}
@@ -464,7 +496,7 @@ export function Editor() {
               />
               <SearchField
                 key={`card-number-${card.game}`}
-                label="CARD NUMBER"
+                label="Card number"
                 placeholder="e.g. 125/197"
                 minLength={card.cardName || card.setName ? 0 : 1}
                 search={searchVersions}
@@ -488,52 +520,48 @@ export function Editor() {
                 value={picked ? versionLabel(picked) : ''}
               />
             </div>
-            <label className="field">PRINTING
+            <label className="field">Printing
               <span className="select-wrap">
                 <select value={picked ? card.printing : ''} disabled={picked === null} onChange={(event) => update('printing', event.target.value)}>
                   {picked === null
                     ? <option value="">Pick the exact card first</option>
                     : printingsOf(picked).map((printing) => <option key={printing}>{printing}</option>)}
                 </select>
-                <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
               </span>
             </label>
           </div>
 
-          <h2 className="lg">Physical &amp; Grading Attributes</h2>
+          <h2 className="lg">Physical &amp; grading attributes</h2>
           <div className="stack">
             <div className="row-2">
-              <label className="field">CONDITION
+              <label className="field">Condition
                 <span className="select-wrap">
                   <select value={card.condition} onChange={(event) => update('condition', event.target.value as Condition)}>
                     {CONDITIONS.map((condition) => <option key={condition}>{condition}</option>)}
                   </select>
-                  <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
                 </span>
               </label>
-              <label className="field">CARD LANGUAGE
+              <label className="field">Card language
                 <span className="select-wrap">
                   <select value={card.language} onChange={(event) => update('language', event.target.value)}>
                     {LANGUAGES[card.game].map((language) => <option key={language}>{language}</option>)}
                   </select>
-                  <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
                 </span>
               </label>
             </div>
-            <label className="field">GRADING AUTHORITY
+            <label className="field">Grading authority
               <span className="select-wrap">
                 <select value={card.gradingAuthority} onChange={(event) => update('gradingAuthority', event.target.value as GradingAuthority)}>
                   {GRADING_AUTHORITIES.map((authority) => (
                     <option key={authority} value={authority}>{authority === 'None' ? 'Not graded' : authority}</option>
                   ))}
                 </select>
-                <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
               </span>
             </label>
             {/* Only graded cards have a grade and certificate number */}
             {isGraded ? (
               <div className="row-2">
-                <label className="field">CERTIFIED GRADE
+                <label className="field">Certified grade
                   <input
                     required
                     placeholder="e.g. 10"
@@ -541,7 +569,7 @@ export function Editor() {
                     onChange={(event) => update('grade', event.target.value)}
                   />
                 </label>
-                <label className="field">CERTIFICATE SERIAL NUMBER
+                <label className="field">Certificate serial number
                   <input
                     placeholder="e.g. 9284710492"
                     value={card.certNumber}
@@ -552,12 +580,14 @@ export function Editor() {
             ) : null}
           </div>
           <div className="form-actions">
-            <button className="btn btn-danger" type="button" onClick={() => navigate('/drafts')}>Discard Draft</button>
+            <button className="btn btn-ghost" type="button" onClick={discard}>Discard</button>
             {/* Strict: nothing can be saved or priced until an exact card is picked */}
             <div className="group">
-              <button className="btn" type="submit" disabled={saving || picked === null}>{saving ? 'Saving…' : 'Save Draft'}</button>
-              <button className="btn btn-primary" type="button" disabled={saving || picked === null} onClick={proceedToPricing}>
-                Proceed to Pricing
+              <button className={busyWith === 'save' ? 'btn is-busy' : 'btn'} type="submit" disabled={saving || picked === null}>
+                {busyWith === 'save' ? 'Saving…' : 'Save draft'}
+              </button>
+              <button className={busyWith === 'price' ? 'btn btn-primary is-busy' : 'btn btn-primary'} type="button" disabled={saving || picked === null} onClick={proceedToPricing}>
+                {busyWith === 'price' ? 'Saving…' : <>Proceed to pricing<Icon name="chevron-right" size={16} /></>}
               </button>
             </div>
           </div>

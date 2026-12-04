@@ -1071,7 +1071,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"location\": {\n    \"postalCode\": \"16501\",\n    \"city\": \"Erie\",\n    \"stateOrProvince\": \"PA\",\n    \"country\": \"US\"\n  }\n}",
+              "raw": "{\n  \"location\": {\n    \"postalCode\": \"16501\",\n    \"country\": \"US\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1089,7 +1089,7 @@
                 "settings"
               ]
             },
-            "description": "Choose the policies and ship-from address. Send any of fulfillmentPolicyId, paymentPolicyId, returnPolicyId, and location { postalCode, city, stateOrProvince, country }. A location needs the city and state as well as the postal code."
+            "description": "Choose the policies and ship-from address. Send any of fulfillmentPolicyId, paymentPolicyId, returnPolicyId, and location { postalCode, country, city, stateOrProvince }."
           }
         },
         {
@@ -1339,13 +1339,13 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Card was removed', () => pm.expect(pm.response.json().cards).to.not.include(500));"
+                  "pm.test('Card was removed', () => pm.expect(pm.response.json().cardId).to.not.include(500));"
                 ]
               }
             }
           ],
           "request": {
-            "method": "PUT",
+            "method": "DELETE",
             "header": [
               {
                 "key": "Content-Type",
@@ -1354,7 +1354,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"card\": 500\n}",
+              "raw": "{\n  \"cardId\": 500,\n  \"position\": 1,\n  \"printing\": \"Normal\"\n}",
               "options": {
                 "raw": {
                   "language": "json"

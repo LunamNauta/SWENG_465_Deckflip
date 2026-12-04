@@ -96,11 +96,17 @@ export async function db_update_card(user_id: number, card_id: number, card_name
     return rows[0] ? read_sites(rows[0]) : null;
 }
 
-// Remove every copy of a card id from the user's cards. Null if the user has no inventory
-export async function db_rmv_card_from_inventory(user_id: number, rem_card_id: number) {
+// Remove one card from the user's cards. Null if the user has no inventory, or nothing matched
+// position is optional and 1-based. With it, only the card at that spot goes, and only if it is still rem_card_id,
+// so a stale screen can't remove a different copy of the same card. Without it, the first copy goes.
+export async function db_rmv_card_from_inventory(user_id: number, rem_card_id: number, position: number | null = null) {
     const rows = await query<Inventory>(
         `WITH target AS (
-            SELECT user_id, array_position(card_id, $2) AS pos
+            SELECT user_id,
+                CASE
+                    WHEN $3::int IS NULL THEN array_position(card_id, $2)
+                    WHEN card_id[$3::int] = $2 THEN $3::int
+                END AS pos
             FROM inventories
             WHERE user_id = $1
         )
@@ -133,7 +139,7 @@ export async function db_rmv_card_from_inventory(user_id: number, rem_card_id: n
             price AS "value",
             card_status AS "status",
             sites`,
-        [user_id, rem_card_id]
+        [user_id, rem_card_id, position]
     );
     return rows[0] ? read_sites(rows[0]) : null;
 }

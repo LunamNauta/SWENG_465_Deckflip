@@ -5,12 +5,14 @@
 // The other marketplaces aren't connected yet: choosing them only records the site. Clicking a marketplace opens the card there in a new tab.
 // Opened three ways:
 //   from Pricing: navigate('/publisher', { state: { publish } }) with the prices Pricing already loaded
-//   from Drafts:  navigate('/publisher', { state: { card } }) with just the card, so this screen loads its prices
+//   from Inventory:  navigate('/publisher', { state: { card } }) with just the card, so this screen loads its prices
 //   from the sidebar: no card. Opens on the card Editor last sent to Pricing (publishState.ts), or the first draft
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
+import { EmptyState, Notice, Skeleton } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
 import { apiRequest } from '../../api/apiHelper';
 import { getEbayStatus, previewEbayListing, publishToEbay } from '../../api/ebayApi';
 import { getPriceRecommendation } from '../../api/marketApi';
@@ -42,7 +44,6 @@ interface InventoryDraft {
 
 // The marketplace that's really listed on. Matches the name in util/marketplaces.ts
 const EBAY = 'eBay';
-const DOTS_GREEN = '/assets/dot-green.svg';
 
 //-----------------
 // Helper functions
@@ -85,7 +86,7 @@ function readPublishState(state: unknown): PublishState | null {
   };
 }
 
-// The card Drafts sent with navigate('/publisher', { state: { card } }), or null if there isn't one.
+// The card Inventory sent with navigate('/publisher', { state: { card } }), or null if there isn't one.
 // It needs the exact card (tcgplayerId) to look up prices
 function readDraftCard(state: unknown): PricingCard | null {
   if (typeof state !== 'object' || state === null || !('card' in state)) return null;
@@ -188,7 +189,7 @@ function MarketplaceLink({ option, best }: { option: MarketplaceOption; best: bo
         <span>
           <strong>{marketplace.name}</strong>
           <span>{price === null || fee === null ? note : `Sells for ${money(price)} · fees ${money(fee)} (${marketplace.structure})`}</span>
-          <span>{best ? `Go to ${marketplace.name} ↗` : `Open ${marketplace.name} ↗`}</span>
+          <span className="market-open">{best ? `Go to ${marketplace.name}` : `Open ${marketplace.name}`}<Icon name="external" size={12} /><span className="sr-only"> (opens in a new tab)</span></span>
         </span>
       </span>
       <span className="market-payout">
@@ -213,7 +214,7 @@ function SiteToggle({ option, on, onToggle, hint }: { option: MarketplaceOption;
           <span>{hint ?? (payout === null ? 'No price yet' : `You keep ${money(payout)}`)}</span>
         </span>
       </span>
-      <span className="check">{on ? '✓' : ''}</span>
+      <span className="check">{on ? <Icon name="check" size={13} /> : null}</span>
     </button>
   );
 }
@@ -225,8 +226,8 @@ function SiteToggle({ option, on, onToggle, hint }: { option: MarketplaceOption;
 export function Publisher() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { toast } = useUi();
-  // The card sent here from Pricing or Drafts, if any. Only re-read when the history entry changes, not on every render
+  const { toast, confirm } = useUi();
+  // The card sent here from Pricing or Inventory, if any. Only re-read when the history entry changes, not on every render
   const fromPricing = useMemo(() => readPublishState(location.state), [location.state]);
   const sentCard = useMemo(() => fromPricing?.card ?? readDraftCard(location.state), [fromPricing, location.state]);
 
@@ -403,6 +404,16 @@ export function Publisher() {
 
   async function publishCard() {
     if (!draft || sites.length === 0 || saving || ebayBlocked) return;
+
+    // A live eBay listing is a real listing on a real account, so ask first. The sandbox is eBay's test site, so it just goes
+    if (listsOnEbay && publishPrice && ebayStatus?.environment !== 'sandbox') {
+      const sure = await confirm({
+        title: 'List this card on eBay?',
+        message: `"${titleShown || draft.cardName}" will go live on eBay at ${money(publishPrice.amount)}.`,
+        confirmLabel: 'List on eBay',
+      });
+      if (!sure) return;
+    }
     setSaving(true);
 
     // Set once the card is live on eBay, so a failure after that can say so instead of looking like nothing happened
@@ -455,9 +466,9 @@ export function Publisher() {
 
   // The card that was just listed on eBay. Shown in both layouts below, since publishing the last draft switches to the empty one
   const liveBanner = ebayLive ? (
-    <div className="ebay-live">
-      <span className="pill pill-green"><img src={DOTS_GREEN} alt="" width={6} height={6} />Live on eBay</span>
-      <a href={ebayLive.url} target="_blank" rel="noopener noreferrer">{ebayLive.title} ↗</a>
+    <div className="ebay-live" role="status">
+      <span className="pill pill-green"><span className="pill-dot" />Live on eBay</span>
+      <a href={ebayLive.url} target="_blank" rel="noopener noreferrer">{ebayLive.title}<Icon name="external" size={13} /><span className="sr-only"> (opens in a new tab)</span></a>
     </div>
   ) : null;
 
@@ -467,14 +478,21 @@ export function Publisher() {
       <>
         <PageHeader title="Publish a Card" subtitle="Price a card first, then pick where to sell it." />
         {liveBanner}
-        <section className="panel">
-          {loadingDrafts ? <p>Loading your drafts…</p> : null}
-          {!loadingDrafts && loadError ? <p className="market-warning">Could not load your drafts: {loadError}</p> : null}
+        <section className="panel" aria-busy={loadingDrafts}>
+          {loadingDrafts ? (
+            <div className="skeleton-lines" role="status" aria-label="Loading your drafts">
+              <Skeleton width="40%" height={18} /><Skeleton width="70%" /><Skeleton width="55%" />
+            </div>
+          ) : null}
+          {!loadingDrafts && loadError ? <Notice tone="error" title="Could not load your drafts">{loadError}</Notice> : null}
           {!loadingDrafts && !loadError ? (
-            <>
-              <p>No drafts to publish yet. Scan or add a card, then publish it here.</p>
-              <button className="btn btn-primary" type="button" onClick={() => navigate('/scanner')}>Go to Scanner</button>
-            </>
+            <EmptyState
+              icon="upload"
+              title="No drafts to publish"
+              action={<button className="btn btn-primary" type="button" onClick={() => navigate('/scanner')}><Icon name="scan" size={16} />Go to Scanner</button>}
+            >
+              Scan or add a card, then publish it here.
+            </EmptyState>
           ) : null}
         </section>
       </>
@@ -497,7 +515,15 @@ export function Publisher() {
       {liveBanner}
       <div className="publish">
         <section className="panel">
-          {!publish ? <p>Getting prices for {card.cardName}…</p> : (
+          {!publish ? (
+            <div className="skeleton-lines" role="status" aria-label={`Getting prices for ${card.cardName}`}>
+              <Skeleton width="30%" height={16} />
+              <Skeleton width="100%" height={92} />
+              <Skeleton width="30%" height={16} />
+              <Skeleton width="100%" height={72} />
+              <Skeleton width="100%" height={72} />
+            </div>
+          ) : (
             <>
               <h2>Recommended</h2>
               {best ? (
@@ -506,10 +532,10 @@ export function Publisher() {
                   <p className="market-reason">
                     {priced > 1 ? 'Highest payout after fees.' : 'The only marketplace with a price for this card.'} {best.note}.
                   </p>
-                  {warning ? <p className="market-warning">{warning}</p> : null}
+                  {warning ? <Notice tone="warning">{warning}</Notice> : null}
                 </>
               ) : (
-                <p className="market-warning">No marketplace has a price for this card yet, so there's nothing to recommend.</p>
+                <Notice tone="warning">No marketplace has a price for this card yet, so there's nothing to recommend.</Notice>
               )}
 
               <h2>{best ? 'Other marketplaces' : 'Marketplaces'}</h2>
@@ -521,9 +547,10 @@ export function Publisher() {
         <section className="panel">
           <h2>Card</h2>
           {drafts.length > 0 ? (
-            <label className="field">CARD TO PUBLISH
+            <div className="field">
+              <label htmlFor="publish-card">Card to publish</label>
               <span className="select-wrap">
-                <select value={selected ?? ''} onChange={(event) => pickDraft(event.target.value)}>
+                <select id="publish-card" value={selected ?? ''} onChange={(event) => pickDraft(event.target.value)}>
                   {selected === null ? <option value="">{card.cardName} (not one of your drafts)</option> : null}
                   {drafts.map((item, index) => (
                     <option key={`${item.cardId}-${item.printing}-${index}`} value={index}>
@@ -531,28 +558,27 @@ export function Publisher() {
                     </option>
                   ))}
                 </select>
-                <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
               </span>
-            </label>
+            </div>
           ) : null}
-          {loadError ? <p className="market-warning">Could not load your drafts: {loadError}</p> : null}
+          {loadError ? <Notice tone="error" title="Could not load your drafts">{loadError}</Notice> : null}
           <div className="identity thumb">
-            <img src={image} alt="" />
+            <img src={image} alt={`${card.cardName} card`} />
             <div>
               <strong>{card.cardName}</strong>
               <span>{[card.game, card.setName, card.cardNumber, card.printing].filter(Boolean).join(' • ')}</span>
             </div>
           </div>
           <div className="recommend">
-            <span>RECOMMENDED LIST PRICE</span>
-            <strong>{publish?.recommendedPrice == null ? '—' : money(publish.recommendedPrice)}</strong>
+            <span>Recommended list price</span>
+            {publish ? <strong>{publish.recommendedPrice == null ? '—' : money(publish.recommendedPrice)}</strong> : <Skeleton width={120} height={36} />}
             {usePricing ? <p>Your list price on Pricing: {fromPricing.listPrice === null ? '—' : money(fromPricing.listPrice)}</p> : null}
           </div>
 
-          <h2>List On</h2>
-          {loadingDrafts ? <p className="market-reason">Loading your drafts…</p> : null}
+          <h2>List on</h2>
+          {loadingDrafts ? <Skeleton width="100%" height={60} /> : null}
           {!loadingDrafts && !draft ? (
-            <p className="market-warning">This card isn't one of your drafts (it may already be published), so it can't be published from here.</p>
+            <Notice tone="warning">This card isn't one of your drafts (it may already be published), so it can't be published from here.</Notice>
           ) : null}
           {draft && publish ? options.map((option) => {
             const name = option.marketplace.name;
@@ -573,22 +599,24 @@ export function Publisher() {
             <div className="ebay-listing-box">
               <h3>eBay listing</h3>
               <p className="market-reason">Publishing lists this card live on eBay{ebayStatus?.environment === 'sandbox' ? ' (sandbox: eBay\'s test site, so it isn\'t a real sale)' : ''}.</p>
-              {ebayPreviewError ? <p className="ebay-problem">{ebayPreviewError}</p> : null}
+              {ebayPreviewError ? <Notice tone="error">{ebayPreviewError}</Notice> : null}
+              {!ebayPreview && !ebayPreviewError ? <Skeleton width="100%" height={44} /> : null}
               {ebayPreview ? (
                 <>
-                  <label className="field">TITLE ({titleShown.length}/80)
-                    <input value={titleShown} maxLength={80} onChange={(event) => setEbayTitle(event.target.value)} />
-                  </label>
+                  <div className="field">
+                    <label htmlFor="ebay-title">Title <span className="tnum">({titleShown.length}/80)</span></label>
+                    <input id="ebay-title" value={titleShown} maxLength={80} onChange={(event) => setEbayTitle(event.target.value)} />
+                  </div>
                   <p className="market-reason">{ebayPreview.conditionLabel}</p>
-                  {ebayPreview.problems.map((problem) => <p className="ebay-problem" key={problem}>{problem}</p>)}
-                  {ebayPreview.warnings.map((warn) => <p className="market-warning" key={warn}>{warn}</p>)}
+                  {ebayPreview.problems.map((problem) => <Notice tone="error" key={problem}>{problem}</Notice>)}
+                  {ebayPreview.warnings.map((warn) => <Notice tone="warning" key={warn}>{warn}</Notice>)}
                 </>
               ) : null}
               {ebayBlock ? <p className="market-warning">{ebayBlock}</p> : null}
             </div>
           ) : null}
 
-          <div className="form-actions" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+          <div className="form-actions publish-actions">
             {draft && publish ? (
               <p className="market-reason">
                 {publishPrice
@@ -597,18 +625,18 @@ export function Publisher() {
               </p>
             ) : null}
             <button
-              className="btn btn-primary btn-lg"
+              className={saving ? 'btn btn-primary btn-lg is-busy' : 'btn btn-primary btn-lg'}
               type="button"
               disabled={saving || !draft || !publish || sites.length === 0 || ebayBlocked}
               onClick={publishCard}
             >
-              {saving ? 'Publishing…' : `Publish to ${sites.length} Marketplace${sites.length === 1 ? '' : 's'}`}
+              {saving ? 'Publishing…' : `Publish to ${sites.length} marketplace${sites.length === 1 ? '' : 's'}`}
             </button>
             {/* Back in history, so the previous screen keeps its card and doesn't start over */}
             {sentCard ? (
-              <button className="btn" type="button" onClick={() => navigate(-1)}>{fromPricing ? 'Back to Pricing' : 'Back to Drafts'}</button>
+              <button className="btn" type="button" onClick={() => navigate(-1)}><Icon name="arrow-left" size={16} />{fromPricing ? 'Back to pricing' : 'Back to drafts'}</button>
             ) : null}
-            <button className="btn" type="button" onClick={() => navigate('/drafts')}>Cancel</button>
+            <button className="btn btn-ghost" type="button" onClick={() => navigate('/drafts')}>Cancel</button>
           </div>
         </section>
       </div>

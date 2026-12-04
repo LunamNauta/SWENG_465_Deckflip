@@ -7,7 +7,8 @@ import { INVALID_GAME, is_game } from '../../core/games.ts';
 import { query_text } from '../../core/validation.ts';
 import { get_catalog_prices, get_popular_prices } from '../market/market.service.ts';
 import type { CatalogPrintingPrice } from '../market/market.service.ts';
-import { db_get_card_sets, db_get_card_versions, db_list_game_sets, db_popular_cards, db_search_card_names, db_search_catalog, POPULAR_CARD_NAMES } from './cards.repo.ts';
+import { db_get_inventory_by_user_id } from '../inventories/inventories.repo.ts';
+import { db_get_card_sets, db_get_card_versions, db_list_game_sets, db_list_set_cards, db_list_set_progress, db_popular_cards, db_search_card_names, db_search_catalog, POPULAR_CARD_NAMES } from './cards.repo.ts';
 import { logger } from '../../core/logger.ts';
 
 const log = logger('cards');
@@ -143,6 +144,52 @@ export async function get_card_catalog(req: Request, res: Response): Promise<voi
   catch (err) {
     log.error('Failed to search the card catalog', err);
     res.status(500).json({ error: 'Failed to search the card catalog.' });
+  }
+}
+
+// GET /api/cards/set-progress?game=Pokemon - Every set, with how many of its cards the user owns
+export async function get_set_progress(req: Request, res: Response): Promise<void> {
+  const { game } = req.query;
+  const userId: number = res.locals.userId;
+
+  if (!is_game(game)) {
+    res.status(400).json({ error: INVALID_GAME });
+    return;
+  }
+
+  try {
+    const inventory = await db_get_inventory_by_user_id(userId);
+    const owned = (inventory?.cardId ?? []).filter((id) => Number.isInteger(id));
+    res.status(200).json(await db_list_set_progress(game, owned));
+  }
+  catch (err) {
+    log.error('Failed to list set progress', err);
+    res.status(500).json({ error: 'Failed to list set progress.' });
+  }
+}
+
+// GET /api/cards/in-set?game=Pokemon&set=Base Set - Every card in that set, for the Collector checklist.
+// Prices are left off. Pricing a whole set would spend the daily TCGplayer search limit.
+export async function get_set_cards(req: Request, res: Response): Promise<void> {
+  const { game } = req.query;
+  const setName = query_text(req.query.set);
+
+  if (!is_game(game)) {
+    res.status(400).json({ error: INVALID_GAME });
+    return;
+  }
+  if (setName === null) {
+    res.status(400).json({ error: 'Missing set.' });
+    return;
+  }
+
+  try {
+    const cards = await db_list_set_cards(game, setName);
+    res.status(200).json(cards.map((card) => ({ ...card, game })));
+  }
+  catch (err) {
+    log.error('Failed to list cards in a set', err);
+    res.status(500).json({ error: 'Failed to list cards in that set.' });
   }
 }
 
