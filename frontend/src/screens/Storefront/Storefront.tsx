@@ -125,12 +125,18 @@ export function Storefront() {
   const { username = '' } = useParams();
   const navigate = useNavigate();
   const location = useLocation();
-  const { toast } = useUi();
+  const { toast, setPage } = useUi();
   const { isAuthenticated } = useAuth();
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [mine, setMine] = useState<Map<string, Negotiation>>(() => new Map());
   const [offering, setOffering] = useState<StorefrontCard | null>(null); // The card the offer dialog is open for
   const viewer = readSessionUser();
+
+  // This screen has no PageHeader, so it names itself for the browser tab and the phone's top bar
+  useEffect(() => {
+    document.title = `${username} · Deck Flip`;
+    setPage('Storefront');
+  }, [username, setPage]);
 
   useEffect(() => {
     let cancelled = false;

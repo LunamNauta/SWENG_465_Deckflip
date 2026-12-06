@@ -6,6 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { useAuth } from '../../auth/AuthContext';
 import { initials } from '../../auth/session';
+import { useUi } from '../../components/UiContext';
 import type { PreviewCard, SellerList, SellerPreview } from '../../types/storefronts';
 import { largeImage } from '../../util/cardImage';
 import { errorMessage } from '../../util/errorHelpers';
@@ -102,10 +103,17 @@ function SellerCard({ seller }: { seller: SellerPreview }) {
 export function Sellers() {
   const navigate = useNavigate();
   const { isAuthenticated, loading } = useAuth();
+  const { setPage } = useUi();
   const [sellers, setSellers] = useState<SellerPreview[] | null>(null); // null until loaded
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('cards');
+
+  // This screen has no PageHeader, so it names itself for the browser tab and the phone's top bar
+  useEffect(() => {
+    document.title = 'Sellers · Deck Flip';
+    setPage('Sellers');
+  }, [setPage]);
 
   useEffect(() => {
     let cancelled = false;

@@ -5,14 +5,15 @@ export interface NavItem {
   path: string;
   label: string;
   icon: IconName;
-  also?: string[]; // Pages without their own item that highlight this one
+  also?: string[]; // Pages without their own item that highlight this one. One ending in / covers every page under it
   showsWaitingOffers?: boolean; // Shows how many offers are waiting on the user
 }
 
 export const NAV: NavItem[] = [
   { path: '/search', label: 'Search', icon: 'search' },
-  // A public page, so it opens without the sidebar. Its header has a Back to dashboard button
-  { path: '/sellers', label: 'Sellers', icon: 'user' },
+  // A public page: signed-in users see it with this sidebar, visitors with PublicLayout's brand bar
+  // Each storefront is /u/<username>, so all of them highlight Sellers
+  { path: '/sellers', label: 'Sellers', icon: 'user', also: ['/u/'] },
   { path: '/offers', label: 'Offers', icon: 'tag', showsWaitingOffers: true },
   { path: '/overview', label: 'Overview', icon: 'home', also: ['/fulfillment'] },
   { path: '/integrations', label: 'Integrations', icon: 'plug' },
@@ -37,6 +38,6 @@ export function isOn(item: NavItem, pathname: string): boolean {
   return (
     item.path === pathname ||
     pathname.startsWith(`${item.path}/`) ||
-    (item.also?.includes(pathname) ?? false)
+    (item.also?.some((path) => (path.endsWith('/') ? pathname.startsWith(path) : path === pathname)) ?? false)
   );
 }
