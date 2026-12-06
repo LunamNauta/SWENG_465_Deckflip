@@ -52,8 +52,8 @@ export async function create_onboarding_link(accountId: string): Promise<string>
     account: accountId,
     use_case: {
       type: 'account_onboarding',
+      // No `configurations` here: API 2026-09-30.endive removed it, and Stripe now works out which ones to collect
       account_onboarding: {
-        configurations: ['recipient'],
         refresh_url: `${origin}/integrations?payments=refresh`,
         return_url: `${origin}/integrations?payments=return`,
       },
