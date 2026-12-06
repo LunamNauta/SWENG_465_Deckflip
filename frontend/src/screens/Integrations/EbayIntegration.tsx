@@ -4,6 +4,8 @@
 // which sends it on to /integrations?ebay=connected (read in Integrations.tsx).
 import { useEffect, useState } from 'react';
 import { useUi } from '../../components/UiContext';
+import { EmptyState, Notice, Skeleton } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
 import {
   disconnectEbay, endEbayListing, getEbayConnectUrl, getEbayListings, getEbayPolicies, getEbayStatus, optInToEbayPolicies,
   saveEbaySettings,
@@ -17,11 +19,13 @@ interface Form {
   shipping: string;   // Policy ids. '' means none chosen yet
   payment: string;
   returns: string;
+  city: string;
+  state: string;
   postalCode: string;
   country: string;
 }
 
-const EMPTY_FORM: Form = { shipping: '', payment: '', returns: '', postalCode: '', country: 'US' };
+const EMPTY_FORM: Form = { shipping: '', payment: '', returns: '', city: '', state: '', postalCode: '', country: 'US' };
 
 // The form as the saved settings have it
 function formFrom(status: EbayStatus): Form {
@@ -29,35 +33,37 @@ function formFrom(status: EbayStatus): Form {
     shipping: status.policies.fulfillmentPolicyId ?? '',
     payment: status.policies.paymentPolicyId ?? '',
     returns: status.policies.returnPolicyId ?? '',
+    city: status.location?.city ?? '',
+    state: status.location?.stateOrProvince ?? '',
     postalCode: status.location?.postalCode ?? '',
     country: status.location?.country ?? 'US',
   };
 }
 
-function listingPill(status: EbayListing['status']): { className: string; label: string; dot: string } {
-  if (status === 'published') return { className: 'pill pill-green', label: 'Live', dot: '/assets/dot-green.svg' };
-  if (status === 'pending') return { className: 'pill pill-amber', label: 'Not finished', dot: '/assets/dot-amber.svg' };
-  return { className: 'pill', label: 'Ended', dot: '/assets/dot-muted.svg' };
+function listingPill(status: EbayListing['status']): { className: string; label: string } {
+  if (status === 'published') return { className: 'pill pill-green', label: 'Live' };
+  if (status === 'pending') return { className: 'pill pill-amber', label: 'Not finished' };
+  return { className: 'pill', label: 'Ended' };
 }
 
 // One of the three policy pickers. The saved policy stays in the list even if eBay no longer has it, so it isn't lost silently
-function PolicySelect({ label, value, list, onChange }: { label: string; value: string; list: EbayPolicy[]; onChange: (id: string) => void }) {
+function PolicySelect({ id, label, value, list, onChange }: { id: string; label: string; value: string; list: EbayPolicy[]; onChange: (id: string) => void }) {
   return (
-    <label className="field">{label}
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
       <span className="select-wrap">
-        <select value={value} onChange={(event) => onChange(event.target.value)}>
+        <select id={id} value={value} onChange={(event) => onChange(event.target.value)}>
           <option value="">Choose…</option>
           {value !== '' && !list.some((policy) => policy.id === value) ? <option value={value}>Saved policy (not found on eBay)</option> : null}
           {list.map((policy) => <option key={policy.id} value={policy.id}>{policy.name}</option>)}
         </select>
-        <img src="/assets/chevron-sm.svg" alt="" width={14} height={14} />
       </span>
-    </label>
+    </div>
   );
 }
 
 export function EbayIntegration() {
-  const { toast } = useUi();
+  const { toast, confirm } = useUi();
   const [status, setStatus] = useState<EbayStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
   const [policies, setPolicies] = useState<EbayPolicies | null>(null);
@@ -143,7 +149,13 @@ export function EbayIntegration() {
     const warning = live > 0
       ? `You have ${live} listing${live === 1 ? '' : 's'} live on eBay. ${live === 1 ? 'It stays' : 'They stay'} live, but you can't end ${live === 1 ? 'it' : 'them'} from Deckflip until you connect again. Disconnect anyway?`
       : 'Disconnect your eBay account?';
-    if (!window.confirm(warning)) return;
+    const sure = await confirm({
+      title: 'Disconnect eBay?',
+      message: warning,
+      confirmLabel: 'Disconnect',
+      tone: 'danger',
+    });
+    if (!sure) return;
 
     setBusy('disconnect');
     try {
@@ -182,10 +194,20 @@ export function EbayIntegration() {
     if (form.payment !== '' && form.payment !== status.policies.paymentPolicyId) input.paymentPolicyId = form.payment;
     if (form.returns !== '' && form.returns !== status.policies.returnPolicyId) input.returnPolicyId = form.returns;
 
+    // The address is all three of city, state and postal code, or none. eBay refuses a listing whose location lacks the city and state
+    const city = form.city.trim();
+    const state = form.state.trim();
     const postalCode = form.postalCode.trim();
     const country = form.country.trim().toUpperCase() || 'US';
-    if (postalCode !== '' && (postalCode !== status.location?.postalCode || country !== status.location.country)) {
-      input.location = { postalCode, country };
+    const typedAny = city !== '' || state !== '' || postalCode !== '';
+    if (typedAny && (city === '' || state === '' || postalCode === '')) {
+      toast('Enter the city, state and postal code you ship from.');
+      return;
+    }
+    const saved = status.location;
+    const changed = saved === null || city !== saved.city || state !== saved.stateOrProvince || postalCode !== saved.postalCode || country !== saved.country;
+    if (typedAny && changed) {
+      input.location = { postalCode, city, stateOrProvince: state, country };
     }
 
     if (Object.keys(input).length === 0) {
@@ -209,7 +231,13 @@ export function EbayIntegration() {
   }
 
   async function endListing(listing: EbayListing) {
-    if (!window.confirm(`Take "${listing.title}" off eBay?`)) return;
+    const sure = await confirm({
+      title: 'End this listing?',
+      message: `"${listing.title}" will be taken off eBay.`,
+      confirmLabel: 'End listing',
+      tone: 'danger',
+    });
+    if (!sure) return;
 
     setEndingId(listing.id);
     try {
@@ -241,11 +269,11 @@ export function EbayIntegration() {
         <div className="ebay-pills">
           {status === null ? <span className="pill">{statusError ? 'Unavailable' : 'Checking…'}</span> : null}
           {status && !status.configured ? (
-            <span className="pill pill-rose"><img src="/assets/dot-rose.svg" alt="" width={6} height={6} />Not set up on this server</span>
+            <span className="pill pill-rose"><span className="pill-dot" />Not set up on this server</span>
           ) : null}
           {status?.configured && connected ? (
             <span className="pill pill-green">
-              <img src="/assets/dot-green.svg" alt="" width={6} height={6} />
+              <span className="pill-dot" />
               {status.username ? `Connected as ${status.username}` : 'Connected'}
             </span>
           ) : null}
@@ -258,21 +286,26 @@ export function EbayIntegration() {
         </div>
       </div>
 
-      {statusError ? <p className="market-warning">Could not load your eBay status: {statusError}</p> : null}
+      {status === null && !statusError ? (
+        <div className="skeleton-lines" role="status" aria-label="Checking your eBay account">
+          <Skeleton width="45%" height={16} /><Skeleton width="80%" height={12} />
+        </div>
+      ) : null}
+
+      {statusError ? <Notice tone="error" title="Could not load your eBay status">{statusError}</Notice> : null}
 
       {status && !status.configured ? (
-        <p className="market-reason">
-          eBay isn't set up on this server yet. Whoever runs Deckflip needs to add the eBay keys to backend/.env (see the
-          eBay section of the README), then restart the backend.
-        </p>
+        <Notice tone="info" title="eBay isn't set up on this server yet">
+          Whoever runs Deckflip needs to add the eBay keys to backend/.env (see the eBay section of the README), then restart the backend.
+        </Notice>
       ) : null}
 
       {status?.configured && !connected ? (
         <div className="ebay-actions">
-          <button className="btn btn-primary" type="button" disabled={busy !== null} onClick={connect}>
-            {busy === 'connect' ? 'Opening eBay…' : 'Connect eBay account'}
+          <button className={busy === 'connect' ? 'btn btn-primary is-busy' : 'btn btn-primary'} type="button" disabled={busy !== null} onClick={connect}>
+            {busy === 'connect' ? 'Opening eBay…' : <>Connect eBay account<Icon name="external" size={14} /></>}
           </button>
-          <span className="market-reason">You'll sign in on eBay's own page. Deckflip never sees your eBay password.</span>
+          <span className="market-reason ebay-secure"><Icon name="lock" size={14} />You'll sign in on eBay's own page. Deckflip never sees your eBay password.</span>
         </div>
       ) : null}
 
@@ -285,70 +318,94 @@ export function EbayIntegration() {
               about, such as the carrier and your return window. You make them in eBay Seller Hub.
             </p>
 
-            {loadingPolicies ? <p className="market-reason">Loading your eBay policies…</p> : null}
-            {policiesError ? <p className="market-warning">Could not load your policies: {policiesError}</p> : null}
+            {loadingPolicies ? (
+              <div className="ebay-grid" role="status" aria-label="Loading your eBay policies">
+                <Skeleton height={44} /><Skeleton height={44} /><Skeleton height={44} />
+              </div>
+            ) : null}
+            {policiesError ? <Notice tone="error" title="Could not load your policies">{policiesError}</Notice> : null}
 
             {policies && !policies.optedIn ? (
-              <div className="ebay-actions">
-                <p className="market-warning">
-                  Your eBay account doesn't use business policies yet. Turn them on, then create a shipping, payment and
-                  return policy in eBay Seller Hub.
-                </p>
-                <button className="btn" type="button" disabled={busy !== null} onClick={optIn}>
-                  {busy === 'optin' ? 'Turning on…' : 'Turn on business policies'}
-                </button>
-              </div>
+              <Notice
+                tone="warning"
+                title="Business policies are off"
+                action={
+                  <button className={busy === 'optin' ? 'btn btn-sm is-busy' : 'btn btn-sm'} type="button" disabled={busy !== null} onClick={optIn}>
+                    {busy === 'optin' ? 'Turning on…' : 'Turn on'}
+                  </button>
+                }
+              >
+                Your eBay account doesn't use business policies yet. Turn them on, then create a shipping, payment and
+                return policy in eBay Seller Hub.
+              </Notice>
             ) : null}
 
             {policies?.optedIn ? (
               <div className="ebay-grid">
-                <PolicySelect label="SHIPPING POLICY" value={form.shipping} list={policies.fulfillment} onChange={(id) => setForm({ ...form, shipping: id })} />
-                <PolicySelect label="PAYMENT POLICY" value={form.payment} list={policies.payment} onChange={(id) => setForm({ ...form, payment: id })} />
-                <PolicySelect label="RETURN POLICY" value={form.returns} list={policies.returns} onChange={(id) => setForm({ ...form, returns: id })} />
+                <PolicySelect id="ebay-shipping" label="Shipping policy" value={form.shipping} list={policies.fulfillment} onChange={(id) => setForm({ ...form, shipping: id })} />
+                <PolicySelect id="ebay-payment" label="Payment policy" value={form.payment} list={policies.payment} onChange={(id) => setForm({ ...form, payment: id })} />
+                <PolicySelect id="ebay-returns" label="Return policy" value={form.returns} list={policies.returns} onChange={(id) => setForm({ ...form, returns: id })} />
               </div>
             ) : null}
 
             {noPolicies ? (
-              <p className="market-warning">
+              <Notice tone="warning">
                 Some of your policies are missing on eBay. Create them in Seller Hub (Account, then Business policies), then press Refresh.
-              </p>
+              </Notice>
             ) : null}
 
-            <div className="row-2 ebay-address">
-              <label className="field">SHIP FROM POSTAL CODE
-                <input
-                  inputMode="text"
-                  autoComplete="postal-code"
-                  maxLength={12}
-                  value={form.postalCode}
-                  onChange={(event) => setForm({ ...form, postalCode: event.target.value })}
-                />
-              </label>
-              <label className="field">COUNTRY (2 LETTERS)
-                <input maxLength={2} value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} />
-              </label>
+            <div className="ebay-address">
+              <div className="row-2">
+                <div className="field">
+                  <label htmlFor="ebay-city">Ship from city</label>
+                  <input id="ebay-city" autoComplete="address-level2" maxLength={64} value={form.city} onChange={(event) => setForm({ ...form, city: event.target.value })} />
+                </div>
+                <div className="field">
+                  <label htmlFor="ebay-state">State (e.g. PA)</label>
+                  <input id="ebay-state" autoComplete="address-level1" maxLength={64} value={form.state} onChange={(event) => setForm({ ...form, state: event.target.value })} />
+                </div>
+              </div>
+              <div className="row-2">
+                <div className="field">
+                  <label htmlFor="ebay-postal">Postal code</label>
+                  <input
+                    id="ebay-postal"
+                    inputMode="text"
+                    autoComplete="postal-code"
+                    maxLength={12}
+                    value={form.postalCode}
+                    onChange={(event) => setForm({ ...form, postalCode: event.target.value })}
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="ebay-country">Country (2 letters)</label>
+                  <input id="ebay-country" autoComplete="country" maxLength={2} value={form.country} onChange={(event) => setForm({ ...form, country: event.target.value })} />
+                </div>
+              </div>
             </div>
 
             <div className="ebay-actions">
-              <button className="btn btn-primary" type="button" disabled={busy !== null} onClick={save}>
+              <button className={busy === 'save' ? 'btn btn-primary is-busy' : 'btn btn-primary'} type="button" disabled={busy !== null} onClick={save}>
                 {busy === 'save' ? 'Saving…' : 'Save settings'}
               </button>
               <button className="btn" type="button" disabled={loadingPolicies} onClick={() => setPoliciesVersion((version) => version + 1)}>
-                Refresh policies
+                <Icon name="refresh" size={14} />Refresh policies
               </button>
-              {status.ready ? (
-                <span className="pill pill-green"><img src="/assets/dot-green.svg" alt="" width={6} height={6} />Ready to publish</span>
-              ) : (
-                <span className="market-warning">{status.missing.join(' ')}</span>
-              )}
+              {status.ready ? <span className="pill pill-green"><span className="pill-dot" />Ready to publish</span> : null}
             </div>
+            {!status.ready && status.missing.length > 0 ? (
+              <Notice tone="warning" title="Finish setup to publish">{status.missing.join(' ')}</Notice>
+            ) : null}
           </section>
 
           <section className="ebay-section">
             <h3>Your eBay listings</h3>
-            {listingsError ? <p className="market-warning">Could not load your listings: {listingsError}</p> : null}
+            <p className="cell-sub">Ended listings are removed from this list 24 hours after they end.</p>
+            {listingsError ? <Notice tone="error" title="Could not load your listings">{listingsError}</Notice> : null}
             {!listingsError && listings.length === 0 ? (
-              <p className="market-reason">Nothing listed yet. Pick eBay in Publisher to list a card.</p>
+              <EmptyState icon="tag" title="Nothing listed yet">
+                Pick eBay in Publisher to list a card.
+              </EmptyState>
             ) : null}
             {listings.map((listing) => {
               const pill = listingPill(listing.status);
@@ -359,14 +416,15 @@ export function EbayIntegration() {
                     <span className="cell-sub">
                       {money(listing.price)} · {listing.environment === 'sandbox' ? 'Sandbox · ' : ''}
                       {new Date(listing.publishedAt ?? listing.createdAt).toLocaleDateString()}
+                      {listing.status === 'ended' && listing.endedAt ? ` · Ended ${new Date(listing.endedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : ''}
                     </span>
                     {listing.lastError && listing.status !== 'published' ? <span className="market-warning">{listing.lastError}</span> : null}
                   </div>
                   <div className="ebay-listing-actions">
-                    <span className={pill.className}><img src={pill.dot} alt="" width={6} height={6} />{pill.label}</span>
-                    {listing.url ? <a className="btn" href={listing.url} target="_blank" rel="noopener noreferrer">View on eBay ↗</a> : null}
+                    <span className={pill.className}><span className="pill-dot" />{pill.label}</span>
+                    {listing.url ? <a className="btn btn-sm" href={listing.url} target="_blank" rel="noopener noreferrer" aria-label={`View ${listing.title} on eBay (opens in a new tab)`}>View on eBay<Icon name="external" size={13} /></a> : null}
                     {listing.status === 'published' ? (
-                      <button className="btn btn-danger" type="button" disabled={endingId === listing.id} onClick={() => endListing(listing)}>
+                      <button className={endingId === listing.id ? 'btn btn-danger btn-sm is-busy' : 'btn btn-danger btn-sm'} type="button" disabled={endingId === listing.id} aria-label={`End listing: ${listing.title}`} onClick={() => endListing(listing)}>
                         {endingId === listing.id ? 'Ending…' : 'End listing'}
                       </button>
                     ) : null}
@@ -377,7 +435,7 @@ export function EbayIntegration() {
           </section>
 
           <div className="ebay-actions">
-            <button className="btn btn-danger" type="button" disabled={busy !== null} onClick={disconnect}>
+            <button className={busy === 'disconnect' ? 'btn btn-danger is-busy' : 'btn btn-danger'} type="button" disabled={busy !== null} onClick={disconnect}>
               {busy === 'disconnect' ? 'Disconnecting…' : 'Disconnect eBay'}
             </button>
           </div>

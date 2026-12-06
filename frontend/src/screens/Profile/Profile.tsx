@@ -6,6 +6,7 @@ import { AvatarFace, clearAvatar, saveAvatar, useAvatar } from '../../util/avata
 import { PhotoAdjust } from './PhotoAdjust';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
+import { Icon } from '../../components/Icon';
 import { readSessionUser, splitName } from '../../auth/session';
 
 export function Profile() {
@@ -33,6 +34,8 @@ export function Profile() {
   }
 
   const shownName = displayName.trim() || name;
+  // Save and Cancel only light up once something was changed
+  const dirty = firstName !== parts.first || lastName !== parts.last || emailAddress !== email || displayName !== name || about !== '';
 
   function onPhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -67,7 +70,7 @@ export function Profile() {
           </div>
           <div className="profile-photo-actions">
             <button className="btn" type="button" onClick={() => photoInput.current?.click()}>
-              <img src="/assets/icon-camera-sm.svg" alt="" width={16} height={16} />
+              <Icon name="camera" size={16} />
               Change photo
             </button>
             {photo ? (
@@ -116,16 +119,17 @@ export function Profile() {
           <p className="profile-intro">Update the details you use in your seller workspace.</p>
           <div className="row-2">
             <label className="profile-field">First name
-              <input value={firstName} onChange={(event) => setFirstName(event.target.value)} />
+              <input autoComplete="given-name" value={firstName} onChange={(event) => setFirstName(event.target.value)} />
             </label>
             <label className="profile-field">Last name
-              <input value={lastName} onChange={(event) => setLastName(event.target.value)} />
+              <input autoComplete="family-name" value={lastName} onChange={(event) => setLastName(event.target.value)} />
             </label>
           </div>
           <div className="row-2">
             <label className="profile-field">Email address
               <input
                 type="email"
+                autoComplete="email"
                 value={emailAddress}
                 placeholder="Add your email address"
                 onChange={(event) => setEmailAddress(event.target.value)}
@@ -143,10 +147,10 @@ export function Profile() {
             />
           </label>
           <div className="profile-save">
-            <p>Changes apply after saving.</p>
+            <p>{dirty ? 'You have unsaved changes.' : 'Changes apply after saving.'}</p>
             <div className="group">
-              <button className="btn" type="button" onClick={resetForm}>Cancel</button>
-              <button className="btn btn-solid" type="submit">Save changes</button>
+              <button className="btn" type="button" disabled={!dirty} onClick={resetForm}>Cancel</button>
+              <button className="btn btn-primary" type="submit" disabled={!dirty}>Save changes</button>
             </div>
           </div>
         </form>
@@ -156,25 +160,25 @@ export function Profile() {
             <button className="setting-row" type="button" onClick={() => toast('Password changes are not available yet.')}>
               <span><strong>Password &amp; security</strong><span>Manage your sign-in credentials</span></span>
               <em>Manage</em>
-              <img src="/assets/chevron-right.svg" alt="" width={14} height={14} />
+              <Icon name="chevron-right" size={14} />
             </button>
             <button className="setting-row" type="button" onClick={() => toast('Notification settings are not available yet.')}>
               <span><strong>Notifications</strong><span>Choose your workspace alerts</span></span>
               <em>Edit</em>
-              <img src="/assets/chevron-right.svg" alt="" width={14} height={14} />
+              <Icon name="chevron-right" size={14} />
             </button>
             <button className="setting-row" type="button" onClick={() => toast('You are on the Pro seller plan.')}>
               <span><strong>Seller plan</strong><span>Pro seller</span></span>
               <em>View plan</em>
-              <img src="/assets/chevron-right.svg" alt="" width={14} height={14} />
+              <Icon name="chevron-right" size={14} />
             </button>
           </section>
           <section className="card profile-support">
-            <h2><img src="/assets/icon-help-circle.svg" alt="" width={18} height={18} />Seller support</h2>
+            <h2><Icon name="help" size={18} />Seller support</h2>
             <p>Find answers about your account, listings, and connected marketplaces.</p>
             <div className="support-links">
-              <button type="button" onClick={() => toast('Help center is not connected yet.')}>Help center ↗</button>
-              <button type="button" onClick={() => toast('Contact support is not connected yet.')}>Contact support ↗</button>
+              <button type="button" onClick={() => toast('Help center is not connected yet.')}>Help center<Icon name="external" size={12} /></button>
+              <button type="button" onClick={() => toast('Contact support is not connected yet.')}>Contact support<Icon name="external" size={12} /></button>
             </div>
           </section>
         </div>
@@ -185,7 +189,7 @@ export function Profile() {
           <p>End your session on this device. You’ll confirm before leaving the workspace.</p>
         </div>
         <button className="btn logout-btn" type="button" onClick={() => navigate('/logout')}>
-          <img src="/assets/icon-logout.svg" alt="" width={16} height={16} />
+          <Icon name="logout" size={16} />
           Log out
         </button>
       </section>

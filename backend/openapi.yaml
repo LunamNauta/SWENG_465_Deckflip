@@ -1047,10 +1047,15 @@ paths:
           $ref: '#/components/responses/ServerError'
 
   /api/inventory/remove:
-    put:
+    delete:
       operationId: removeFromInventory
-      summary: Remove a card from the logged-in user's inventory
-      description: Removes every copy of that card id.
+      summary: Remove one card from the logged-in user's inventory
+      description: >
+        Removes a single copy. Send position (the card's 1-based place in the inventory, so card i of GET /api/inventory/me
+        is i + 1) to remove exactly that copy; it is refused with 404 if the card at that place is no longer cardId.
+        Without position, the first copy of that card id goes.
+        Send printing too (the removed card's printing) and its unpublished draft is deleted along with it.
+        A draft with a live eBay listing is kept.
       tags:
         - Inventory
       security:
@@ -1060,7 +1065,20 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InventoryCardInput'
+              type: object
+              required:
+                - cardId
+              properties:
+                cardId:
+                  type: integer
+                  description: The TCGplayer product id of the card.
+                position:
+                  type: integer
+                  minimum: 1
+                  description: 1-based place of the card in the inventory arrays.
+                printing:
+                  type: string
+                  description: The removed card's printing. When sent, the card's unpublished draft is removed too.
       responses:
         '200':
           description: The updated inventory.

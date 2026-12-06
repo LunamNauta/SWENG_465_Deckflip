@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
+import { EmptyState, Notice, Skeleton } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
 import { largeImage } from '../../util/cardImage';
 import type { CatalogCard, CatalogPrintingPrice, CatalogSearch } from '../../types/cards';
 import type { DraftInput, Game } from '../../types/drafts';
@@ -49,6 +51,8 @@ export function Search() {
   const [error, setError] = useState<string | null>(null);
   const [printings, setPrintings] = useState<Record<number, string>>({});
   const [addingId, setAddingId] = useState<number | null>(null);
+  const [justAdded, setJustAdded] = useState<number | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   const typed = query.trim();
   const showingPopular = debounced.length < 2;
@@ -95,7 +99,7 @@ export function Search() {
     return () => {
       cancelled = true;
     };
-  }, [game, debounced, setName]);
+  }, [game, debounced, setName, attempt]);
 
   function changeGame(next: Game) {
     setGame(next);
@@ -138,6 +142,8 @@ export function Search() {
     try {
       await apiRequest('/api/inventory/add', 'PUT', { 'Content-Type': 'application/json' }, body);
       toast(`Added ${card.cardName} to your inventory.`);
+      setJustAdded(card.tcgplayerId);
+      window.setTimeout(() => setJustAdded((current) => (current === card.tcgplayerId ? null : current)), 2200);
     }
     catch (err) {
       toast(`Could not add card: ${errorMessage(err)}`);
@@ -147,10 +153,7 @@ export function Search() {
     }
   }
 
-  let message: string | null = null;
-  if (status === 'loading' && cards.length === 0) message = 'Searching…';
-  else if (status === 'error') message = error ?? 'Search failed.';
-  else if (cards.length === 0) message = showingPopular ? 'No popular cards found.' : 'No cards match that search.';
+  const searching = status === 'loading' && cards.length === 0;
 
   return (
     <>
@@ -170,14 +173,16 @@ export function Search() {
               onClick={() => changeGame(option.value)}
             >
               <img src={option.image} alt="" />
+              {game === option.value ? <span className="game-check"><Icon name="check" size={14} /></span> : null}
             </button>
           ))}
         </div>
         <div className="search-tools">
           <label className="search">
-            <img src="/assets/search.svg" alt="" width={17} height={17} />
+            <Icon name="search" size={17} />
             <input
               type="search"
+              aria-label="Search the card catalog"
               placeholder="Charizard, Obsidian Flames, 4/102…"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -200,18 +205,46 @@ export function Search() {
           <p className="catalog-note">Popular cards from the newest printings. Type a name, set, or number to search for something else.</p>
         ) : null}
         {!livePrices && status !== 'error' && cards.length > 0 ? (
-          <p className="catalog-note">Live prices are unavailable right now. You can still add a card.</p>
+          <Notice tone="warning">Live prices are unavailable right now. You can still add a card.</Notice>
         ) : null}
-        {message ? <p className="catalog-note">{message}</p> : null}
-        <ul className="catalog-results">
-          {cards.map((card) => {
+        {status === 'error' ? (
+          <Notice
+            tone="error"
+            title="Search failed"
+            action={<button className="btn btn-sm" type="button" onClick={() => setAttempt((n) => n + 1)}><Icon name="refresh" size={14} />Try again</button>}
+          >
+            {error ?? 'Something went wrong.'}
+          </Notice>
+        ) : null}
+        {searching ? (
+          <ul className="catalog-results" role="status" aria-label="Searching">
+            {Array.from({ length: 6 }, (_, index) => (
+              <li className="catalog-hit" key={index} aria-hidden="true">
+                <Skeleton width={52} height={72} />
+                <div className="catalog-hit-copy skeleton-lines">
+                  <Skeleton width="60%" height={14} />
+                  <Skeleton width="40%" height={11} />
+                  <Skeleton width="30%" height={14} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {!searching && status !== 'error' && cards.length === 0 ? (
+          <EmptyState icon="search" title={showingPopular ? 'No popular cards found' : 'No cards match that search'}>
+            {showingPopular ? 'Try again in a moment.' : 'Check the spelling, or try a set name or collector number.'}
+          </EmptyState>
+        ) : null}
+        <ul className="catalog-results" aria-busy={status === 'loading'}>
+          {cards.map((card, index) => {
             const options = printingOptions(card);
             const printing = printings[card.tcgplayerId] ?? defaultPrinting(card);
             const price = priceFor(card, printing);
             const adding = addingId === card.tcgplayerId;
+            const added = justAdded === card.tcgplayerId;
             return (
-              <li key={card.tcgplayerId} className="catalog-hit">
-                <img src={card.imageUrl ?? PLACEHOLDER_IMAGE} alt="" />
+              <li key={card.tcgplayerId} className="catalog-hit" style={{ '--i': Math.min(index, 11) } as React.CSSProperties}>
+                <img src={card.imageUrl ?? PLACEHOLDER_IMAGE} alt="" loading="lazy" />
                 <div className="catalog-hit-copy">
                   <p className="cell-title">{card.cardName}</p>
                   <p className="cell-sub">
@@ -241,8 +274,14 @@ export function Search() {
                     )}
                   </p>
                 </div>
-                <button className="btn btn-primary" type="button" disabled={adding} onClick={() => addCard(card)}>
-                  {adding ? 'Adding…' : 'Add'}
+                <button
+                  className={adding ? 'btn btn-primary btn-sm is-busy' : added ? 'btn btn-sm is-done' : 'btn btn-primary btn-sm'}
+                  type="button"
+                  disabled={adding}
+                  aria-label={`Add ${card.cardName} to inventory`}
+                  onClick={() => addCard(card)}
+                >
+                  {adding ? 'Adding…' : added ? <><Icon name="check" size={14} />Added</> : <><Icon name="plus" size={14} />Add</>}
                 </button>
               </li>
             );

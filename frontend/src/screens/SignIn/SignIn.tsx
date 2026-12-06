@@ -7,6 +7,9 @@ import { useAuth } from '../../auth/AuthContext';
 import type { AuthResponse } from '../../types/users';
 import type { PublicMover } from '../../types/market';
 import { ThemeToggle } from '../../components/ThemeToggle';
+import { Brand } from '../../components/Brand';
+import { Icon } from '../../components/Icon';
+import { Notice, Skeleton } from '../../components/Feedback';
 import { errorMessage } from '../../util/errorHelpers';
 import { money } from '../../util/formatHelpers';
 
@@ -54,6 +57,8 @@ export function SignIn() {
   const [staySignedIn, setStaySignedIn] = useState(true);
   const [movers, setMovers] = useState<PublicMover[]>([]);
   const [moversNote, setMoversNote] = useState('Loading TCGplayer moves…');
+  const [moversLoading, setMoversLoading] = useState(true);
+  const [showPassword, setShowPassword] = useState(false);
 
   const inputLength = 20;
 
@@ -68,6 +73,9 @@ export function SignIn() {
       })
       .catch(() => {
         if (!cancelled) setMoversNote('TCGplayer moves are unavailable right now.');
+      })
+      .finally(() => {
+        if (!cancelled) setMoversLoading(false);
       });
     return () => {
       cancelled = true;
@@ -87,6 +95,8 @@ export function SignIn() {
     setPswdWarn(!hasPswd);
 
     if (!hasUser || !hasPswd) {
+      // Put the cursor on the first thing to fix
+      (hasUser ? inputPswd : inputUser).current?.focus();
       return;
     }
 
@@ -116,17 +126,7 @@ export function SignIn() {
   return (
     <div className="gate">
       <header className="gate-bar">
-        <div className="brand">
-          <div className="brand-mark">
-            <div className="brand-logo">
-              <img src="/assets/logo.png" alt="" width={18} height={16} />
-            </div>
-          </div>
-          <div className="brand-copy">
-            <p className="brand-name">DECK FLIP</p>
-            <p className="brand-sub">SELLER WORKSPACE</p>
-          </div>
-        </div>
+        <Brand />
         <ThemeToggle />
       </header>
 
@@ -137,6 +137,8 @@ export function SignIn() {
               <TickerItem key={`${card.tcgplayerId}-${index}`} card={card} />
             ))}
           </div>
+        ) : moversLoading ? (
+          <div className="gate-ticker-empty" role="status"><Skeleton width={260} height={12} /></div>
         ) : (
           <p className="gate-ticker-empty">{moversNote}</p>
         )}
@@ -151,8 +153,8 @@ export function SignIn() {
           </p>
           {featured.length > 0 ? (
             <ul className="gate-cards">
-              {featured.map((card) => (
-                  <li key={card.tcgplayerId} className="gate-card">
+              {featured.map((card, index) => (
+                  <li key={card.tcgplayerId} className="gate-card" style={{ '--i': index } as React.CSSProperties}>
                     <img
                       src={card.imageUrl || PLACEHOLDER_IMAGE}
                       alt=""
@@ -174,50 +176,75 @@ export function SignIn() {
                   </li>
               ))}
             </ul>
+          ) : moversLoading ? (
+            <ul className="gate-cards" role="status" aria-label="Loading TCGplayer moves">
+              {Array.from({ length: 4 }, (_, index) => (
+                <li className="gate-card" key={index} aria-hidden="true">
+                  <Skeleton width={64} height={88} />
+                  <div className="skeleton-lines"><Skeleton width="70%" /><Skeleton width="45%" height={11} /><Skeleton width="55%" /></div>
+                </li>
+              ))}
+            </ul>
           ) : (
             <p className="gate-empty">{moversNote}</p>
           )}
         </section>
 
         <section className="card gate-panel">
-          <p className="kpi-label">Seller workspace</p>
+          <p className="gate-eyebrow">Seller workspace</p>
           <h2>Sign in</h2>
-          {serverError && (
-            <span className="pill pill-rose gate-error">{serverError}</span>
-          )}
+          {serverError ? <div className="gate-error"><Notice tone="error">{serverError}</Notice></div> : null}
           <form
+            noValidate
             onSubmit={(event) => {
               event.preventDefault();
               void validateAndSignIn();
             }}
           >
-            <label className="gate-field">
-              <span>Username</span>
+            <div className="gate-field">
+              <label htmlFor="signin-username">Username</label>
               <input
+                id="signin-username"
                 type="text"
-                placeholder="johndoe"
+                placeholder="Your username"
                 maxLength={inputLength}
                 ref={inputUser}
                 autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-invalid={showUserWarn}
+                aria-describedby={showUserWarn ? 'signin-username-error' : undefined}
+                onChange={() => showUserWarn && setUserWarn(false)}
               />
-            </label>
-            {showUserWarn && (
-              <span className="pill pill-rose">Please enter your username</span>
-            )}
+              {showUserWarn ? <span className="field-error" id="signin-username-error" role="alert">Please enter your username</span> : null}
+            </div>
 
-            <label className="gate-field">
-              <span>Password</span>
-              <input
-                type="password"
-                placeholder="password123"
-                maxLength={inputLength}
-                ref={inputPswd}
-                autoComplete="current-password"
-              />
-            </label>
-            {showPswdWarn && (
-              <span className="pill pill-rose">Please enter your password</span>
-            )}
+            <div className="gate-field">
+              <label htmlFor="signin-password">Password</label>
+              <div className="input-reveal">
+                <input
+                  id="signin-password"
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Your password"
+                  maxLength={inputLength}
+                  ref={inputPswd}
+                  autoComplete="current-password"
+                  aria-invalid={showPswdWarn}
+                  aria-describedby={showPswdWarn ? 'signin-password-error' : undefined}
+                  onChange={() => showPswdWarn && setPswdWarn(false)}
+                />
+                <button
+                  className="reveal"
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((on) => !on)}
+                >
+                  <Icon name={showPassword ? 'eye-off' : 'eye'} size={18} />
+                </button>
+              </div>
+              {showPswdWarn ? <span className="field-error" id="signin-password-error" role="alert">Please enter your password</span> : null}
+            </div>
 
             <label className="gate-stay">
               <input
@@ -228,12 +255,12 @@ export function SignIn() {
               Stay signed in on this device
             </label>
 
-            <button className="btn btn-primary gate-submit" type="submit" disabled={isLoading}>
+            <button className={isLoading ? 'btn btn-primary btn-lg gate-submit is-busy' : 'btn btn-primary btn-lg gate-submit'} type="submit" disabled={isLoading}>
               {isLoading ? 'Signing in…' : 'Continue'}
             </button>
           </form>
           <p className="gate-switch">
-            New to Deckflip?
+            <span>New to Deckflip?</span>
             <button className="btn" type="button" onClick={() => navigate('/signup')}>Create account</button>
           </p>
         </section>

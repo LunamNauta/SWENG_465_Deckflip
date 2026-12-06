@@ -36,6 +36,7 @@ Built: connect, policies, ship-from address, list a card, end a listing, account
 - [ ] **Keep prices in step.** Changing a card's price in Deckflip doesn't change a live listing. `update_offer` in `inventory-api.ts` can already do it.
 - [ ] **Create default policies** for sellers who have none, instead of sending them to Seller Hub (Account API `createFulfillmentPolicy` and friends).
 - [ ] Quantity is always 1, so a seller with three copies makes three drafts. Decide whether to list one offer with a quantity.
+- [ ] Changing the ship-from address makes a new location on the seller's eBay account, because eBay can't edit a saved address. The old ones are left there. Disable them (Inventory API `disableInventoryLocation`) once no offer uses them.
 - [ ] Only the US marketplace (`EBAY_US`, dollars) is supported.
 - [ ] Sandbox connections are not carried over to production, by design. Sellers connect again.
 

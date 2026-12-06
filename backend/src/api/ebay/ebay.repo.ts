@@ -299,8 +299,21 @@ export async function db_mark_listing_ended(id: number, note: string | null = nu
 }
 
 // The user's listings, newest first
+// How long a listing that has ended, or that never finished publishing, stays on the Integrations page.
+// Only the list is trimmed. The records are kept, since publishing the same draft again reuses its record
+export const ENDED_LISTING_VISIBLE_HOURS = 24;
+export const UNFINISHED_LISTING_VISIBLE_DAYS = 7;
+
 export async function db_get_listings(userId: number): Promise<EbayListing[]> {
-  return await query<EbayListing>('SELECT * FROM ebay_listings WHERE user_id = $1 ORDER BY id DESC LIMIT 200', [userId]);
+  return await query<EbayListing>(
+    `SELECT * FROM ebay_listings
+     WHERE user_id = $1
+       AND (status = 'published'
+         OR (status = 'ended' AND COALESCE(ended_at, updated_at) > now() - make_interval(hours => $2::int))
+         OR (status = 'pending' AND updated_at > now() - make_interval(days => $3::int)))
+     ORDER BY id DESC LIMIT 200`,
+    [userId, ENDED_LISTING_VISIBLE_HOURS, UNFINISHED_LISTING_VISIBLE_DAYS],
+  );
 }
 
 // One listing, only if it's this user's. Someone else's is the same as one that doesn't exist

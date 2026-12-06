@@ -95,6 +95,25 @@ export function PhotoAdjust({
     drag.current = null;
   }
 
+  // Keyboard users move the photo with the arrow keys and zoom with + and -
+  function onKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const step = 12;
+    const moves: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    };
+    const move = moves[event.key];
+    if (move) {
+      setOffset((current) => clampOffset(current.x + move[0], current.y + move[1], display.width, display.height));
+    }
+    else if (event.key === '+' || event.key === '=') zoomAroundCenter(zoom + 0.15);
+    else if (event.key === '-') zoomAroundCenter(zoom - 0.15);
+    else return;
+    event.preventDefault();
+  }
+
   useEffect(() => {
     const frame = frameRef.current;
     if (!frame) return;
@@ -110,16 +129,21 @@ export function PhotoAdjust({
     <dialog
       ref={dialogRef}
       className="photo-adjust"
+      aria-labelledby="photo-adjust-title"
       onCancel={(event) => {
         event.preventDefault();
         onCancel();
       }}
     >
-      <h2>Position your photo</h2>
+      <h2 id="photo-adjust-title">Position your photo</h2>
       <p>Drag to move it. Zoom in when you need to slide it up or down.</p>
       <div
         ref={frameRef}
         className="photo-frame"
+        tabIndex={0}
+        role="group"
+        aria-label="Photo position. Use the arrow keys to move it, plus and minus to zoom."
+        onKeyDown={onKeyDown}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

@@ -2,6 +2,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../components/PageHeader';
+import { EmptyState, Notice, Skeleton } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
 import { formatChange, last7Days, percentChange, shortDate, TrendLine } from '../../components/TrendChart';
 import type { PortfolioTrend } from '../../types/market';
 import { errorMessage } from '../../util/errorHelpers';
@@ -62,28 +64,28 @@ export function Analytics() {
       />
       {/* Four smaller tiles in one row. Portfolio value leads: it's the key number, and it used to be only inside the chart */}
       <div className="kpi-row kpi-compact">
-        <article className="card kpi">
-          <div className="kpi-label">Portfolio value</div>
-          <strong>{loading ? '—' : money(latest?.value ?? 0)}</strong>
+        <article className="card kpi" style={{ '--i': 0 } as React.CSSProperties}>
+          <div className="kpi-label"><span>Portfolio value</span><span className="kpi-icon tone-cyan"><Icon name="chart" size={16} /></span></div>
+          {loading ? <Skeleton width={110} height={26} /> : <strong>{money(latest?.value ?? 0)}</strong>}
           <span className="pill pill-cyan">
             {loading ? 'Loading price history…' : latest ? `Market value on ${shortDate(latest.date)}` : 'No price history yet'}
           </span>
         </article>
-        <article className="card kpi">
-          <div className="kpi-label">Card Appreciation {appreciationUp ? <img src="/assets/trend-up.svg" alt="" width={18} height={18} /> : null}</div>
-          <strong>{loading ? '—' : money(appreciation)}</strong>
+        <article className="card kpi" style={{ '--i': 1 } as React.CSSProperties}>
+          <div className="kpi-label"><span>Card appreciation</span><span className="kpi-icon tone-green"><Icon name="trend-up" size={16} /></span></div>
+          {loading ? <Skeleton width={90} height={26} /> : <strong>{money(appreciation)}</strong>}
           <span className={appreciationChange == null ? 'pill pill-amber' : appreciationChange < 0 ? 'pill pill-rose' : 'pill pill-green'}>
             {loading ? 'Loading price history…' : `${formatChange(appreciationChange)} vs 7 days ago`}
           </span>
         </article>
-        <article className="card kpi">
-          <div className="kpi-label">Total active listings</div>
-          <strong>{summary ? summary.activeListings : '—'}</strong>
+        <article className="card kpi" style={{ '--i': 2 } as React.CSSProperties}>
+          <div className="kpi-label"><span>Total active listings</span><span className="kpi-icon tone-purple"><Icon name="tag" size={16} /></span></div>
+          {summary ? <strong>{summary.activeListings}</strong> : summaryError ? <strong>—</strong> : <Skeleton width={50} height={26} />}
           <span className="pill pill-cyan">{summaryError ?? (summary ? 'Published cards' : 'Loading…')}</span>
         </article>
-        <article className="card kpi">
-          <div className="kpi-label">Sales volume</div>
-          <strong>{summary ? money(summary.salesVolume) : '—'}</strong>
+        <article className="card kpi" style={{ '--i': 3 } as React.CSSProperties}>
+          <div className="kpi-label"><span>Sales volume</span><span className="kpi-icon tone-cyan"><Icon name="truck" size={16} /></span></div>
+          {summary ? <strong>{money(summary.salesVolume)}</strong> : summaryError ? <strong>—</strong> : <Skeleton width={80} height={26} />}
           <span className="pill pill-cyan">
             {summaryError ?? (summary == null ? 'Loading…' : summary.salesVolume > 0 ? 'Completed payouts' : 'No completed sales')}
           </span>
@@ -98,8 +100,8 @@ export function Analytics() {
               <p>Total market value of your saved cards, each day for the last 7 days</p>
             </div>
           </div>
-          {loading ? <p className="trend-empty">Loading portfolio history…</p> : null}
-          {error ? <p className="trend-empty">{error}</p> : null}
+          {loading ? <Skeleton width="100%" height={240} /> : null}
+          {error ? <Notice tone="error" title="Could not load portfolio history">{error}</Notice> : null}
           {!loading && !error ? (
             <TrendLine
               points={points.map((point) => ({ date: point.date, value: point.value }))}
@@ -108,18 +110,24 @@ export function Analytics() {
             />
           ) : null}
           <div className="legend">
-            <span className="pill pill-cyan"><img src="/assets/dot-cyan.svg" alt="" width={6} height={6} />Portfolio value</span>
+            <span className="pill pill-cyan"><span className="pill-dot" />Portfolio value</span>
             {first && latest ? (
-              <span className="pill pill-amber"><img src="/assets/dot-amber.svg" alt="" width={6} height={6} />{shortDate(first.date)} – {shortDate(latest.date)}</span>
+              <span className="pill pill-amber"><span className="pill-dot" />{shortDate(first.date)} – {shortDate(latest.date)}</span>
             ) : null}
           </div>
         </article>
         <aside className="card movers">
           <h2>Top movers</h2>
-          {loading ? <p className="trend-empty">Loading saved cards…</p> : null}
+          {loading ? (
+            <div className="skeleton-lines">
+              <Skeleton width="70%" /><Skeleton width="45%" height={11} /><Skeleton width="70%" /><Skeleton width="45%" height={11} />
+            </div>
+          ) : null}
           {error ? <p className="trend-empty">{error}</p> : null}
           {!loading && !error && (trends?.movers?.length ?? 0) === 0 ? (
-            <p className="trend-empty">Save a card with price history to see which prices moved the most.</p>
+            <EmptyState icon="trend-up" title="No movers yet">
+              Save a card with price history to see which prices moved the most.
+            </EmptyState>
           ) : null}
           {!loading && !error ? trends?.movers?.map((mover) => (
             <div className="mover" key={mover.id}>

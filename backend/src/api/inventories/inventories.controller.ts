@@ -10,6 +10,7 @@ import {
   db_rmv_card_from_inventory,
   db_update_card,
 } from './inventories.repo.ts';
+import { db_delete_unlisted_draft_for_card } from '../drafts/drafts.repo.ts';
 import { logger } from '../../core/logger.ts';
 
 const log = logger('inventories');
@@ -165,22 +166,47 @@ export async function update_inventory(req: Request, res: Response): Promise<voi
 }
 
 // DELETE /api/inventory/remove - Removes a card from the logged-in user's inventory
+// Body: { cardId: number, position?: number, printing?: string }. position is the card's 1-based place in the inventory (card i of GET /api/inventory/me is i + 1).
+// Send it when the same card can be in the inventory more than once, so the copy the user picked is the one that goes.
+// printing is the removed card's printing. With it, the card's unpublished draft is deleted too (a draft with a live eBay listing is kept)
 export async function remove_from_inventory(req: Request, res: Response): Promise<void> {
-  const { cardId } = req.body;
+  const { cardId, position, printing } = req.body ?? {};
   const userId: number = res.locals.userId;
 
   if (typeof userId !== 'number') {
     res.status(400).json({ error: 'Bad Request: Missing or invalid user ID.' });
     return;
   }
-  if (typeof cardId !== 'number') {
+  if (typeof cardId !== 'number' || !Number.isInteger(cardId)) {
     res.status(400).json({ error: 'Bad Request: Missing or invalid card ID.' });
+    return;
+  }
+  if (position !== undefined && position !== null && (typeof position !== 'number' || !Number.isInteger(position) || position < 1)) {
+    res.status(400).json({ error: 'Bad Request: position must be a whole number from 1.' });
+    return;
+  }
+
+  if (printing !== undefined && printing !== null && typeof printing !== 'string') {
+    res.status(400).json({ error: 'Bad Request: printing must be text.' });
     return;
   }
 
   try {
-    const updInventory = await db_rmv_card_from_inventory(userId, cardId);
-    res.status(201).json(updInventory);
+    const updInventory = await db_rmv_card_from_inventory(userId, cardId, typeof position === 'number' ? position : null);
+    if (!updInventory) {
+      res.status(404).json({ error: 'That card is no longer in your inventory. Refresh the page.' });
+      return;
+    }
+    // The card is already gone from the inventory, so a failure here must not turn the removal into an error
+    if (typeof printing === 'string') {
+      try {
+        await db_delete_unlisted_draft_for_card(userId, cardId, printing);
+      }
+      catch (err) {
+        log.error('Removed card but could not clean up its draft', err);
+      }
+    }
+    res.status(200).json(updInventory);
   }
   catch (err) {
     log.error('Failed to remove card from inventory', err);

@@ -1,6 +1,7 @@
 // Search-as-you-type field for the Editor: lists matches under the input while the user types, and only accepts a picked match
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
+import { Spinner } from '../../../components/Feedback';
 
 type Status = 'idle' | 'loading' | 'error';
 
@@ -151,6 +152,7 @@ export function SearchField<T>({ label, placeholder, disabled = false, minLength
           onKeyDown={onKeyDown}
           onBlur={onBlur}
         />
+        {open && status === 'loading' && !tooShort ? <span className="search-spin"><Spinner /></span> : null}
         {open ? (
           <ul className="search-list" id={`${id}-list`} role="listbox">
             {message !== null ? <li className="search-empty" role="presentation">{message}</li> : null}

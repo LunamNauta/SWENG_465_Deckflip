@@ -1,0 +1,363 @@
+/* Buttons, form fields, pills, toggles: every control the user touches */
+
+/* ---------- Buttons ---------- */
+.btn, .icon-btn {
+  position: relative;
+  border: 1px solid var(--line);
+  background: var(--elevated);
+  color: var(--text);
+  border-radius: var(--r-sm);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1;
+  user-select: none;
+  text-decoration: none;
+  transition:
+    background-color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease),
+    color var(--dur) var(--ease),
+    box-shadow var(--dur) var(--ease),
+    transform var(--dur-fast) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+
+.btn {
+  height: 42px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.icon-btn {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--card);
+  flex: none;
+}
+
+.btn:active:not(:disabled), .icon-btn:active:not(:disabled) { transform: scale(0.97); }
+
+@media (hover: hover) {
+  .btn:hover:not(:disabled), .icon-btn:hover:not(:disabled) {
+    border-color: var(--line-strong);
+    background: var(--raised);
+  }
+}
+
+.btn:disabled, .icon-btn:disabled, .btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-sm { height: 34px; padding: 0 12px; font-size: 12px; }
+.btn-lg { height: 48px; font-size: 14px; border-radius: 10px; }
+.btn-block { width: 100%; }
+
+/* Primary: violet with a foil glint that sweeps across on hover and keyboard focus */
+.btn-primary, .btn-solid {
+  background: linear-gradient(135deg, var(--fill-a), var(--fill-b) 70%);
+  border-color: transparent;
+  color: var(--on-accent);
+  box-shadow: 0 6px 18px -6px rgba(124, 58, 237, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.btn-primary::after, .btn-solid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, 0.32) 50%, transparent 70%);
+  transform: translateX(-120%);
+  pointer-events: none;
+}
+.btn-primary:focus-visible::after, .btn-solid:focus-visible::after { animation: foil 0.9s var(--ease); }
+@media (hover: hover) {
+  .btn-primary:hover:not(:disabled), .btn-solid:hover:not(:disabled) {
+    background: linear-gradient(135deg, var(--fill-a), var(--fill-b) 70%);
+    border-color: transparent;
+    transform: translateY(-1px);
+    box-shadow: 0 10px 24px -6px rgba(124, 58, 237, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  .btn-primary:hover:not(:disabled)::after, .btn-solid:hover:not(:disabled)::after { animation: foil 0.9s var(--ease); }
+}
+.btn-primary:active:not(:disabled), .btn-solid:active:not(:disabled) { transform: scale(0.97); }
+
+@keyframes foil { to { transform: translateX(120%); } }
+
+/* Danger: soft until hovered; the confirm dialog's button is the solid one */
+.btn-danger {
+  background: var(--rose-bg);
+  border-color: transparent;
+  color: var(--rose);
+}
+@media (hover: hover) {
+  .btn-danger:hover:not(:disabled) { background: var(--rose-bg); border-color: var(--rose); }
+}
+.btn-danger-solid {
+  background: var(--danger-solid);
+  border-color: transparent;
+  color: #fff;
+}
+@media (hover: hover) {
+  .btn-danger-solid:hover:not(:disabled) { background: #be123c; border-color: transparent; }
+}
+
+.btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+@media (hover: hover) {
+  .btn-ghost:hover:not(:disabled) { background: var(--elevated); color: var(--text); border-color: transparent; }
+}
+
+/* A button that is waiting for the server: keep the width, show a spinner, ignore clicks */
+.btn.is-busy { pointer-events: none; }
+.btn.is-busy::before {
+  content: '';
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: spin 0.7s linear infinite;
+  flex: none;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.theme-icon { position: relative; width: 18px; height: 18px; display: block; }
+.theme-icon .icon { position: absolute; inset: 0; transition: transform var(--dur-slow) var(--ease), opacity var(--dur) var(--ease); }
+.theme-icon[data-theme-now='dark'] .theme-sun { transform: rotate(-90deg) scale(0.5); opacity: 0; }
+.theme-icon[data-theme-now='light'] .theme-moon { transform: rotate(90deg) scale(0.5); opacity: 0; }
+.btn .theme-icon { display: inline-block; }
+
+.icon { flex: none; }
+
+/* ---------- Form fields ---------- */
+.field { flex: 1; display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+.field > label, .field-label, label.field {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.field-hint { color: var(--muted); font-size: 11px; line-height: 1.4; }
+.field-error { color: var(--rose); font-size: 12px; font-weight: 600; }
+
+.field input,
+.field select,
+.field textarea,
+.fake-input,
+.address,
+.gate-field input,
+.profile-field input,
+.profile-field textarea {
+  width: 100%;
+  height: 44px;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  padding: 0 12px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease), background-color var(--dur) var(--ease);
+}
+.field textarea, .profile-field textarea { height: auto; min-height: 84px; padding: 11px 12px; resize: vertical; line-height: 1.45; }
+
+@media (hover: hover) {
+  .field input:hover:not(:disabled):not(:focus),
+  .field select:hover:not(:disabled):not(:focus),
+  .field textarea:hover:not(:disabled):not(:focus),
+  .gate-field input:hover:not(:focus),
+  .profile-field input:hover:not(:disabled):not(:focus) { border-color: var(--line-strong); }
+}
+
+.field input:focus, .field select:focus, .field textarea:focus,
+.gate-field input:focus, .profile-field input:focus, .profile-field textarea:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px var(--purple-wash);
+}
+
+.field input::placeholder, .field textarea::placeholder,
+.gate-field input::placeholder, .profile-field input::placeholder, .profile-field textarea::placeholder { color: var(--muted); opacity: 0.8; }
+
+.field input:disabled, .field select:disabled, .profile-field input:disabled { opacity: 0.5; cursor: not-allowed; }
+.field input[aria-invalid='true'], .gate-field input[aria-invalid='true'] { border-color: var(--rose); }
+
+.field select, .catalog-printing select {
+  padding-right: 36px;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2398a6bd' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 14px 14px;
+}
+
+.select-wrap { position: relative; }
+
+.search {
+  flex: 1;
+  height: 44px;
+  background: var(--input);
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  color: var(--muted);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+.search:focus-within { border-color: var(--purple); box-shadow: 0 0 0 3px var(--purple-wash); color: var(--text); }
+/* The input inside is bare: the wrapper draws the border. Long selector so it beats the general input rule */
+.search input:not([type='checkbox']):not([type='radio']) {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: var(--text);
+  font-size: 14px;
+}
+.search kbd {
+  background: var(--elevated);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 3px 6px;
+  color: var(--muted);
+  font: inherit;
+  font-size: 10px;
+}
+
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14px;
+  cursor: pointer;
+}
+input[type='checkbox'], input[type='radio'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex: none;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 5px;
+  background: var(--input);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+input[type='radio'] { border-radius: 50%; }
+input[type='checkbox']:checked, input[type='radio']:checked { background: var(--purple); border-color: var(--purple); }
+input[type='checkbox']:checked::after {
+  content: '';
+  width: 9px;
+  height: 5px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: translateY(-1px) rotate(-45deg);
+}
+input[type='radio']:checked::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #fff; }
+input[type='range'] { accent-color: var(--purple); }
+
+/* ---------- Pills and tags ---------- */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--muted) 45%, transparent);
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 5px 10px;
+  white-space: nowrap;
+}
+.pill .pill-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.pill-green { color: var(--green); border-color: color-mix(in srgb, var(--green) 45%, transparent); background: var(--green-bg); }
+.pill-amber { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); background: var(--amber-bg); }
+.pill-rose { color: var(--rose); border-color: color-mix(in srgb, var(--rose) 45%, transparent); background: color-mix(in srgb, var(--rose) 10%, transparent); }
+.pill-cyan { color: var(--cyan); border-color: color-mix(in srgb, var(--cyan) 45%, transparent); background: var(--cyan-bg); }
+.pill-purple { color: var(--accent); border-color: color-mix(in srgb, var(--purple) 55%, transparent); background: var(--purple-wash); }
+
+.tags { display: flex; gap: 10px; flex-wrap: wrap; }
+.tag {
+  min-height: 42px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  background: var(--inset);
+  color: var(--muted);
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color var(--dur) var(--ease), background-color var(--dur) var(--ease), color var(--dur) var(--ease), transform var(--dur-fast) var(--ease);
+}
+.tag:active { transform: scale(0.97); }
+@media (hover: hover) { .tag:hover:not(.is-on) { border-color: var(--line-strong); color: var(--text); } }
+.tag.is-on { color: var(--text); font-weight: 700; border-color: var(--purple); background: var(--purple-wash); }
+.tag.art.is-on { border-color: var(--cyan); background: var(--cyan-bg); }
+
+/* ---------- Segmented ranges ---------- */
+.ranges { display: flex; gap: 4px; padding: 3px; background: var(--inset); border: 1px solid var(--line); border-radius: 10px; }
+.range {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 7px;
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+.range.is-active { background: var(--purple); color: #fff; }
+
+/* ---------- On / off switch ---------- */
+.toggle {
+  width: 46px;
+  height: 26px;
+  border: 0;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--line-strong);
+  position: relative;
+  flex: none;
+  transition: background-color var(--dur) var(--ease);
+}
+.toggle i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: transform var(--dur) var(--ease);
+}
+.toggle.is-on { background: var(--purple); }
+.toggle.is-on i { transform: translateX(20px); }
+
+/* Touch screens: 16px text stops iOS from zooming in on focus, and every control gets a 44px target */
+@media (pointer: coarse) {
+  .field input, .field select, .field textarea, .gate-field input, .profile-field input, .profile-field textarea, .search input:not([type='checkbox']):not([type='radio']) { font-size: 16px; }
+  .btn, .icon-btn { min-height: 44px; }
+  .icon-btn { min-width: 44px; }
+  .btn-sm { min-height: 40px; }
+  .range { min-height: 40px; }
+  .search kbd { display: none; }
+}

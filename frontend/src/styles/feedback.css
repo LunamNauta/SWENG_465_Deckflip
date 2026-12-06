@@ -1,0 +1,177 @@
+/* Feedback: toasts, loading skeletons, empty states, inline notices, dialogs */
+
+/* ---------- Toasts ---------- */
+.toasts {
+  position: fixed;
+  right: calc(24px + var(--safe-right));
+  bottom: calc(24px + var(--safe-bottom));
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(380px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 8px 12px 14px;
+  background: var(--elevated);
+  border: 1px solid var(--line-strong);
+  border-left-width: 4px;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-3);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  animation: toast-in var(--dur-slow) var(--ease) both;
+}
+.toast p { flex: 1; min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
+.toast .icon { margin-top: 1px; }
+.toast-success { border-left-color: var(--green); }
+.toast-success > .icon { color: var(--green); }
+.toast-error { border-left-color: var(--rose); }
+.toast-error > .icon { color: var(--rose); }
+.toast-info { border-left-color: var(--cyan); }
+.toast-info > .icon { color: var(--cyan); }
+.toast.is-leaving { animation: toast-out 0.22s var(--ease) forwards; }
+.toast-close {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  flex: none;
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+@media (hover: hover) { .toast-close:hover { background: var(--raised); color: var(--text); } }
+@media (pointer: coarse) { .toast-close { width: 40px; height: 40px; } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { to { opacity: 0; transform: translateX(24px); } }
+
+@media (max-width: 899px) {
+  .toasts { left: calc(12px + var(--safe-left)); right: calc(12px + var(--safe-right)); width: auto; bottom: calc(var(--tabbar-h) + var(--safe-bottom) + 12px); }
+}
+
+/* ---------- Loading ---------- */
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(90deg, var(--skeleton-a) 25%, var(--skeleton-b) 50%, var(--skeleton-a) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.skeleton.is-round { border-radius: 999px; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.skeleton-rows { display: flex; flex-direction: column; }
+.skeleton-row { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-bottom: 1px solid var(--line); }
+.skeleton-row:last-child { border-bottom: 0; }
+.skeleton-lines { flex: 1; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+
+.spinner {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--purple);
+  animation: spin 0.7s linear infinite;
+  flex: none;
+}
+
+/* ---------- Empty states ---------- */
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  padding: 44px 24px;
+}
+.empty-mark {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: var(--purple-wash);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--purple) 35%, transparent);
+  margin-bottom: 4px;
+}
+.empty h2 { font-size: 17px; font-weight: 700; }
+.empty p { max-width: 42ch; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.empty-action { margin-top: 8px; }
+
+/* ---------- Inline notices ---------- */
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--elevated);
+  font-size: 13px;
+  line-height: 1.45;
+  animation: fade var(--dur-slow) var(--ease) both;
+}
+.notice > .icon { margin-top: 1px; }
+.notice-copy { flex: 1; min-width: 0; }
+.notice-copy strong { display: block; font-weight: 700; }
+.notice-copy p { color: var(--muted); overflow-wrap: anywhere; }
+.notice-copy strong + p { margin-top: 2px; }
+.notice-action { flex: none; align-self: center; }
+.notice-error { border-color: color-mix(in srgb, var(--rose) 55%, transparent); background: color-mix(in srgb, var(--rose) 9%, var(--card)); }
+.notice-error > .icon { color: var(--rose); }
+.notice-warning { border-color: color-mix(in srgb, var(--amber) 55%, transparent); background: var(--amber-bg); }
+.notice-warning > .icon { color: var(--amber); }
+.notice-success { border-color: color-mix(in srgb, var(--green) 55%, transparent); background: var(--green-bg); }
+.notice-success > .icon { color: var(--green); }
+.notice-info > .icon { color: var(--cyan); }
+@media (max-width: 560px) {
+  .notice { flex-wrap: wrap; }
+  .notice-action { width: 100%; padding-left: 30px; }
+}
+
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Dialogs ---------- */
+dialog {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+  border-radius: 20px;
+  padding: 0;
+  width: min(440px, calc(100% - 32px));
+  box-shadow: var(--shadow-3);
+}
+dialog[open] { animation: dialog-in var(--dur-slow) var(--ease); }
+dialog::backdrop { background: var(--overlay); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: fade var(--dur) var(--ease); }
+@keyframes dialog-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
+
+.dialog-body { padding: 26px 24px 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.dialog-body h2 { font-size: 19px; font-weight: 700; }
+.dialog-body p { color: var(--muted); font-size: 14px; line-height: 1.5; }
+.dialog-body .empty { align-self: stretch; padding: 12px 0 0; }
+.dialog-mark {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--purple-wash);
+  color: var(--accent);
+  margin-bottom: 6px;
+}
+.dialog-mark.is-danger { background: var(--rose-bg); color: var(--rose); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px 22px; }
+@media (max-width: 480px) {
+  .dialog-actions { flex-direction: column-reverse; }
+  .dialog-actions .btn { width: 100%; }
+}

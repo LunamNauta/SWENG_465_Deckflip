@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { formatMove, last7Days, percentChange, shortDate, TrendLine } from '../../components/TrendChart';
+import { Notice, Skeleton } from '../../components/Feedback';
+import { Icon } from '../../components/Icon';
+import { useUi } from '../../components/UiContext';
 import type { Game, InvCard, Inventory } from '../../types/inventories';
 import type { CardPriceTrend, MarketData } from '../../types/market';
 import { errorMessage } from '../../util/errorHelpers';
@@ -36,6 +39,7 @@ export function InventoryCard() {
   // The Inventory screen links here with the card's TCGplayer id (/inventory/:id), not a draft id
   const routeParams = useParams();
   const navigate = useNavigate();
+  const { setPage } = useUi();
   const id = Number(routeParams.cardId ?? routeParams.draftId);
 
   const [card, setCard] = useState<InvCard | null>(null);
@@ -121,6 +125,12 @@ export function InventoryCard() {
     };
   }, [id]);
 
+  // There is no PageHeader here, so the tab title and the phone's top bar are set by hand
+  useEffect(() => {
+    setPage('Card details');
+    document.title = `${card?.name || 'Card details'} · Deck Flip`;
+  }, [card?.name, setPage]);
+
   const cardPoints = useMemo(
     () => last7Days(trends?.card.points ?? []),
     [trends],
@@ -167,12 +177,30 @@ export function InventoryCard() {
     <>
       <div className="detail-nav">
         <button className="btn" type="button" onClick={() => navigate('/inventory')}>
-          ← Back to inventory
+          <Icon name="arrow-left" size={16} />Back to inventory
         </button>
       </div>
 
-      {loading && !card ? <p className="trend-empty">Loading card…</p> : null}
-      {error && !card ? <p className="trend-empty">{error}</p> : null}
+      {loading && !card ? (
+        <section className="card detail-hero" role="status" aria-label="Loading card">
+          <Skeleton width={200} height={280} />
+          <div className="detail-info">
+            <Skeleton width="50%" height={28} />
+            <Skeleton width="35%" height={13} />
+            <Skeleton width={160} height={40} />
+            <Skeleton width="100%" height={64} />
+          </div>
+        </section>
+      ) : null}
+      {error && !card ? (
+        <Notice
+          tone="error"
+          title="Could not open this card"
+          action={<button className="btn btn-sm" type="button" onClick={() => navigate('/inventory')}>Back to inventory</button>}
+        >
+          {error}
+        </Notice>
+      ) : null}
 
       {card ? (
         // The card, its price and the key numbers together, so the price is the first thing the user sees
@@ -205,15 +233,17 @@ export function InventoryCard() {
               {stats.map((stat) => (
                 <div className="detail-stat" key={stat.label}>
                   <span>{stat.label}</span>
-                  <strong>{stat.value === null ? (levelsLoading || loading ? '…' : '—') : money(stat.value)}</strong>
+                  {stat.value === null && (levelsLoading || loading) ? <Skeleton width={70} height={20} /> : <strong>{stat.value === null ? '—' : money(stat.value)}</strong>}
                   <small>{stat.note}</small>
                 </div>
               ))}
             </div>
-            {levelsError ? <p className="trend-empty">Couldn't load TCGplayer listing prices: {levelsError}</p> : null}
+            {levelsError ? <Notice tone="warning">Couldn't load TCGplayer listing prices: {levelsError}</Notice> : null}
 
             <div className="detail-actions">
-              <button className="btn btn-primary" type="button" onClick={priceThisCard}>Price this card</button>
+              <button className="btn btn-primary" type="button" onClick={priceThisCard}>
+                <Icon name="tag" size={16} />Price this card
+              </button>
             </div>
           </div>
         </section>
@@ -232,7 +262,7 @@ export function InventoryCard() {
               </div>
             </div>
             {error ? <p className="trend-empty">{error}</p> : null}
-            {loading && !error ? <p className="trend-empty">Loading price history…</p> : null}
+            {loading && !error ? <Skeleton width="100%" height={220} /> : null}
             {!error && !loading ? (
               <TrendLine
                 points={cardPoints.map((point) => ({ date: point.date, value: point.marketPrice }))}
@@ -243,7 +273,7 @@ export function InventoryCard() {
             {cardPoints.length > 0 ? (
               <div className="legend">
                 <span className="pill pill-cyan">
-                  <img src="/assets/dot-cyan.svg" alt="" width={6} height={6} />
+                  <span className="pill-dot" />
                   {shortDate(cardPoints[0]!.date)} – {shortDate(cardPoints[cardPoints.length - 1]!.date)}
                 </span>
               </div>

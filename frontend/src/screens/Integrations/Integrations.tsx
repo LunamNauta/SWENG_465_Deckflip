@@ -43,8 +43,8 @@ export function Integrations() {
       <div className="integrations">
         <EbayIntegration />
         <div className="card-grid integrations-soon">
-          {COMING_SOON.map((platform) => (
-            <article key={platform.name} className="card platform">
+          {COMING_SOON.map((platform, index) => (
+            <article key={platform.name} className="card platform" style={{ '--i': index } as React.CSSProperties}>
               <div className="platform-top">
                 <div className={platform.markClass}><img src={platform.logo} alt="" /></div>
                 <span className="pill">Coming soon</span>

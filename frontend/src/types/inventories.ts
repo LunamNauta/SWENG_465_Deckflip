@@ -3,16 +3,16 @@ export type Status = 'Draft' | 'Published' | 'Sold'
 
 // What each row will show
 export interface InvCard {
-  cardId: number;
-  cardName: string;
+  cardId: string;
+  name: string;
   setName: string;
-  cardNumber: string | null;
+  cardNumber: string;
   printing: string;
-  cardImage: string;
+  image: string;
   game: Game;
   grade: string;
   value: number;
-  cardStatus: Status;
+  status: Status;
   sites: string[];
 }
 

@@ -27,7 +27,7 @@ export class EbayApiError extends Error {
     this.oauthError = oauthError;
   }
 
-  // True if eBay listed this error id, e.g. 25802 when a ship-from address already exists
+  // True if eBay listed this error id, e.g. 25803 when something being created already exists
   has_error_id(errorId: number): boolean {
     return this.errors.some((item) => item.errorId === errorId);
   }
