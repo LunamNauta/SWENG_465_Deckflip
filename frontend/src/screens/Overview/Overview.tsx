@@ -5,6 +5,9 @@ import { PageHeader } from '../../components/PageHeader';
 import { EmptyState, Notice, Skeleton, SkeletonRows } from '../../components/Feedback';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/Icon';
+import { ShareStorefront } from '../../components/ShareStorefront';
+import { readSessionUser } from '../../auth/session';
+import { storefrontPath } from '../../util/storefronts';
 import { money } from '../../util/formatHelpers';
 import { apiRequest } from '../../api/apiHelper';
 import { errorMessage } from '../../util/errorHelpers';
@@ -54,6 +57,7 @@ function Kpi({ label, icon, tone, loading, value, note, index }: {
 
 export function Overview() {
   const navigate = useNavigate();
+  const account = readSessionUser(); // For the link to your own storefront
   const [cards, setCards] = useState<PublishedCard[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -108,6 +112,18 @@ export function Overview() {
         title="Overview"
         subtitle="The cards you have published and the marketplaces they are on."
       />
+      {account ? (
+        <section className="card share-strip">
+          <div>
+            <p className="kpi-label">Your storefront</p>
+            <p className="share-strip-copy">Anyone with the link can see the cards you've published, even without an account.</p>
+          </div>
+          <div className="share-strip-actions">
+            <button className="btn" type="button" onClick={() => navigate(storefrontPath(account.username))}>View storefront</button>
+            <ShareStorefront username={account.username} label="Share my storefront" />
+          </div>
+        </section>
+      ) : null}
       <div className="kpi-row">
         <Kpi
           index={0}

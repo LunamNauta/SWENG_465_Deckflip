@@ -1,6 +1,8 @@
 // Left-hand navigation for the logged-in pages: full width on desktop, a slim icon rail on tablets.
 // Phones use TopBar + TabBar instead (see layout.css)
+import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
+import { countWaitingOnYou, OFFERS_CHANGED } from '../api/offersApi';
 import { AvatarFace } from '../util/avatar';
 import { readSessionUser } from '../auth/session';
 import { Brand } from './Brand';
@@ -12,6 +14,30 @@ export function Sidebar() {
   const account = readSessionUser();
   const accountName = account?.username ?? 'Seller';
   const accountOpen = pathname === '/profile' || pathname === '/logout';
+  const [waitingOffers, setWaitingOffers] = useState(0);
+
+  // Offers waiting on the user: checked when the sidebar appears, after every offer change in the app, and once a minute
+  // so an answer from the other person shows up without a page change
+  useEffect(() => {
+    let cancelled = false;
+    const refresh = () => {
+      countWaitingOnYou()
+        .then((count) => {
+          if (!cancelled) setWaitingOffers(count);
+        })
+        .catch(() => {
+          // Leave the count as it was. The Offers page shows the real state
+        });
+    };
+    refresh();
+    window.addEventListener(OFFERS_CHANGED, refresh);
+    const timer = window.setInterval(refresh, 60_000);
+    return () => {
+      cancelled = true;
+      window.removeEventListener(OFFERS_CHANGED, refresh);
+      window.clearInterval(timer);
+    };
+  }, []);
 
   return (
     <aside className="sidebar">
@@ -29,6 +55,9 @@ export function Sidebar() {
             >
               <Icon name={item.icon} />
               <span>{item.label}</span>
+              {item.showsWaitingOffers && waitingOffers > 0 ? (
+                <strong className="nav-badge" title={`${waitingOffers} waiting on you`}>{waitingOffers}</strong>
+              ) : null}
             </NavLink>
           );
         })}

@@ -6,10 +6,14 @@ export interface NavItem {
   label: string;
   icon: IconName;
   also?: string[]; // Pages without their own item that highlight this one
+  showsWaitingOffers?: boolean; // Shows how many offers are waiting on the user
 }
 
 export const NAV: NavItem[] = [
   { path: '/search', label: 'Search', icon: 'search' },
+  // A public page, so it opens without the sidebar. Its header has a Back to dashboard button
+  { path: '/sellers', label: 'Sellers', icon: 'user' },
+  { path: '/offers', label: 'Offers', icon: 'tag', showsWaitingOffers: true },
   { path: '/overview', label: 'Overview', icon: 'home', also: ['/fulfillment'] },
   { path: '/integrations', label: 'Integrations', icon: 'plug' },
   { path: '/analytics', label: 'Analytics', icon: 'chart' },
@@ -27,7 +31,7 @@ function item(path: string): NavItem {
 // The phone tab bar shows three destinations and the centre "add card" button. The rest live in the More sheet
 export const TABS: NavItem[] = [item('/overview'), item('/inventory'), item('/search')];
 export const ADD_CARD: NavItem = item('/scanner');
-export const MORE: NavItem[] = [item('/collector'), item('/integrations'), item('/analytics')];
+export const MORE: NavItem[] = [item('/offers'), item('/sellers'), item('/collector'), item('/integrations'), item('/analytics')];
 
 export function isOn(item: NavItem, pathname: string): boolean {
   return (

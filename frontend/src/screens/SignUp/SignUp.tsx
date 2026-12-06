@@ -1,7 +1,7 @@
 // Sign up screen: validates the form, creates the account on the backend, then starts the session
 import { useState } from 'react';
 import type { FormEvent } from 'react';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { useAuth } from '../../auth/AuthContext';
 import type { AuthResponse } from '../../types/users';
@@ -10,6 +10,7 @@ import { Brand } from '../../components/Brand';
 import { Icon } from '../../components/Icon';
 import { Notice } from '../../components/Feedback';
 import { errorMessage } from '../../util/errorHelpers';
+import { returnPath } from '../../util/returnPath';
 
 const MAX_INPUT_LEN = 20;
 const MIN_PSWD_LEN = 8;
@@ -18,6 +19,9 @@ const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function SignUp() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // A page that sent the user to sign in first, carried over from the sign-in screen
+  const from = returnPath(location.state);
   const { login, isAuthenticated, loading: sessionLoading } = useAuth();
 
   const [username, setUsername] = useState('');
@@ -69,7 +73,7 @@ export function SignUp() {
 
       // Save the session so RequireAuth lets the user into the app
       login(data, staySignedIn);
-      navigate('/overview');
+      navigate(from ?? '/overview');
     }
     catch (err) {
       setServerError(errorMessage(err));
@@ -80,7 +84,7 @@ export function SignUp() {
   }
 
   if (sessionLoading) return null;
-  if (isAuthenticated) return <Navigate to="/overview" replace />;
+  if (isAuthenticated) return <Navigate to={from ?? '/overview'} replace />;
 
   return (
     <div className="gate gate-solo">
@@ -200,7 +204,7 @@ export function SignUp() {
           </form>
           <p className="gate-switch">
             <span>Already have an account?</span>
-            <button className="btn" type="button" aria-label="Sign In Button" onClick={() => navigate('/signin')}>Sign in</button>
+            <button className="btn" type="button" aria-label="Sign In Button" onClick={() => navigate('/signin', { state: location.state })}>Sign in</button>
           </p>
         </section>
       </main>

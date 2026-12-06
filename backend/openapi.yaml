@@ -35,6 +35,10 @@ tags:
     description: Lists of card ids a user owns. No screen uses these yet
   - name: Market
     description: TCGplayer and eBay prices, and price trends
+  - name: Storefronts
+    description: Public pages of each seller's published cards. No login
+  - name: Offers
+    description: Offers buyers make on storefront cards, and the counters that answer them
   - name: Analytics
     description: Totals for the Analytics screen
   - name: Stripe
@@ -1304,6 +1308,269 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/storefronts:
+    get:
+      operationId: listSellers
+      summary: Every seller with at least one published card
+      description: >
+        Public, so the Sellers page works without logging in. Sends only usernames, sign-up dates and totals of
+        published cards, never emails or drafts.
+      tags:
+        - Storefronts
+      security: []
+      responses:
+        '200':
+          description: Sellers, most published cards first, then by username. Empty when nobody has published anything.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SellerList'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/storefronts/{username}:
+    get:
+      operationId: getStorefront
+      summary: One seller and every card they've published
+      description: >
+        Public, so a storefront link works for someone who isn't logged in. The username must match exactly. It's never
+        matched against emails, unlike sign in, so this can't be used to find out whether an email has an account.
+      tags:
+        - Storefronts
+      security: []
+      parameters:
+        - name: username
+          in: path
+          required: true
+          schema:
+            type: string
+          example: test
+          description: The seller's username.
+      responses:
+        '200':
+          description: The seller and their published cards, newest first. cards is empty when they have nothing published.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Storefront'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No user has that username.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                error: No seller is named no-such-seller.
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/offers:
+    get:
+      operationId: listOffers
+      summary: The logged-in user's offers, grouped into negotiations
+      description: >
+        Each negotiation is one buyer and one seller going back and forth on one card, from the first offer to the newest,
+        newest activity first. Only usernames are sent, never emails.
+      tags:
+        - Offers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: box
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [received, sent]
+          description: received is offers on your cards (you're the seller). sent is offers you made on other sellers' cards.
+      responses:
+        '200':
+          description: The negotiations. Empty when there are none.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NegotiationList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      operationId: makeOffer
+      summary: Make an offer on a card from someone's storefront
+      description: >
+        The card must be published by that seller, and can't be your own. You can have one open offer per card. Once the
+        seller accepts an offer on a card, no new offers are taken on it. The card's name, image and asking price are copied
+        onto the offer.
+      tags:
+        - Offers
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferInput'
+      responses:
+        '201':
+          description: Offer made. Returns its negotiation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Negotiation'
+        '400':
+          description: Missing or invalid input, or the card is your own.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: No seller has that username, or they aren't selling that card right now.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          $ref: '#/components/responses/OfferConflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/offers/{id}/accept:
+    post:
+      operationId: acceptOffer
+      summary: Accept an offer made to you
+      description: >
+        Only the person who didn't make the offer can accept it, while it's pending. Accepting declines every other pending
+        offer on the same card.
+      tags:
+        - Offers
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OfferId'
+      responses:
+        '200':
+          description: Accepted. Returns the negotiation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Negotiation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OfferConflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/offers/{id}/decline:
+    post:
+      operationId: declineOffer
+      summary: Decline an offer made to you
+      description: Only the person who didn't make the offer can decline it, while it's pending. This ends the negotiation.
+      tags:
+        - Offers
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OfferId'
+      responses:
+        '200':
+          description: Declined. Returns the negotiation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Negotiation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OfferConflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/offers/{id}/counter:
+    post:
+      operationId: counterOffer
+      summary: Answer an offer made to you with a different amount
+      description: >
+        Only the person who didn't make the offer can counter it, while it's pending. The offer becomes countered, and the
+        counter is a new pending offer that the other person can accept, decline or counter.
+      tags:
+        - Offers
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OfferId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CounterInput'
+      responses:
+        '201':
+          description: Counter made. Returns the negotiation, whose id is now the counter's.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Negotiation'
+        '400':
+          description: Missing or invalid input, or the same amount as the offer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OfferConflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/offers/{id}/withdraw:
+    post:
+      operationId: withdrawOffer
+      summary: Take back an offer you made
+      description: Only the person who made the offer can withdraw it, while it's pending. This ends the negotiation.
+      tags:
+        - Offers
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/OfferId'
+      responses:
+        '200':
+          description: Withdrawn. Returns the negotiation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Negotiation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/OfferConflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
   /api/analytics/summary:
     get:
       operationId: getAnalyticsSummary
@@ -1532,6 +1799,15 @@ components:
       schema:
         $ref: '#/components/schemas/Game'
       description: Which game to search.
+    OfferId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        minimum: 1
+      example: 12
+      description: The newest offer in the negotiation (the negotiation's id).
 
   responses:
     BadRequest:
@@ -1556,6 +1832,14 @@ components:
             $ref: '#/components/schemas/Error'
     ServerError:
       description: Something went wrong on the server. The details are in the server log.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    OfferConflict:
+      description: >
+        The offer can't change that way right now. error says why, e.g. it was already answered, you made it so it's waiting
+        on the other person, or the seller already accepted an offer on this card.
       content:
         application/json:
           schema:
@@ -2118,6 +2402,271 @@ components:
               type: array
               items:
                 $ref: '#/components/schemas/PricePoint'
+
+    # Storefronts
+    SellerSummary:
+      type: object
+      required: [username, memberSince, cardCount, totalValue, marketplaces]
+      properties:
+        username:
+          type: string
+          example: test
+        memberSince:
+          type: string
+          format: date-time
+          description: When the seller signed up.
+          example: '2026-11-15T05:24:21.959Z'
+        cardCount:
+          type: integer
+          description: How many cards the seller has published.
+          example: 4
+        totalValue:
+          type: number
+          description: USD, the sum of the published cards' prices. A card with no price counts as 0.
+          example: 184.26
+        marketplaces:
+          type: array
+          description: Every site any of the seller's published cards is listed on, A to Z.
+          items:
+            type: string
+          example: [TCGplayer]
+    PreviewCard:
+      type: object
+      required: [tcgplayerId, cardName, cardImage, printing, price]
+      properties:
+        tcgplayerId:
+          type: integer
+          example: 642536
+        cardName:
+          type: string
+          example: Snivy
+        cardImage:
+          type: string
+          nullable: true
+          example: https://tcgplayer-cdn.tcgplayer.com/product/642536_400w.jpg
+        printing:
+          type: string
+          example: Holofoil
+        price:
+          type: number
+          nullable: true
+          description: USD. Null when the seller published the card without a price.
+          example: 18.58
+    SellerPreview:
+      description: A seller on the Sellers page, with a look at what they sell.
+      allOf:
+        - $ref: '#/components/schemas/SellerSummary'
+        - type: object
+          required: [previewCards]
+          properties:
+            previewCards:
+              type: array
+              description: The seller's newest published cards, at most 4.
+              items:
+                $ref: '#/components/schemas/PreviewCard'
+    SellerList:
+      type: object
+      required: [sellers]
+      properties:
+        sellers:
+          type: array
+          items:
+            $ref: '#/components/schemas/SellerPreview'
+    StorefrontCard:
+      type: object
+      required: [tcgplayerId, cardName, setName, cardNumber, printing, cardImage, game, condition, price, marketplaces, offerAccepted]
+      properties:
+        tcgplayerId:
+          type: integer
+          example: 642536
+        cardName:
+          type: string
+          example: Snivy
+        setName:
+          type: string
+          example: 'SV: Black Bolt'
+        cardNumber:
+          type: string
+          nullable: true
+          example: 087/086
+        printing:
+          type: string
+          description: TCGplayer's printing, such as Normal, Holofoil or Reverse Holofoil. Not the card's condition.
+          example: Holofoil
+        cardImage:
+          type: string
+          nullable: true
+          example: https://tcgplayer-cdn.tcgplayer.com/product/642536_400w.jpg
+        game:
+          $ref: '#/components/schemas/Game'
+        condition:
+          type: string
+          nullable: true
+          description: The condition of a raw card, such as Near Mint, or the grade of a graded one, such as PSA 10.
+          example: Near Mint
+        price:
+          type: number
+          nullable: true
+          description: USD. Null when the seller published the card without a price.
+          example: 18.58
+        marketplaces:
+          type: array
+          description: Where this card is listed, A to Z.
+          items:
+            type: string
+          example: [TCGplayer]
+        offerAccepted:
+          type: boolean
+          description: The seller accepted an offer on this card, so it takes no new offers.
+          example: false
+    Storefront:
+      description: The same summary as the Sellers page, plus every published card.
+      allOf:
+        - $ref: '#/components/schemas/SellerSummary'
+        - type: object
+          required: [cards]
+          properties:
+            cards:
+              type: array
+              description: Newest first. Empty when the seller has nothing published.
+              items:
+                $ref: '#/components/schemas/StorefrontCard'
+
+    # Offers
+    OfferInput:
+      type: object
+      required: [sellerUsername, tcgplayerId, printing, amount]
+      properties:
+        sellerUsername:
+          type: string
+          example: test
+        tcgplayerId:
+          type: integer
+          example: 642536
+        printing:
+          type: string
+          example: Holofoil
+        amount:
+          type: number
+          minimum: 0.01
+          maximum: 99999.99
+          description: USD, rounded to cents.
+          example: 40
+        note:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Optional message for the seller. Blank counts as none.
+          example: Can pick up Saturday
+    CounterInput:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          minimum: 0.01
+          maximum: 99999.99
+          description: USD, rounded to cents. Must differ from the offer being countered.
+          example: 48
+        note:
+          type: string
+          maxLength: 500
+          nullable: true
+          example: Meet me at 48?
+    OfferStatus:
+      type: string
+      enum: [pending, accepted, declined, countered, withdrawn]
+      example: pending
+    OfferStep:
+      type: object
+      required: [id, amount, note, madeBy, status, createdAt]
+      properties:
+        id:
+          type: integer
+          example: 12
+        amount:
+          type: number
+          example: 40
+        note:
+          type: string
+          nullable: true
+          example: Can pick up Saturday
+        madeBy:
+          type: string
+          enum: [buyer, seller]
+        status:
+          $ref: '#/components/schemas/OfferStatus'
+        createdAt:
+          type: string
+          format: date-time
+    Negotiation:
+      type: object
+      description: One buyer and one seller going back and forth on one card.
+      required: [id, status, you, seller, buyer, card, amount, yourTurn, canWithdraw, steps, updatedAt]
+      properties:
+        id:
+          type: integer
+          description: The newest offer's id. Accept, decline, counter and withdraw act on this one.
+          example: 14
+        status:
+          $ref: '#/components/schemas/OfferStatus'
+        you:
+          type: string
+          enum: [buyer, seller]
+          description: Which side the logged-in user is on.
+        seller:
+          type: string
+          example: test
+        buyer:
+          type: string
+          example: janedoe
+        card:
+          type: object
+          required: [tcgplayerId, printing, cardName, cardImage, askingPrice]
+          properties:
+            tcgplayerId:
+              type: integer
+              example: 642536
+            printing:
+              type: string
+              example: Holofoil
+            cardName:
+              type: string
+              example: Snivy
+            cardImage:
+              type: string
+              nullable: true
+            askingPrice:
+              type: number
+              nullable: true
+              description: USD, copied when the first offer was made. Null when the card had no price.
+              example: 50
+        amount:
+          type: number
+          description: The newest offer's amount.
+          example: 45
+        yourTurn:
+          type: boolean
+          description: The newest offer is pending and was made by the other person, so you can accept, decline or counter it.
+        canWithdraw:
+          type: boolean
+          description: The newest offer is pending and you made it.
+        steps:
+          type: array
+          description: Every offer in the negotiation, oldest first.
+          items:
+            $ref: '#/components/schemas/OfferStep'
+        updatedAt:
+          type: string
+          format: date-time
+    NegotiationList:
+      type: object
+      required: [offers]
+      properties:
+        offers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Negotiation'
 
     # Analytics
     AnalyticsSummary:

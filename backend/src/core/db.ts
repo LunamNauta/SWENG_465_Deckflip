@@ -200,6 +200,34 @@ export async function initDatabase(): Promise<void> {
     );
   `;
   const createEbayListingsIndexQuery = `CREATE INDEX IF NOT EXISTS ebay_listings_user_status ON ebay_listings (user_id, status);`;
+  // Offers on storefront cards. Same as db/init/05_offers.sql, which explains the columns. Keep the two in sync
+  const createOffersTableQuery = `
+    CREATE TABLE IF NOT EXISTS offers (
+      id           SERIAL PRIMARY KEY,
+      seller_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      buyer_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      tcgplayer_id INTEGER NOT NULL,
+      printing     TEXT NOT NULL,
+      card_name    TEXT NOT NULL,
+      card_image   TEXT,
+      asking_price NUMERIC(12, 2),
+      amount       NUMERIC(12, 2) NOT NULL CHECK (amount > 0),
+      note         TEXT,
+      made_by      TEXT NOT NULL CHECK (made_by IN ('buyer', 'seller')),
+      status       TEXT NOT NULL DEFAULT 'pending'
+                   CHECK (status IN ('pending', 'accepted', 'declined', 'countered', 'withdrawn')),
+      parent_id    INTEGER REFERENCES offers(id) ON DELETE CASCADE,
+      created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+      responded_at TIMESTAMPTZ,
+      CHECK (seller_id <> buyer_id)
+    );
+  `;
+  // One statement each: query() reads result.rows, which a multi-statement query doesn't have
+  const createOffersIndexQueries = [
+    'CREATE INDEX IF NOT EXISTS offers_seller ON offers (seller_id, created_at);',
+    'CREATE INDEX IF NOT EXISTS offers_buyer ON offers (buyer_id, created_at);',
+    `CREATE UNIQUE INDEX IF NOT EXISTS offers_one_pending ON offers (buyer_id, seller_id, tcgplayer_id, printing) WHERE status = 'pending';`,
+  ];
   try {
     await query(createUsersTableQuery);
     await query(createRefreshTokensTableQuery);
@@ -212,6 +240,8 @@ export async function initDatabase(): Promise<void> {
     await query(createEbayOauthStatesQuery);
     await query(createEbayListingsQuery);
     await query(createEbayListingsIndexQuery);
+    await query(createOffersTableQuery);
+    for (const indexQuery of createOffersIndexQueries) await query(indexQuery);
     log.info('Database tables verified/initialized successfully');
   }
   catch (err) {

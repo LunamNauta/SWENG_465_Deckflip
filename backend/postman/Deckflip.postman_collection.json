@@ -70,6 +70,18 @@
     {
       "key": "ebayListingId",
       "value": "999999"
+    },
+    {
+      "key": "sellerUsername",
+      "value": ""
+    },
+    {
+      "key": "sellerToken",
+      "value": ""
+    },
+    {
+      "key": "offerId",
+      "value": ""
     }
   ],
   "item": [
@@ -1695,6 +1707,624 @@
       ]
     },
     {
+      "name": "Storefronts",
+      "item": [
+        {
+          "name": "List Sellers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const sellers = pm.response.json().sellers;",
+                  "pm.test('Has sellers', () => pm.expect(sellers).to.be.an('array'));",
+                  "pm.test('No seller has an email', () => sellers.forEach((seller) => pm.expect(seller).to.not.have.property('email')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/storefronts",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "storefronts"
+              ]
+            },
+            "description": "Every seller with at least one published card, most cards first. No login."
+          }
+        },
+        {
+          "name": "Get Storefront",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Is that seller', () => pm.expect(body.username).to.eql(pm.collectionVariables.get('username')));",
+                  "pm.test('Has cards', () => pm.expect(body.cards).to.be.an('array'));",
+                  "pm.test('Never sends the email', () => pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('email')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/storefronts/{{username}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "storefronts",
+                "{{username}}"
+              ]
+            },
+            "description": "One seller's storefront. No login. Uses the user **Users > Sign Up** made, who has nothing published, so `cards` is empty. Change `username` to a seller with published cards to see some."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Offers",
+      "item": [
+        {
+          "name": "Seller: Sign Up",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// A second user to sell the card. The user from Users > Sign Up is the buyer",
+                  "pm.collectionVariables.set('sellerUsername', 'postman_seller_' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('sellerToken', pm.response.json().token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "noauth"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{sellerUsername}}\",\n  \"email\": \"{{sellerUsername}}@example.com\",\n  \"password\": \"{{password}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/users",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "users"
+              ]
+            },
+            "description": "Makes the seller for the requests below. Users > Sign Up must have run first: that user is the buyer."
+          }
+        },
+        {
+          "name": "Seller: Publish A Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sellerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardId\": {{tcgplayerId}},\n  \"cardName\": \"{{cardName}}\",\n  \"setName\": \"{{setName}}\",\n  \"cardNumber\": \"4/102\",\n  \"printing\": \"{{printing}}\",\n  \"cardImage\": \"\",\n  \"game\": \"{{game}}\",\n  \"grade\": \"Near Mint\",\n  \"price\": 50,\n  \"cardStatus\": \"published\",\n  \"sites\": [\n    \"TCGplayer\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/add",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "add"
+              ]
+            },
+            "description": "Puts a card on the seller's storefront for $50, so the buyer has something to make an offer on."
+          }
+        },
+        {
+          "name": "Buyer: Make An Offer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json(); if (body.id) pm.collectionVariables.set('offerId', body.id);",
+                  "pm.test('Is waiting on the seller', () => { pm.expect(body.status).to.eql('pending'); pm.expect(body.canWithdraw).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerUsername\": \"{{sellerUsername}}\",\n  \"tcgplayerId\": {{tcgplayerId}},\n  \"printing\": \"{{printing}}\",\n  \"amount\": 40,\n  \"note\": \"Can pick up Saturday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers"
+              ]
+            },
+            "description": "Offers $40 on the $50 card."
+          }
+        },
+        {
+          "name": "Buyer: Withdraw The Offer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is withdrawn', () => pm.expect(pm.response.json().status).to.eql('withdrawn'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/offers/{{offerId}}/withdraw",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers",
+                "{{offerId}}",
+                "withdraw"
+              ]
+            },
+            "description": "Takes the offer back."
+          }
+        },
+        {
+          "name": "Buyer: Offer Again",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json(); if (body.id) pm.collectionVariables.set('offerId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerUsername\": \"{{sellerUsername}}\",\n  \"tcgplayerId\": {{tcgplayerId}},\n  \"printing\": \"{{printing}}\",\n  \"amount\": 41\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers"
+              ]
+            },
+            "description": "A new offer, now that the old one is withdrawn."
+          }
+        },
+        {
+          "name": "Seller: Decline The Offer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is declined', () => pm.expect(pm.response.json().status).to.eql('declined'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sellerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offers/{{offerId}}/decline",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers",
+                "{{offerId}}",
+                "decline"
+              ]
+            },
+            "description": "The seller turns it down."
+          }
+        },
+        {
+          "name": "Buyer: Offer A Third Time",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json(); if (body.id) pm.collectionVariables.set('offerId', body.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"sellerUsername\": \"{{sellerUsername}}\",\n  \"tcgplayerId\": {{tcgplayerId}},\n  \"printing\": \"{{printing}}\",\n  \"amount\": 42\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offers",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers"
+              ]
+            },
+            "description": "Offers $42."
+          }
+        },
+        {
+          "name": "Seller: Counter The Offer",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json(); if (body.id) pm.collectionVariables.set('offerId', body.id);",
+                  "pm.test('Counter is waiting on the buyer', () => { pm.expect(body.amount).to.eql(48); pm.expect(body.steps).to.have.length(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sellerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 48,\n  \"note\": \"Meet me at 48?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offers/{{offerId}}/counter",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers",
+                "{{offerId}}",
+                "counter"
+              ]
+            },
+            "description": "Answers $42 with $48. offerId becomes the counter's id."
+          }
+        },
+        {
+          "name": "Buyer: Accept The Counter",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Is accepted at 48', () => { const body = pm.response.json(); pm.expect(body.status).to.eql('accepted'); pm.expect(body.amount).to.eql(48); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": {
+              "raw": "{{baseUrl}}/api/offers/{{offerId}}/accept",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers",
+                "{{offerId}}",
+                "accept"
+              ]
+            },
+            "description": "Agrees to $48."
+          }
+        },
+        {
+          "name": "Buyer: Sent Offers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has all three negotiations', () => pm.expect(pm.response.json().offers).to.have.length(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/offers?box=sent",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers"
+              ],
+              "query": [
+                {
+                  "key": "box",
+                  "value": "sent"
+                }
+              ]
+            },
+            "description": "Offers the buyer made, grouped into negotiations."
+          }
+        },
+        {
+          "name": "Seller: Received Offers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has all three negotiations', () => pm.expect(pm.response.json().offers).to.have.length(3));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sellerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/offers?box=received",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "offers"
+              ],
+              "query": [
+                {
+                  "key": "box",
+                  "value": "received"
+                }
+              ]
+            },
+            "description": "Offers on the seller's cards."
+          }
+        },
+        {
+          "name": "Seller: Remove The Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{sellerToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardId\": {{tcgplayerId}}\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/remove",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "remove"
+              ]
+            },
+            "description": "Cleans up, so the Postman seller doesn't stay on the public Sellers page."
+          }
+        }
+      ]
+    },
+    {
       "name": "Analytics",
       "item": [
         {
@@ -2236,6 +2866,39 @@
                 "99999999999"
               ]
             }
+          }
+        },
+        {
+          "name": "Unknown Seller",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/storefronts/no-such-seller",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "storefronts",
+                "no-such-seller"
+              ]
+            },
+            "description": "No user has this username, so there is no storefront. No login."
           }
         },
         {
