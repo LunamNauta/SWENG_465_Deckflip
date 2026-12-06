@@ -39,6 +39,10 @@ tags:
     description: Public pages of each seller's published cards. No login
   - name: Offers
     description: Offers buyers make on storefront cards, and the counters that answer them
+  - name: Payments
+    description: Sellers connect a Stripe account, and buyers pay accepted offers on Stripe's page
+  - name: Messages
+    description: The chat between a buyer and a seller about one sale (payment details, shipping address)
   - name: Analytics
     description: Totals for the Analytics screen
   - name: Stripe
@@ -1328,6 +1332,39 @@ paths:
         '500':
           $ref: '#/components/responses/ServerError'
 
+  /api/storefronts/search/cards:
+    get:
+      operationId: searchCardsForSale
+      summary: Published cards from every seller that match what was typed
+      description: >
+        Public, like the rest of the Sellers page. Every word typed has to appear somewhere in the card's name, set,
+        collector number, printing or grade, in any order, ignoring case. Cheapest first, cards with no price last, at most 60. Only cards
+        that are published appear, so drafts and sold cards never do. Sends usernames and card details, never emails.
+      tags:
+        - Storefronts
+      security: []
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 60
+          example: charizard obsidian
+          description: What to look for. Up to 6 words are used.
+      responses:
+        '200':
+          description: The matching cards. Empty when nothing matches.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CardSearchResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
   /api/storefronts/{username}:
     get:
       operationId: getStorefront
@@ -1568,6 +1605,221 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/OfferConflict'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/payments/account:
+    get:
+      operationId: getPaymentAccount
+      summary: "Can the logged-in user receive payments?"
+      description: "Asks Stripe again if the user started setting up but wasn't ready the last time, so this is what the Integrations screen calls after the user comes back from Stripe's form. available is false when the server has no Stripe keys."
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: "The state of the user's payment account."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentAccount'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/payments/account/onboarding:
+    post:
+      operationId: startPaymentSetup
+      summary: "Start or finish setting up the user's Stripe account"
+      description: "Creates the user's Stripe account the first time (one per user), then returns the address of Stripe's sign-up form, where they give their identity and bank details. The address works once and expires in minutes, so open it right away. Deckflip never sees the bank details."
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: "Where to send the user."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedirectUrl'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '503':
+          $ref: '#/components/responses/PaymentsUnavailable'
+        '502':
+          $ref: '#/components/responses/PaymentsStripeFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/payments/account/dashboard:
+    post:
+      operationId: openPaymentDashboard
+      summary: "Open the user's Stripe dashboard"
+      description: "Returns a one-time address of the user's Stripe dashboard, where they see payouts and change their bank account. 409 if they haven't started setting up."
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: "Where to send the user."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedirectUrl'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/PaymentsConflict'
+        '503':
+          $ref: '#/components/responses/PaymentsUnavailable'
+        '502':
+          $ref: '#/components/responses/PaymentsStripeFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/payments/checkout:
+    post:
+      operationId: payForOffer
+      summary: "Pay for an accepted offer"
+      description: "Buyer only. Returns the address of Stripe's payment page for the accepted offer. The price is the accepted offer's, read on the server. Card details are typed on Stripe's page and never sent here. The money goes to the seller's Stripe account, less PLATFORM_FEE_PERCENT (0 unless set). If a payment page is already open for the offer, the same one is returned. Stripe sends the buyer back to /offers?payment=success or ?payment=cancelled."
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentOfferInput'
+      responses:
+        '200':
+          description: "Where to send the buyer."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RedirectUrl'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/PaymentsConflict'
+        '503':
+          $ref: '#/components/responses/PaymentsUnavailable'
+        '502':
+          $ref: '#/components/responses/PaymentsStripeFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/payments/sync:
+    post:
+      operationId: syncPayment
+      summary: "Re-check a waiting payment with Stripe"
+      description: "Either side. The Offers screen calls this when the buyer comes back from Stripe's page, so the payment shows as paid without waiting for Stripe's webhook. Safe to call any time: it does nothing when no payment is waiting."
+      tags:
+        - Payments
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentOfferInput'
+      responses:
+        '200':
+          description: Checked.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [synced]
+                properties:
+                  synced:
+                    type: boolean
+                    example: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/PaymentsUnavailable'
+        '502':
+          $ref: '#/components/responses/PaymentsStripeFailed'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/messages:
+    get:
+      operationId: listMessages
+      summary: "A negotiation's chat"
+      description: "Only the buyer and the seller of the negotiation can read it, otherwise 404. Oldest message first. Reading it marks the other person's messages as read."
+      tags:
+        - Messages
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: offerId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 14
+          description: Any offer in the negotiation. The screen sends the negotiation's id.
+      responses:
+        '200':
+          description: "The messages."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/ServerError'
+    post:
+      operationId: sendMessage
+      summary: "Send a message in a negotiation's chat"
+      description: "Only the buyer and the seller of the negotiation can write in it, otherwise 404. kind address marks a shipping address, which the screen shows set apart. At most 1500 characters, and 20 messages per person every 5 minutes. Returns the whole chat."
+      tags:
+        - Messages
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MessageInput'
+      responses:
+        '201':
+          description: "Sent. Returns the chat."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageList'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyMessages'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -1832,6 +2084,30 @@ components:
             $ref: '#/components/schemas/Error'
     ServerError:
       description: Something went wrong on the server. The details are in the server log.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PaymentsUnavailable:
+      description: "Payments aren't set up on this server (no STRIPE_SECRET_KEY)."
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PaymentsConflict:
+      description: "Not possible right now. error says why, e.g. the offer isn't accepted yet, it's already paid, or the seller hasn't finished setting up payments."
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PaymentsStripeFailed:
+      description: "Stripe couldn't be reached or refused the request. Try again in a moment."
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    TooManyMessages:
+      description: "Too many messages too fast. Wait a few minutes."
       content:
         application/json:
           schema:
@@ -2519,6 +2795,27 @@ components:
           type: boolean
           description: The seller accepted an offer on this card, so it takes no new offers.
           example: false
+    CardSearchResult:
+      type: object
+      required: [query, cards]
+      properties:
+        query:
+          type: string
+          example: charizard obsidian
+          description: What was searched for, trimmed.
+        cards:
+          type: array
+          description: Cheapest first. At most 60.
+          items:
+            allOf:
+              - $ref: '#/components/schemas/StorefrontCard'
+              - type: object
+                required: [seller]
+                properties:
+                  seller:
+                    type: string
+                    example: test
+                    description: The username of the seller who has the card. Their storefront is at /u/{seller}.
     Storefront:
       description: The same summary as the Sellers page, plus every published card.
       allOf:
@@ -2602,12 +2899,16 @@ components:
     Negotiation:
       type: object
       description: One buyer and one seller going back and forth on one card.
-      required: [id, status, you, seller, buyer, card, amount, yourTurn, canWithdraw, steps, updatedAt]
+      required: [id, rootId, status, you, seller, buyer, card, amount, yourTurn, canWithdraw, steps, updatedAt, unreadMessages, sellerAcceptsPayments, payment, canPay]
       properties:
         id:
           type: integer
-          description: The newest offer's id. Accept, decline, counter and withdraw act on this one.
+          description: The newest offer's id. Accept, decline, counter and withdraw act on this one. Payments and messages take it too.
           example: 14
+        rootId:
+          type: integer
+          description: The first offer's id. It never changes while id does, so screens use it to tell negotiations apart.
+          example: 12
         status:
           $ref: '#/components/schemas/OfferStatus'
         you:
@@ -2659,6 +2960,29 @@ components:
         updatedAt:
           type: string
           format: date-time
+        unreadMessages:
+          type: integer
+          description: Messages in this negotiation's chat that the other person sent and you haven't read.
+          example: 0
+        sellerAcceptsPayments:
+          type: boolean
+          description: The seller connected a Stripe account and can be paid on Deckflip.
+        payment:
+          type: object
+          nullable: true
+          description: Null until the buyer opens Stripe's payment page. pending means the page is open and not paid yet.
+          required: [status, paidAt]
+          properties:
+            status:
+              type: string
+              enum: [pending, paid]
+            paidAt:
+              type: string
+              format: date-time
+              nullable: true
+        canPay:
+          type: boolean
+          description: You're the buyer, the offer is accepted and unpaid, and the seller can be paid on Deckflip.
     NegotiationList:
       type: object
       required: [offers]
@@ -2667,6 +2991,85 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Negotiation'
+
+    # Payments and messages
+    PaymentAccount:
+      type: object
+      required: [available, connected, ready, feePercent]
+      properties:
+        available:
+          type: boolean
+          description: The server has Stripe keys. When false, hide payment setup.
+        connected:
+          type: boolean
+          description: The user started setting up a Stripe account.
+        ready:
+          type: boolean
+          description: Stripe will accept money for the user, so buyers can pay them on Deckflip.
+        feePercent:
+          type: number
+          description: The share of each sale Deckflip keeps (PLATFORM_FEE_PERCENT). 0 unless the server sets it.
+          example: 0
+    RedirectUrl:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: A Stripe page to send the browser to. Works once and expires soon.
+    PaymentOfferInput:
+      type: object
+      required: [offerId]
+      properties:
+        offerId:
+          type: integer
+          minimum: 1
+          example: 14
+          description: The negotiation's id (its newest offer, which is the accepted one).
+    MessageInput:
+      type: object
+      required: [offerId, body]
+      properties:
+        offerId:
+          type: integer
+          minimum: 1
+          example: 14
+        kind:
+          type: string
+          enum: [text, address]
+          default: text
+        body:
+          type: string
+          maxLength: 1500
+          example: Hi! Here is where to send it.
+    Message:
+      type: object
+      required: [id, mine, sender, kind, body, createdAt]
+      properties:
+        id:
+          type: integer
+        mine:
+          type: boolean
+          description: The logged-in user sent it.
+        sender:
+          type: string
+          description: Username
+        kind:
+          type: string
+          enum: [text, address]
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    MessageList:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
 
     # Analytics
     AnalyticsSummary:

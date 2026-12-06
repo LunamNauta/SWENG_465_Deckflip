@@ -59,6 +59,12 @@ export const config = {
   get stripeWebhookSecret(): string {
     return process.env.STRIPE_WEBHOOK_SECRET?.trim() ?? '';
   },
+  // The cut Deckflip keeps from each sale paid through Connect, as a percent of the sale (0 to 30). Defaults to 0, so the
+  // seller gets the whole amount and Deckflip pays Stripe's processing fee out of its own balance. See api/payments/
+  get platformFeePercent(): number {
+    const percent = Number(process.env.PLATFORM_FEE_PERCENT);
+    return Number.isFinite(percent) && percent > 0 ? Math.min(percent, 30) : 0;
+  },
   // Where Stripe sends the user back after checkout, and where the eBay connect flow sends the user back
   get frontendOrigin(): string {
     return (process.env.FRONTEND_ORIGIN || 'http://localhost:3000').replace(/\/$/, '');

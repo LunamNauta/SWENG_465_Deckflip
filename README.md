@@ -159,6 +159,51 @@ All of it is built in `integrations/ebay/listing.ts`, which has no network calls
 
 The error on screen is eBay's own reason. Every step is safe to repeat, so after fixing the cause, press **Publish** again: it continues the half-made listing instead of making a second one. Integrations shows a listing that failed part way as **Not finished**, with the reason. `npm run logs -- --category ebay` shows each call to eBay.
 
+## Payments and messages
+
+Sellers can get paid inside Deckflip, and a buyer and seller can message each other about an accepted offer. Without the Stripe keys the server still runs: the Integrations screen says card payments aren't set up, and the two people use the chat to agree on another way to pay.
+
+### How a payment works
+
+It uses **Stripe Connect**, so Deckflip never touches card numbers or bank details.
+
+1. **Integrations**, then **Get paid in Deckflip**, then **Set up payments**. The seller fills in Stripe's own form (identity and bank account) and Stripe sends them back to Integrations. The panel asks Stripe whether the account is ready, since coming back from the form doesn't prove they finished it.
+2. A buyer makes an offer, and the seller accepts it (see **Offers**). If the seller's account is ready, the buyer gets a **Pay** button on that offer.
+3. **Pay** opens Stripe's payment page for the accepted amount. The price is read from the offer on the server, so the browser can't change it. The buyer pays there, and Stripe sends them back to **Offers**.
+4. The money lands on Deckflip's Stripe account and Stripe moves it to the seller's connected account straight away (a "destination charge"). Deckflip keeps `PLATFORM_FEE_PERCENT` of the sale, **0 unless you set it**. The seller's bank gets it on Stripe's usual payout schedule.
+5. A payment counts as paid when Stripe says so: the webhook records it, and the Offers screen also asks Stripe when the buyer comes back, so it shows **Paid** without waiting. Both are safe to repeat.
+
+Money from a sale is **not** linked to inventory yet: a paid card isn't marked sold, and an eBay listing of it isn't ended. The seller's card says so after payment. See `TODO.md`.
+
+### One-time setup (you, the developer)
+
+Use Stripe's **test mode** first: nothing is real, and no approval is needed.
+
+1. Make a Stripe account, and switch to a **sandbox** or test mode.
+2. In the Dashboard, turn on **Connect** and pick the platform option (a marketplace that pays sellers). Accept the platform terms. Sellers' accounts are Express accounts, so Stripe hosts their forms and dashboard.
+3. Put your **test secret key** (`sk_test_...`) in `backend/.env` as `STRIPE_SECRET_KEY`.
+4. Add a webhook endpoint at `https://<your public backend address>/api/stripe/webhook` with these events: `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`. Put its signing secret in `.env` as `STRIPE_WEBHOOK_SECRET`. While developing, the Stripe CLI can forward events: `stripe listen --forward-to localhost:5050/api/stripe/webhook`. It prints the secret to use.
+5. Restart the backend. The Integrations panel now says **Not connected**. Connect a test seller: Stripe's form accepts test data (it shows you what to type, and a test bank account number is offered).
+6. Pay an offer with the test card `4242 4242 4242 4242`, any future date and any CVC.
+
+Optional: `PLATFORM_FEE_PERCENT` (0 to 30) is the share of each sale Deckflip keeps. **With 0, Deckflip pays Stripe's card fee out of its own balance**, because the charge is made on Deckflip's account. Set a percentage that covers it before going live.
+
+Before going live: use live keys, finish Stripe's platform review (they check how the marketplace works and what it sells), and read their rules for marketplaces. Sellers are US-only for now (`SELLER_COUNTRY` in `integrations/stripe-connect.ts`).
+
+### What can go wrong
+
+- **The buyer closes Stripe's page without paying.** Nothing is charged. The offer shows **Continue to pay**, which opens the same page again, or a new one if Stripe's expired (after 24 hours).
+- **A bank payment that takes days.** Stripe says the session is done but unpaid. The offer stays waiting until the webhook says it was paid or failed.
+- **The same offer paid twice.** The database allows one paid payment per offer. If Stripe somehow takes a second one, the log says `DUPLICATE PAYMENT` and it has to be refunded by hand in the Stripe Dashboard.
+- **A seller's account gets restricted after connecting.** Checking out asks Stripe again, so the buyer sees "hasn't finished setting up payments" instead of a charge that can't be paid out.
+- Refunds and disputes are handled in the Stripe Dashboard. Deckflip doesn't show or record them yet.
+
+### Messages
+
+Each negotiation (the buyer, the seller and their back-and-forth on one card) has a chat on the Offers screen. A **Messages** button on each offer opens it. Messages are plain text, up to 1500 characters, and a person can send 20 every 5 minutes. **Share shipping address** sends a form's fields as one set-apart message, so the seller can copy it onto a package. The chat reloads every few seconds while it's open, and the Offers count in the sidebar includes unread messages. The Offers screen says not to share card numbers or passwords in it.
+
+Only the buyer and seller of a negotiation can read or write its chat. Anyone else gets a 404, the same as for an offer that doesn't exist. The code is in `api/messages/`, and the payment rules are in `api/payments/payments.service.ts`.
+
 ## Logs
 
 The backend logs what it does: which endpoints were called, which SQL queries and outside APIs each one used, and what the data looked like at each step. Logs go to two places:
@@ -277,6 +322,9 @@ api/                  every resource. Each folder has the same files: routes, co
                           price-history.ts: daily TCGplayer prices, fetched at most once a day per card
   analytics/            Analytics screen totals                        /api/analytics/*
   stripe/               checkout, invoices, payment webhook            /api/stripe/*
+  payments/             seller Stripe accounts, paying an accepted offer  /api/payments/*
+                          payments.service.ts: the payment rules
+  messages/             chat between a buyer and seller about a sale   /api/messages/*
   scanner/              identify a card from a photo                   /api/external/cardsight-identify-card
 
 core/                 support code every resource uses
@@ -301,6 +349,7 @@ integrations/         clients for other companies' APIs. Plain functions, no rou
     isolate-card.ts       crops and straightens the card in a photo before scanning
     ebay.ts               eBay prices
   stripe.ts             Stripe payments client
+  stripe-connect.ts     Stripe Connect: seller accounts, sign-up links, Checkout for a sale. The one place that knows Connect's API
   ebay/                 eBay's own APIs (not CardSight's eBay prices above)
     listing.ts            turns a draft into an eBay title, condition and payloads. Pure, no network
     oauth.ts              sign a seller in and refresh their tokens
@@ -342,7 +391,10 @@ To find something: **a URL** → `api/`. **Something every resource uses** → `
 | Saved eBay prices | `market_data_cache` table | `api/market/market.service.ts` | same, kept 1 day |
 | Daily TCGplayer prices | `card_price_days`, `card_price_fetches` tables | `api/market/price-history.ts` | Analytics and Inventory charts |
 | TCGplayer prices | TCGAPI.dev, live | — | `api/market/` |
-| Payments | Stripe, live | — | `api/stripe/` |
+| Seller payment accounts | `payment_accounts` table (Stripe account id only) | `api/payments/` | `api/payments/`, `api/offers/` |
+| Payments for accepted offers | `payments` table, and Stripe | `api/payments/`, the Stripe webhook | `api/offers/` (Paid, Pay button) |
+| Chat messages | `order_messages` table | `api/messages/` | `api/messages/`, `api/offers/` (unread counts) |
+| Pricing screen payments | Stripe, live | — | `api/stripe/` |
 | Live eBay listings | eBay's Inventory API, live | `api/ebay/` | eBay |
 | eBay prices, card scans | CardSight AI, live | — | `api/market/`, `api/scanner/` |
 | Session tokens | browser storage (`frontend/src/auth/session.ts`) | sign in | every API request |

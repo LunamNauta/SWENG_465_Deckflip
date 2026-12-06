@@ -19,6 +19,7 @@ export interface OfferStep {
 // A buyer and a seller going back and forth on one card, from the first offer to the newest
 export interface Negotiation {
   id: number;           // The newest offer's id: the one accept, decline, counter and withdraw act on
+  rootId: number;       // The first offer's id. Never changes, so it names the negotiation
   status: OfferStatus;  // The newest offer's status. Never 'countered'
   you: OfferSide;
   seller: string;       // Usernames
@@ -33,8 +34,12 @@ export interface Negotiation {
   amount: number;       // The newest offer's amount
   yourTurn: boolean;    // Waiting on you: accept, decline or counter
   canWithdraw: boolean; // You made the newest offer and it's still waiting
-  steps: OfferStep[];   // Oldest first. steps[0].id never changes, so it names the negotiation
+  steps: OfferStep[];   // Oldest first
   updatedAt: string;
+  unreadMessages: number;         // Chat messages from the other person that you haven't read
+  sellerAcceptsPayments: boolean; // The seller connected Stripe, so the buyer can pay on Deckflip
+  payment: { status: 'pending' | 'paid'; paidAt: string | null } | null; // pending: Stripe's page was opened, not paid yet
+  canPay: boolean;                // You're the buyer, it's accepted and unpaid, and the seller can be paid on Deckflip
 }
 
 // POST /api/offers

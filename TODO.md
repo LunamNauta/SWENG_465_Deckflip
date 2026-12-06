@@ -18,6 +18,19 @@
 - [ ] Add a way to edit a draft, not just add or delete one.
 - [ ] Run a Stripe test key through **Create Checkout** and **Send Invoice** in Postman. Their success responses have only been checked by reading the code.
 
+## Payments and messages
+
+Built: sellers connect Stripe (Connect, Express accounts), buyers pay accepted offers on Stripe's page, the webhook records it, and each negotiation has a chat. Not built:
+
+- [ ] **Paid doesn't change inventory.** A paid card isn't marked sold, and an eBay listing of it isn't ended. The seller has to do both, and the Offers card tells them to.
+- [ ] Refunds and disputes. They happen in the Stripe Dashboard and Deckflip doesn't hear about them. Handle `charge.refunded` and `charge.dispute.created` in the webhook, and show them on the offer.
+- [ ] Update a seller's readiness when Stripe says their account changed. It's only checked when they open Integrations or a buyer pays. Stripe sends these as "thin" account events to a separate webhook endpoint.
+- [ ] Sellers outside the US. Stripe can pay out across borders only in some setups (`SELLER_COUNTRY` in `stripe-connect.ts`).
+- [ ] Shipping: tracking numbers, a "shipped" step, and holding the money until delivery.
+- [ ] Email or push when a message arrives. They only show in the sidebar count and on the Offers screen.
+- [ ] Block or report a person in the chat. A declined buyer can still send messages on that offer.
+- [ ] Run the new Payments requests in Postman with a Stripe test key, and pay an offer all the way through. The Stripe calls were written from Stripe's docs and tested only against a fake Stripe, since the backend's packages couldn't be installed where it was built.
+
 ## Inventory
 
 - [ ] Decide what an inventory is. The `inventories` columns planned in commit `f850c18` (`card_id`, `card_name`, `game`, `price`, ...) were never connected to any code, and broke `db:reset`, so the table is back to `cards INTEGER[]`.
