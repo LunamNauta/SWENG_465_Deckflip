@@ -64,13 +64,18 @@ export async function create_onboarding_link(accountId: string): Promise<string>
 
 // A one-time link to the seller's Stripe Express dashboard, where they see payouts and update their bank account
 export async function create_dashboard_link(accountId: string): Promise<string> {
-  const link = await stripe_client().v2.core.accountLinks.create({
-    account: accountId,
-    use_case: {
-      type: 'account_dashboard',
-      account_dashboard: { refresh_url: `${config.frontendOrigin}/integrations?payments=refresh` },
+  // The account_dashboard link type was added in API version 2026-11-18.endive, newer than the version the rest of the
+  // app is pinned to, so this one request asks for it. Moving everything to that version also needs Node SDK 23.2.0+
+  const link = await stripe_client().v2.core.accountLinks.create(
+    {
+      account: accountId,
+      use_case: {
+        type: 'account_dashboard',
+        account_dashboard: { refresh_url: `${config.frontendOrigin}/integrations?payments=refresh` },
+      },
     },
-  });
+    { apiVersion: '2026-11-18.endive' },
+  );
   return link.url;
 }
 
