@@ -25,6 +25,7 @@ type CardFilter = 'all' | 'missing' | 'owned';
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 
 const isNoInventory = (message: string): boolean => message.toLowerCase().includes('no inventory yet');
+const isEmpty = (owned: number, total: number): boolean => owned === 0 && total > 0;
 const isComplete = (owned: number, total: number): boolean => total > 0 && owned >= total;
 const percent = (owned: number, total: number): number => (total > 0 ? Math.min(100, Math.round((owned / total) * 100)) : 0);
 
@@ -66,6 +67,7 @@ export function Collector() {
   const [priceStatus, setPriceStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [priceError, setPriceError] = useState<string | null>(null);
   const [priceAttempt, setPriceAttempt] = useState(0);
+  const [filterEmpty, setEmptyFilter] = useState(false);
 
   // What you already own
   useEffect(() => {
@@ -191,15 +193,19 @@ export function Collector() {
 
   const visibleSets = useMemo(() => {
     const needle = setQuery.trim().toLowerCase();
-    if (!needle) return sets;
-    return sets.filter((set) => set.setName.toLowerCase().includes(needle));
-  }, [sets, setQuery]);
+    return sets.filter((set) => {
+      if (filterEmpty && isEmpty(set.owned, set.total)) return false;
+      if (needle && !set.setName.toLowerCase().includes(needle)) return false;
+      return true;
+    });
+  }, [sets, setQuery, filterEmpty]);
 
   const openSet = sets.find((set) => set.setName === setName);
   const collected = cards.filter((card) => (ownedCounts.get(card.tcgplayerId) ?? 0) > 0).length;
   const missing = cards.length - collected;
   const ready = status === 'idle';
   const complete = ready && isComplete(collected, cards.length);
+  const empty = isEmpty(collected, cards.length);
   const shownCollected = ready ? collected : (openSet?.owned ?? 0);
   const shownTotal = ready ? cards.length : (openSet?.total ?? 0);
 
@@ -292,7 +298,18 @@ export function Collector() {
         title="Collector"
         subtitle="Choose a game, then a set. Each set shows how many of its cards you already have."
       />
+      
       <section className="card search-panel">
+
+        <div style={{alignContent: 'right'}}><button
+          className='btn btn-primary btn-sm'
+          type="button"
+          aria-label={`Show or hide empty sets`}
+          onClick={() => (filterEmpty ? setEmptyFilter(false) : setEmptyFilter(true))}
+          >
+          { filterEmpty ? <><Icon name="eye-off" size={14} />Show Empty Sets</> : <><Icon name="eye" size={14} />Hide Empty Sets</>}
+        </button></div>
+        
         <div className="game-picks" role="group" aria-label="Trading card game">
           {GAMES.map((option) => (
             <button
@@ -309,6 +326,7 @@ export function Collector() {
           ))}
         </div>
 
+
         {!setName ? (
           <>
             <label className="search">
@@ -321,6 +339,7 @@ export function Collector() {
                 onChange={(event) => setSetQuery(event.target.value)}
               />
             </label>
+            
 
             {setsStatus === 'loading' ? (
               <ul className="set-grid" role="status" aria-label="Loading sets">
