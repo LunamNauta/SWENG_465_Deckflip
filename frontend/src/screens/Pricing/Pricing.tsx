@@ -223,7 +223,10 @@ export function Pricing() {
                 </Notice>
               ) : null}
               <div className="recommend">
-                <span>Recommended list price</span>
+                <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+                <span>Recommended list price</span> 
+                {(recommended !== null && recommended < 2) ? (<span className="pill pill-rose" style={{ marginLeft: 'auto' }}> <Icon name="alert" size={12} />Not worth selling</span>) : null }
+              </div>
                 {loading ? <Skeleton width={140} height={36} /> : <strong>{recommended === null ? '—' : money(recommended)}</strong>}
                 <p>{recommendNote}</p>
                 {recommended !== null && Number(listPrice) !== recommended ? (
