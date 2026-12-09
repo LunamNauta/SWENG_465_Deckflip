@@ -8,13 +8,17 @@
  * Uses sharp for image decode/encode (it also applies EXIF orientation) and OpenCV.js (WASM) for the
  * geometry. Install with:  npm i sharp @techstark/opencv-js
  *
- * If no confident, unambiguous card outline is found, nothing is changed and the original image is
- * sent to CardSight. Photos containing several cards are also left untouched, because CardSight
- * identifies multiple cards per image on its own and cropping would throw the others away.
+ * Two entry points:
+ *   isolate_card_image  one card. If no confident, unambiguous outline is found, or the photo holds several cards,
+ *                       it returns null and the original image is sent as it is.
+ *   isolate_all_cards   every card in the photo, each straightened and cropped, in reading order (rows top to bottom,
+ *                       left to right). The Scanner uses this to scan a handful of cards at once (see identify.ts).
  * ---------------------------------------------------------------------------------------------- */
 
 import sharp from 'sharp';
 import { config } from '../../core/config.ts';
+import { pick_cards, point_in_quad, reading_order } from './scan-layout.ts';
+import type { Point, Quad, QuadCandidate } from './scan-layout.ts';
 
 // Set CARDSIGHT_ISOLATE_CARD=false in backend/.env to send images to CardSight untouched (handy for A/B comparisons).
 const ISOLATE_CARD_DEFAULT = config.cardsightIsolateCard;
@@ -26,14 +30,10 @@ type CV = any;
 type CVMat = any;
 type CVDeletable = { delete: () => void };
 
-type Point = { x: number; y: number };
-// Always ordered: top-left, top-right, bottom-right, bottom-left
-type Quad = [Point, Point, Point, Point];
-type QuadCandidate = { area: number; quad: Quad };
-
 const WORK_MAX_PX = 2000;               // Longest side of the image we warp from
 const DETECT_MAX_PX = 800;              // Longest side of the image we run detection on
-const MIN_CARD_AREA_RATIO = 0.05;       // Card must cover at least 5% of the frame
+const MIN_CARD_AREA_RATIO = 0.05;       // Card must cover at least 5% of the frame (a photo of one card)
+const MIN_MULTI_CARD_AREA_RATIO = 0.02; // ...and at least 2% when looking for many cards in one photo
 const MAX_CARD_AREA_RATIO = 0.95;       // ...and not be the whole frame (nothing to crop)
 const CARD_ASPECT_MIN = 0.55;           // short side / long side. Raw cards ~0.714, graded slabs ~0.6
 const CARD_ASPECT_MAX = 0.85;
@@ -49,6 +49,13 @@ const OUTPUT_JPEG_QUALITY = 92;
 // image median" (clamped so very bright photos still get usable thresholds). The sensitive passes
 // catch low-contrast edges such as a white card border on a white desk.
 const CANNY_PASSES: Array<[number, number] | null> = [null, [30, 90], [8, 24]];
+
+// How hard to close gaps in the edge map: [kernel size, iterations]. A strong close mends a card edge that has small
+// breaks, but it also welds cards that sit close together into one blob, so a photo of several cards also gets a light
+// close, where each card stays its own outline. Photos of one card use only the strong close.
+type Closing = [number, number];
+const STRONG_CLOSE: Closing = [5, 2];
+const LIGHT_CLOSE: Closing = [3, 1];
 
 let opencv_promise: Promise<{ cv: CV }> | null = null;
 
@@ -97,19 +104,6 @@ function quad_area(quad: Quad): number {
     sum += a.x * b.y - b.x * a.y;
   }
   return Math.abs(sum) / 2;
-}
-
-function point_in_quad(point: Point, quad: Quad): boolean {
-  let positive = 0;
-  let negative = 0;
-  for (let i = 0; i < 4; i++) {
-    const a = quad_point(quad, i);
-    const b = quad_point(quad, i + 1);
-    const cross = (b.x - a.x) * (point.y - a.y) - (b.y - a.y) * (point.x - a.x);
-    if (cross > 0) positive++;
-    if (cross < 0) negative++;
-  }
-  return positive === 0 || negative === 0;
 }
 
 /*
@@ -173,7 +167,7 @@ function median_of_bytes(data: Uint8Array): number {
  * convex, roughly 4-sided (rounded corners are fine), a plausible aspect ratio, and not the
  * frame border itself.
  */
-function find_quad_candidates(cv: CV, mask: CVMat, width: number, height: number): QuadCandidate[] {
+function find_quad_candidates(cv: CV, mask: CVMat, width: number, height: number, minAreaRatio: number): QuadCandidate[] {
   const imageArea = width * height;
   const found: QuadCandidate[] = [];
   const contours = new cv.MatVector();
@@ -188,13 +182,13 @@ function find_quad_candidates(cv: CV, mask: CVMat, width: number, height: number
       const approx = new cv.Mat();
 
       try {
-        if (cv.contourArea(contour) < MIN_CARD_AREA_RATIO * imageArea * 0.5) {
+        if (cv.contourArea(contour) < minAreaRatio * imageArea * 0.5) {
           continue;
         }
 
         cv.convexHull(contour, hull, false, true);
         const hullArea: number = cv.contourArea(hull);
-        if (hullArea < MIN_CARD_AREA_RATIO * imageArea || hullArea > MAX_CARD_AREA_RATIO * imageArea) {
+        if (hullArea < minAreaRatio * imageArea || hullArea > MAX_CARD_AREA_RATIO * imageArea) {
           continue;
         }
 
@@ -279,37 +273,55 @@ function find_quad_candidates(cv: CV, mask: CVMat, width: number, height: number
 }
 
 /*
+ * Every card-like outline in a blurred grayscale image, found at several edge sensitivities and merged. The same card
+ * usually turns up more than once (once per sensitivity, and its artwork box too), so callers sort the duplicates out.
+ * Coordinates are in the pixel space of the image passed in.
+ */
+function find_all_candidates(
+  cv: CV,
+  blurred: CVMat,
+  width: number,
+  height: number,
+  minAreaRatio: number,
+  closings: Closing[] = [STRONG_CLOSE],
+): QuadCandidate[] {
+  const median = median_of_bytes(blurred.data);
+  const candidates: QuadCandidate[] = [];
+  const anchor = new cv.Point(-1, -1);
+
+  for (const pass of CANNY_PASSES) {
+    const [low, high] = pass ?? [Math.min(0.66 * median, 60), Math.min(1.33 * median, 180)];
+    const edges = new cv.Mat();
+    try {
+      cv.Canny(blurred, edges, low, high);
+      for (const [size, iterations] of closings) {
+        const kernel = cv.Mat.ones(size, size, cv.CV_8U);
+        const closed = new cv.Mat();
+        try {
+          // Close small gaps so a card edge becomes one continuous outline
+          cv.morphologyEx(edges, closed, cv.MORPH_CLOSE, kernel, anchor, iterations);
+          candidates.push(...find_quad_candidates(cv, closed, width, height, minAreaRatio));
+        }
+        finally {
+          kernel.delete();
+          closed.delete();
+        }
+      }
+    }
+    finally {
+      edges.delete();
+    }
+  }
+  return candidates;
+}
+
+/*
  * Finds the single card outline in a blurred grayscale image, or returns null when there is no
  * confident answer (nothing card-shaped, or several separate cards in the frame).
  * Coordinates are in the pixel space of the image passed in.
  */
 function detect_card_quad(cv: CV, blurred: CVMat, width: number, height: number): Quad | null {
-  const median = median_of_bytes(blurred.data);
-  const candidates: QuadCandidate[] = [];
-  const kernel = cv.Mat.ones(5, 5, cv.CV_8U);
-  const anchor = new cv.Point(-1, -1);
-
-  try {
-    for (const pass of CANNY_PASSES) {
-      const [low, high] = pass ?? [Math.min(0.66 * median, 60), Math.min(1.33 * median, 180)];
-      const edges = new cv.Mat();
-      const closed = new cv.Mat();
-      try {
-        cv.Canny(blurred, edges, low, high);
-        // Close small gaps so a card edge becomes one continuous outline
-        cv.morphologyEx(edges, closed, cv.MORPH_CLOSE, kernel, anchor, 2);
-        candidates.push(...find_quad_candidates(cv, closed, width, height));
-      }
-      finally {
-        edges.delete();
-        closed.delete();
-      }
-    }
-  }
-  finally {
-    kernel.delete();
-  }
-
+  const candidates = find_all_candidates(cv, blurred, width, height, MIN_CARD_AREA_RATIO);
   if (candidates.length === 0) {
     return null;
   }
@@ -336,16 +348,23 @@ function detect_card_quad(cv: CV, blurred: CVMat, width: number, height: number)
   return best.quad;
 }
 
+// A photo decoded and ready for detection
+type Photo = {
+  cv: CV;
+  work: CVMat;        // The photo at working size, RGBA. Cards are warped out of this one
+  detectWidth: number;
+  detectHeight: number;
+  blurred: CVMat;     // A smaller grayscale copy, for finding outlines
+  scaleX: number;     // Detection coordinates times this give working coordinates
+  scaleY: number;
+};
+
 /*
- * Detects the card in a photo, straightens it with a perspective transform, and returns a JPEG
- * containing only the card.
- *
- * Note: OpenCV.js runs synchronously, so expect a short blocking burst per image.
- *
- * @param {Buffer} imageBuffer The binary buffer of the photo
- * @returns {Promise<Buffer | null>} Cropped JPEG, or null when no confident card outline was found
+ * Decodes the photo, makes the working and detection copies, and runs `use` on them. OpenCV.js Mats live in WASM
+ * memory, so every Mat made here is freed when `use` finishes, whether or not it threw. Warping each card out of the
+ * photo happens inside `use`, before that.
  */
-async function isolate_card_image(imageBuffer: Buffer): Promise<Buffer | null> {
+async function with_photo<T>(imageBuffer: Buffer, use: (photo: Photo) => Promise<T>): Promise<T> {
   // rotate() with no arguments applies the EXIF orientation, which phone photos rely on
   const { data, info } = await sharp(imageBuffer)
     .rotate()
@@ -387,26 +406,55 @@ async function isolate_card_image(imageBuffer: Buffer): Promise<Buffer | null> {
     const blurred = track(new cv.Mat());
     cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0, 0, cv.BORDER_DEFAULT);
 
-    const detected = detect_card_quad(cv, blurred, small.cols, small.rows);
-    if (!detected) {
-      return null;
+    return await use({
+      cv,
+      work,
+      detectWidth: small.cols,
+      detectHeight: small.rows,
+      blurred,
+      scaleX: info.width / small.cols,
+      scaleY: info.height / small.rows,
+    });
+  }
+  finally {
+    for (const obj of garbage.reverse()) {
+      try {
+        obj.delete();
+      }
+      catch {
+        // Already freed
+      }
     }
+  }
+}
 
-    // Back to full working resolution, with a hair of padding so the card edge is not clipped
-    const scaleX = info.width / small.cols;
-    const scaleY = info.height / small.rows;
-    const quad = expand_quad(
-      detected.map((p) => ({ x: p.x * scaleX, y: p.y * scaleY })) as Quad,
-      CROP_PADDING_RATIO,
-    );
+// An outline found on the detection copy, moved to the working copy's pixels, with a hair of padding so the card edge is not clipped
+function to_work_quad(detected: Quad, photo: Photo): Quad {
+  return expand_quad(
+    detected.map((p) => ({ x: p.x * photo.scaleX, y: p.y * photo.scaleY })) as Quad,
+    CROP_PADDING_RATIO,
+  );
+}
 
-    const [tl, tr, br, bl] = quad;
-    const outWidth = Math.round(Math.max(distance(tl, tr), distance(bl, br)));
-    const outHeight = Math.round(Math.max(distance(tl, bl), distance(tr, br)));
-    if (outWidth < MIN_OUTPUT_PX || outHeight < MIN_OUTPUT_PX) {
-      return null;
-    }
+/*
+ * Cuts one card out of the working copy with a perspective transform, so it comes out upright and flat.
+ * Returns null when the result would be too small to read.
+ */
+async function warp_quad(cv: CV, work: CVMat, quad: Quad): Promise<Buffer | null> {
+  const [tl, tr, br, bl] = quad;
+  const outWidth = Math.round(Math.max(distance(tl, tr), distance(bl, br)));
+  const outHeight = Math.round(Math.max(distance(tl, bl), distance(tr, br)));
+  if (outWidth < MIN_OUTPUT_PX || outHeight < MIN_OUTPUT_PX) {
+    return null;
+  }
 
+  const garbage: CVDeletable[] = [];
+  const track = <T extends CVDeletable>(obj: T): T => {
+    garbage.push(obj);
+    return obj;
+  };
+
+  try {
     const sourceCorners = track(
       cv.matFromArray(4, 1, cv.CV_32FC2, [tl.x, tl.y, tr.x, tr.y, br.x, br.y, bl.x, bl.y]),
     );
@@ -445,7 +493,58 @@ async function isolate_card_image(imageBuffer: Buffer): Promise<Buffer | null> {
   }
 }
 
+/*
+ * Detects the card in a photo, straightens it with a perspective transform, and returns a JPEG
+ * containing only the card.
+ *
+ * Note: OpenCV.js runs synchronously, so expect a short blocking burst per image.
+ *
+ * @param {Buffer} imageBuffer The binary buffer of the photo
+ * @returns {Promise<Buffer | null>} Cropped JPEG, or null when no confident card outline was found
+ */
+async function isolate_card_image(imageBuffer: Buffer): Promise<Buffer | null> {
+  return await with_photo(imageBuffer, async (photo) => {
+    const detected = detect_card_quad(photo.cv, photo.blurred, photo.detectWidth, photo.detectHeight);
+    if (!detected) {
+      return null;
+    }
+    return await warp_quad(photo.cv, photo.work, to_work_quad(detected, photo));
+  });
+}
+
+/*
+ * Finds every card in a photo and cuts each one out, straightened, in reading order (the top row left to right,
+ * then the next row). An empty list means no card-shaped outline was found.
+ * See pick_cards in scan-layout.ts for how duplicates, slabs and touching cards are sorted out.
+ *
+ * @param {Buffer} imageBuffer The binary buffer of the photo
+ * @returns {Promise<Buffer[]>} One JPEG per card
+ */
+async function isolate_all_cards(imageBuffer: Buffer): Promise<Buffer[]> {
+  return await with_photo(imageBuffer, async (photo) => {
+    const found = pick_cards(
+      find_all_candidates(
+        photo.cv,
+        photo.blurred,
+        photo.detectWidth,
+        photo.detectHeight,
+        MIN_MULTI_CARD_AREA_RATIO,
+        [STRONG_CLOSE, LIGHT_CLOSE],
+      ),
+    );
+    const crops: Buffer[] = [];
+    for (const card of reading_order(found)) {
+      const crop = await warp_quad(photo.cv, photo.work, to_work_quad(card.quad, photo));
+      if (crop) {
+        crops.push(crop);
+      }
+    }
+    return crops;
+  });
+}
+
 export {
   ISOLATE_CARD_DEFAULT,
+  isolate_all_cards,
   isolate_card_image
 }

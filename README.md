@@ -33,6 +33,7 @@ Make sure Docker is running (Docker Desktop open, or the `docker` service starte
    TCGAPI_DEV_KEY=your-key-here        # TCGplayer prices
    CARDSIGHT_AI_KEY=your-key-here      # card scanning and eBay prices
    ```
+   Scanning several cards at once has two optional settings, `CARDSIGHT_MULTI_MODE` and `CARDSIGHT_GRID_MAX`: see [Scanning several cards](#scanning-several-cards).
    `backend/.env` is gitignored — never commit it. Listing cards on eBay needs a few more values, which are optional: see [eBay](#ebay).
 
 4. **Start the database:**
@@ -86,12 +87,12 @@ The database container keeps running in the background until you stop it or shut
 ## Tests
 
 ```sh
-npm test                    # unit tests: no database, no network, no Stripe
+npm test                    # unit tests, backend and frontend: no database, no network, no Stripe
 npm run db:up               # once, for the next one
 npm run test:integration    # the real SQL, in its own deckflip_test database
 ```
 
-The unit tests cover sign-in and sessions, every offer rule, paying (including the Stripe webhook, with hand-signed requests), the chat, which routes need a login, the eBay and market maths, and the exact requests sent to Stripe. The integration tests build the tables from `backend/db/init/` and check the SQL, the unique rules that stop a double payment, and two requests racing.
+The unit tests cover sign-in and sessions, every offer rule, paying (including the Stripe webhook, with hand-signed requests), the chat, which routes need a login, the eBay and market maths, and the exact requests sent to Stripe. For scanning: which outlines count as cards, the grid sent to CardSight, how a photo of several cards turns into requests (and when it falls back to one per card), and the frontend's matching of a scanned card to the catalog (`frontend/test/`). The integration tests build the tables from `backend/db/init/` and check the SQL, the unique rules that stop a double payment, and two requests racing.
 
 The integration tests never touch your real database: they use `deckflip_test` (the name must end in `_test`) on the same server. How they work and how to add one: [backend/test/README.md](backend/test/README.md).
 
@@ -123,6 +124,16 @@ Some requests spend something, and say so in their name: TCGAPI allows 100 reque
 Update `backend/openapi.yaml` and the Postman collection in the same change, then run `npm run api:check`. It fails if a route is missing from either one, if they list a route that doesn't exist, or if they disagree with the code about needing a login. It compares routes, not request and response shapes, so check those by hand.
 
 All `/api` errors are JSON in the shape `{ "error": "..." }`, including unknown URLs and malformed bodies.
+
+## Scanning several cards
+
+The Scanner screen can read a photo of many cards at once (`POST /api/external/cardsight-identify-cards`). The backend finds each card in the photo, straightens it and puts the cards in reading order. Then:
+
+- **`CARDSIGHT_MULTI_MODE=grid`** (default). The cards are laid out on one grey sheet and sent to CardSight as one picture. CardSight finds multiple cards in a picture on its own, so this costs **1 request for up to `CARDSIGHT_GRID_MAX` cards** (default 9; more cards are split into even sheets). Each card's preview is matched to CardSight's answer **by position**, and only when CardSight found exactly as many cards as were put on the sheet. If the counts differ, no previews are shown for that sheet.
+- **`CARDSIGHT_MULTI_MODE=individual`**. One request per card. It costs more of the monthly 750, but each answer belongs to its card for certain.
+- If CardSight refuses a grid (HTTP 402, 403, 413 or 422, for example if a plan did not allow it), the backend sends the cards one by one by itself. A rate limit (429) or a bad key is reported instead, not retried.
+
+CardSight does not document the order it lists the cards of one picture in. Reading order is the likely one but is **not confirmed**. To check on a real photo: scan three clearly different cards laid out in a row, and see that each preview sits next to the right name. If they ever come out shuffled, set `CARDSIGHT_MULTI_MODE=individual`.
 
 ## eBay
 
@@ -339,7 +350,7 @@ api/                  every resource. Each folder has the same files: routes, co
   payments/             seller Stripe accounts, paying an accepted offer  /api/payments/*
                           payments.service.ts: the payment rules
   messages/             chat between a buyer and seller about a sale   /api/messages/*
-  scanner/              identify a card from a photo                   /api/external/cardsight-identify-card
+  scanner/              identify one card, or every card in a photo    /api/external/cardsight-identify-card(s)
 
 core/                 support code every resource uses
   config.ts             every backend/.env value, loaded once. Import config, never read process.env
@@ -359,8 +370,10 @@ integrations/         clients for other companies' APIs. Plain functions, no rou
   tcgcsv.ts             TCGplayer's full catalog     used only by scripts/import-cards.ts
   cardsight/            CardSight AI                 750 requests / month
     client.ts             shared request helper and API key
-    identify.ts           card scanning
-    isolate-card.ts       crops and straightens the card in a photo before scanning
+    identify.ts           card scanning: one card, or every card in a photo (grid or one by one)
+    isolate-card.ts       finds each card in a photo and straightens it (OpenCV.js)
+    scan-layout.ts        which outlines are cards, reading order, grid shape (pure, tested)
+    card-grid.ts          lays the cards out on one sheet for CardSight, and makes the small previews (sharp)
     ebay.ts               eBay prices
   stripe.ts             Stripe payments client
   stripe-connect.ts     Stripe Connect: seller accounts, sign-up links, Checkout for a sale. The one place that knows Connect's API

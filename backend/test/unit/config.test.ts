@@ -7,7 +7,7 @@ mock.module('dotenv', { defaultExport: { config: () => ({}) } });
 
 const ENV_KEYS = [
   'PLATFORM_FEE_PERCENT', 'FRONTEND_ORIGIN', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET', 'EBAY_ENVIRONMENT', 'EBAY_CLIENT_ID',
-  'EBAY_CLIENT_SECRET', 'EBAY_RU_NAME', 'EBAY_TOKEN_KEY', 'JWT_SECRET', 'LOG_LEVEL',
+  'EBAY_CLIENT_SECRET', 'EBAY_RU_NAME', 'EBAY_TOKEN_KEY', 'JWT_SECRET', 'LOG_LEVEL', 'CARDSIGHT_MULTI_MODE', 'CARDSIGHT_GRID_MAX',
 ];
 const saved = Object.fromEntries(ENV_KEYS.map((key) => [key, process.env[key]]));
 
@@ -121,5 +121,30 @@ describe('jwtSecret', () => {
     assert.throws(() => config.jwtSecret, /JWT_SECRET environment variable is not defined/);
     process.env.JWT_SECRET = 'set';
     assert.equal(config.jwtSecret, 'set');
+  });
+});
+
+describe('cardsightMultiMode and cardsightGridMax (scanning several cards)', () => {
+  it('sends a grid by default, and only the word "individual" (any case, with spaces) changes that', () => {
+    delete process.env.CARDSIGHT_MULTI_MODE;
+    assert.equal(config.cardsightMultiMode, 'grid');
+    for (const value of ['grid', '', 'nonsense', 'indiv']) {
+      process.env.CARDSIGHT_MULTI_MODE = value;
+      assert.equal(config.cardsightMultiMode, 'grid', value);
+    }
+    for (const value of ['individual', ' Individual ', 'INDIVIDUAL']) {
+      process.env.CARDSIGHT_MULTI_MODE = value;
+      assert.equal(config.cardsightMultiMode, 'individual', value);
+    }
+  });
+
+  it('puts at most 9 cards in a grid unless told otherwise, between 2 and 18', () => {
+    delete process.env.CARDSIGHT_GRID_MAX;
+    assert.equal(config.cardsightGridMax, 9);
+    const expected: Array<[string, number]> = [['6', 6], ['2', 2], ['18', 18], ['1', 2], ['0', 9], ['-3', 2], ['100', 18], ['4.9', 4], ['abc', 9], ['', 9]];
+    for (const [value, want] of expected) {
+      process.env.CARDSIGHT_GRID_MAX = value;
+      assert.equal(config.cardsightGridMax, want, value);
+    }
   });
 });

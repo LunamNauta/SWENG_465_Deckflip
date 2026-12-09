@@ -50,6 +50,15 @@ export const config = {
   cardsightAiKey: process.env.CARDSIGHT_AI_KEY ?? '', // Card scanning and eBay prices, 750 requests a month
   // Crop and straighten scanned cards before sending them to CardSight (integrations/cardsight/isolate-card.ts)
   cardsightIsolateCard: process.env.CARDSIGHT_ISOLATE_CARD !== 'false',
+  // Photos with several cards: 'grid' sends the cards as one picture per batch (fewest requests), 'individual' sends each card
+  // on its own (one request per card, but every result is certain to belong to its card). A bad value means 'grid'
+  get cardsightMultiMode(): 'grid' | 'individual' {
+    return process.env.CARDSIGHT_MULTI_MODE?.trim().toLowerCase() === 'individual' ? 'individual' : 'grid';
+  },
+  // Most cards in one grid picture. Larger photos are split into balanced batches. 2 to 18, default 9
+  get cardsightGridMax(): number {
+    return Math.min(18, Math.max(2, Math.trunc(Number(process.env.CARDSIGHT_GRID_MAX)) || 9));
+  },
 
   // Stripe payments (integrations/stripe.ts, api/stripe/). Getters, read on every use like the code they replaced,
   // so checkout reports "not set" instead of the server refusing to start

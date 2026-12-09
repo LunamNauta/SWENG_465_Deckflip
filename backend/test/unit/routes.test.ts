@@ -7,7 +7,15 @@ import { mock_src, quiet_app } from '../helpers/mocks.ts';
 
 await quiet_app();
 // The scanner pulls in sharp, a native image library, through its card-isolating step. Registering routes does not need it
-mock_src('integrations/cardsight/isolate-card.ts', { ISOLATE_CARD_DEFAULT: true, isolate_card_image: async () => { throw new Error('not used'); } });
+mock_src('integrations/cardsight/isolate-card.ts', {
+  ISOLATE_CARD_DEFAULT: true,
+  isolate_card_image: async () => { throw new Error('not used'); },
+  isolate_all_cards: async () => { throw new Error('not used'); },
+});
+mock_src('integrations/cardsight/card-grid.ts', {
+  build_grid: async () => { throw new Error('not used'); },
+  thumbnail_of: async () => { throw new Error('not used'); },
+});
 
 type Handler = (...args: unknown[]) => unknown;
 interface Route { method: string; path: string; handlers: Handler[] }
@@ -87,5 +95,14 @@ describe('route protection', () => {
     const money = routes.filter((route) => route.path.startsWith('/api/payments') || route.path.startsWith('/api/stripe'));
     assert.ok(money.length >= 7);
     for (const route of money) assert.equal(route.handlers[0], requireAuth, key(route));
+  });
+
+  it('has both scanner routes, behind sign-in, each reading a raw JPEG', () => {
+    for (const path of ['/api/external/cardsight-identify-card', '/api/external/cardsight-identify-cards']) {
+      const route = routes.find((r) => r.method === 'POST' && r.path === path);
+      assert.ok(route, `${path} is not registered`);
+      assert.equal(route.handlers[0], requireAuth, path);
+      assert.equal(route.handlers.length, 3, `${path}: requireAuth, the raw body parser, the handler`);
+    }
   });
 });

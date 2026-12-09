@@ -1,10 +1,14 @@
 // Identifies trading cards in a photo with CardSight AI's computer vision. Used by the Scanner screen
-// through POST /api/external/cardsight-identify-card (src/api/scanner/).
+// through POST /api/external/cardsight-identify-card (one card) and /cardsight-identify-cards (one or several)
+// (src/api/scanner/).
 // Before upload, isolate-card.ts crops and straightens the card so CardSight sees just the card.
 // The response's card.id is CardSight's id for the card, which the Scanner passes along so eBay pricing can skip a search
 
-import { cardsight_post_image } from './client.ts';
-import { ISOLATE_CARD_DEFAULT, isolate_card_image } from './isolate-card.ts';
+import { build_grid, thumbnail_of } from './card-grid.ts';
+import { CardsightError, cardsight_post_image } from './client.ts';
+import { ISOLATE_CARD_DEFAULT, isolate_all_cards, isolate_card_image } from './isolate-card.ts';
+import { batch_sizes } from './scan-layout.ts';
+import { config } from '../../core/config.ts';
 import { logger } from '../../core/logger.ts';
 
 const log = logger('cardsight');
@@ -84,7 +88,7 @@ type CardSightAI_Card = {
 };
 
 // One card found in the image: the matched card, match confidence, and grading if slabbed
-type CardSightAI_Detection = {
+export type CardSightAI_Detection = {
   confidence: string;
   card: CardSightAI_Card;
   grading?: CardSightAI_Grading;
@@ -187,4 +191,208 @@ export async function cardsight_identify_card(
 
   const path = segment ? `/identify/card/${encodeURIComponent(segment)}` : '/identify/card';
   return await cardsight_post_image<CardSightAI_IdentifyResponse>(path, imageToSend);
+}
+
+// ---- Several cards in one photo ----
+
+// How the cards of a photo were sent. 'single' means one request carried one card, or the whole untouched photo
+export type ScanMode = 'single' | 'grid' | 'individual';
+
+// One card the scan found. thumbnail is the straightened crop as a data URL, when it is known to belong to this card
+export type ScannedDetection = CardSightAI_Detection & {
+  identified: boolean; // false: a card was cut out of the photo but CardSight did not recognise it
+  thumbnail?: string;
+};
+
+export type CardsightScanResponse = {
+  success: boolean;
+  mode: ScanMode;
+  photoCards: number;     // Cards isolated from the photo (0 when isolation found none)
+  requestsUsed: number;   // CardSight requests this scan cost
+  detections: ScannedDetection[];
+  detectedCount: number;
+  identifiedCount: number;
+  failedCount: number;    // Individual requests that failed while others worked
+  fellBack: boolean;      // A grid request was refused and the cards were sent one by one
+};
+
+// HTTP codes that mean "this plan or request shape is not accepted", so one-by-one is worth a try. 429 and 401 are not here:
+// asking again 9 times would only repeat them
+const GRID_REFUSED = new Set([402, 403, 413, 422]);
+
+// Individual requests in flight at once. CardSight allows about 4 a second, and each takes about a second
+const INDIVIDUAL_CONCURRENCY = 3;
+
+function segment_path(segment?: string): string {
+  return segment ? `/identify/card/${encodeURIComponent(segment)}` : '/identify/card';
+}
+
+function unidentified(thumbnail?: string): ScannedDetection {
+  return { confidence: 'None', card: {}, identified: false, ...(thumbnail ? { thumbnail } : {}) };
+}
+
+// Runs fn over items with a few at a time, keeping the results in the items' order
+async function map_limited<T, R>(items: T[], limit: number, fn: (item: T, index: number) => Promise<R>): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let next = 0;
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await fn(items[index] as T, index);
+    }
+  });
+  await Promise.all(workers);
+  return results;
+}
+
+async function safe_thumbnail(tile: Buffer): Promise<string | undefined> {
+  try {
+    return await thumbnail_of(tile);
+  }
+  catch (error) {
+    log.warn('Could not make a thumbnail', error);
+    return undefined;
+  }
+}
+
+/*
+ * One request per card. Each crop holds exactly one card, so each answer is certain to belong to its crop.
+ * A request that fails (but not all of them) leaves that card unidentified so the person can fill it in by hand.
+ */
+async function identify_individually(tiles: Buffer[], segment?: string): Promise<{ detections: ScannedDetection[]; failed: number }> {
+  const outcomes = await map_limited(tiles, INDIVIDUAL_CONCURRENCY, async (tile) => {
+    const thumbnail = await safe_thumbnail(tile);
+    try {
+      const response = await cardsight_post_image<CardSightAI_IdentifyResponse>(segment_path(segment), tile);
+      const best = response.detections?.[0];
+      const detection: ScannedDetection = best
+        ? { ...best, identified: Boolean(best.card?.id || best.card?.name), ...(thumbnail ? { thumbnail } : {}) }
+        : unidentified(thumbnail);
+      return { detection, error: null as unknown };
+    }
+    catch (error) {
+      log.warn('Identifying one card failed', error);
+      return { detection: unidentified(thumbnail), error };
+    }
+  });
+
+  const failed = outcomes.filter((o) => o.error !== null);
+  // Everything failed: that is a real outage or a bad key, not a few unlucky cards
+  if (failed.length === outcomes.length) throw failed[0]?.error;
+  return { detections: outcomes.map((o) => o.detection), failed: failed.length };
+}
+
+/*
+ * One request per batch of cards, as a single picture of the cards in a grid. CardSight returns every card it finds
+ * in the picture. When it finds as many as were put in, the cards are taken to be in the order they were laid out
+ * (reading order) and each gets its crop as a thumbnail. Any other count means the pairing cannot be trusted, so no
+ * thumbnails are shown for that batch.
+ */
+async function identify_in_grids(tiles: Buffer[], segment?: string): Promise<{ detections: ScannedDetection[]; requests: number }> {
+  const detections: ScannedDetection[] = [];
+  let requests = 0;
+  let from = 0;
+
+  for (const size of batch_sizes(tiles.length, config.cardsightGridMax)) {
+    const batch = tiles.slice(from, from + size);
+    from += size;
+    const image = size === 1 ? (batch[0] as Buffer) : (await build_grid(batch)).image;
+    const response = await cardsight_post_image<CardSightAI_IdentifyResponse>(segment_path(segment), image);
+    requests++;
+
+    const found = response.detections ?? [];
+    const paired = found.length === batch.length;
+    if (!paired) log.warn(`Grid of ${batch.length} cards came back with ${found.length} detections, skipping thumbnails`);
+    const thumbnails = paired ? await Promise.all(batch.map(safe_thumbnail)) : [];
+
+    found.forEach((detection, i) => {
+      const thumbnail = thumbnails[i];
+      detections.push({
+        ...detection,
+        identified: Boolean(detection.card?.id || detection.card?.name),
+        ...(thumbnail ? { thumbnail } : {}),
+      });
+    });
+  }
+  return { detections, requests };
+}
+
+/*
+ * Identifies every card in a photo of one or several cards.
+ *
+ * 1. isolate_all_cards finds each card, straightens it and returns the crops in reading order.
+ * 2. Two or more crops: they are laid out in a grid and sent as one picture per batch (CARDSIGHT_GRID_MAX cards each),
+ *    or sent one by one when CARDSIGHT_MULTI_MODE=individual, or when CardSight refuses the grid (402, 403, 413, 422).
+ * 3. One crop is sent alone. No crops (or isolation failed or is off): the original photo goes as it is, and CardSight
+ *    finds whatever cards it can.
+ *
+ * @param {Buffer} imageBuffer The JPEG photo
+ * @param {string} [segment] Optional segment (e.g. 'pokemon')
+ * @param {boolean} [isolateCards] Defaults to CARDSIGHT_ISOLATE_CARD
+ * @throws {CardsightError} When CardSight cannot be used at all (bad key, rate limit, outage)
+ */
+export async function cardsight_scan_cards(
+  imageBuffer: Buffer,
+  segment?: string,
+  isolateCards: boolean = ISOLATE_CARD_DEFAULT,
+): Promise<CardsightScanResponse> {
+  let tiles: Buffer[] = [];
+  if (isolateCards) {
+    try {
+      tiles = await isolate_all_cards(imageBuffer);
+    }
+    catch (error) {
+      log.warn('Card isolation failed, sending the original image', error);
+    }
+  }
+
+  const result = (
+    mode: ScanMode,
+    detections: ScannedDetection[],
+    requestsUsed: number,
+    extra: { failedCount?: number; fellBack?: boolean } = {},
+  ): CardsightScanResponse => ({
+    success: true,
+    mode,
+    photoCards: tiles.length,
+    requestsUsed,
+    detections,
+    detectedCount: detections.length,
+    identifiedCount: detections.filter((d) => d.identified).length,
+    failedCount: extra.failedCount ?? 0,
+    fellBack: extra.fellBack ?? false,
+  });
+
+  // Nothing or one card isolated: one request, same as before
+  if (tiles.length < 2) {
+    const image = tiles[0] ?? imageBuffer;
+    const response = await cardsight_post_image<CardSightAI_IdentifyResponse>(segment_path(segment), image);
+    const thumbnail = tiles.length === 1 ? await safe_thumbnail(image) : undefined;
+    const found = response.detections ?? [];
+    const detections = found.map((d, i): ScannedDetection => ({
+      ...d,
+      identified: Boolean(d.card?.id || d.card?.name),
+      // A lone crop holds one card, so its thumbnail belongs to the first detection
+      ...(thumbnail && i === 0 ? { thumbnail } : {}),
+    }));
+    return result('single', detections, 1);
+  }
+
+  if (config.cardsightMultiMode === 'individual') {
+    const { detections, failed } = await identify_individually(tiles, segment);
+    return result('individual', detections, tiles.length, { failedCount: failed });
+  }
+
+  try {
+    const { detections, requests } = await identify_in_grids(tiles, segment);
+    return result('grid', detections, requests);
+  }
+  catch (error) {
+    if (error instanceof CardsightError && error.status !== null && GRID_REFUSED.has(error.status)) {
+      log.warn(`CardSight refused the grid (HTTP ${error.status}), sending the cards one by one`);
+      const { detections, failed } = await identify_individually(tiles, segment);
+      return result('individual', detections, tiles.length, { failedCount: failed, fellBack: true });
+    }
+    throw error;
+  }
 }

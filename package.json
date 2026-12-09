@@ -12,7 +12,7 @@
     "dev:frontend": "npm run dev -w frontend",
     "build": "npm run build -w frontend",
     "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w backend",
+    "test": "npm test -w backend && npm test -w frontend",
     "test:integration": "npm run test:integration -w backend",
     "start": "npm run build && NODE_ENV=production node backend/src/server.ts",
     "cards:import": "npm run cards:import -w backend --",

@@ -1,12 +1,14 @@
-// Scanner screen: camera capture, image upload, or manual entry. A successful scan leads to Editor
+// Scanner screen: camera capture, image upload, or manual entry. A photo can hold one card or several: every card found
+// goes to the Editor, which lists them for confirming. A successful scan leads to Editor
 import { useEffect, useState, useRef } from 'react';
 import type { ChangeEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { apiRequest } from '../../api/apiHelper';
+import { ApiError, apiRequest } from '../../api/apiHelper';
 import { PageHeader } from '../../components/PageHeader';
 import { useUi } from '../../components/UiContext';
 import { Icon } from '../../components/Icon';
-import type { IdentifyResponse, ScannedCard } from '../../types/scanner';
+import type { ScanResponse, ScannedCard } from '../../types/scanner';
+import { readScans } from '../../util/scanEntries';
 
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
@@ -42,32 +44,13 @@ function imageFileToJpeg(file: File): Promise<Blob> {
   });
 }
 
-// CardSight's attributes start with the game, e.g. 'pokemon-holo-rare' or 'mtg-rare'
-function gameOf(attributes: string[] = []): ScannedCard['game'] {
-  if (attributes.some((attribute) => attribute.startsWith('pokemon-'))) return 'Pokemon';
-  if (attributes.some((attribute) => attribute.startsWith('mtg-'))) return 'Magic';
-  return null;
-}
-
-// The best match from the identify response, or null if CardSight didn't recognize a card
-function readScan(data: IdentifyResponse): ScannedCard | null {
-  const card = data.detections?.[0]?.card;
-  if (!card?.id || !card.name) return null;
-  return {
-    cardsightId: card.id,
-    game: gameOf(card.attributes),
-    cardName: card.name,
-    setName: card.releaseName ?? '',
-    cardNumber: card.number ?? '',
-  };
-}
-
 export function Scanner() {
   const navigate = useNavigate();
   const { toast } = useUi();
 
   const [captured, setCaptured] = useState(false);
-  const [scan, setScan] = useState<ScannedCard | null>(null); // Sent to Editor so Pricing can use CardSight's id
+  const [scans, setScans] = useState<ScannedCard[]>([]); // Every card found. Sent to Editor, so Pricing can use CardSight's ids
+  const [foundCount, setFoundCount] = useState(0);
   const [cameraReady, setCameraReady] = useState(false);
   const [cameraProblem, setCameraProblem] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -154,11 +137,11 @@ export function Scanner() {
     if (!captured) return;
 
     const timer = window.setTimeout(() => {
-      navigate('/editor', { state: { scan } });
+      navigate('/editor', { state: { scans } });
     }, 700);
 
     return () => window.clearTimeout(timer);
-  }, [captured, scan, navigate]);
+  }, [captured, scans, navigate]);
 
   async function identifyImage(blob: Blob): Promise<boolean> {
     if (blob.size > MAX_IMAGE_BYTES) {
@@ -169,28 +152,32 @@ export function Scanner() {
     setScanning(true);
     try {
       // The endpoint expects the raw JPEG bytes as the request body.
-      const data = await apiRequest<IdentifyResponse>(
-        '/api/external/cardsight-identify-card',
+      const data = await apiRequest<ScanResponse>(
+        '/api/external/cardsight-identify-cards',
         'POST',
         { 'Content-Type': 'image/jpeg' },
         blob,
       );
-      const found = data.detectedCount ?? data.detections?.length ?? (data.success === false ? 0 : 1);
-      if (found < 1) {
+      const cards = readScans(data);
+      if (cards.length < 1) {
         toast('No card was found in that image.');
         return false;
       }
 
-      // Send CardSight's match to the Editor. If it didn't recognize the card, the Editor starts empty
-      const scanned = readScan(data);
-      if (!scanned) toast('Could not recognize the card. Enter it in the Editor.');
-      setScan(scanned);
+      // Send every card to the Editor. A card CardSight did not recognise still goes, with its photo, to be filled in by hand
+      const recognised = cards.filter((card) => card.cardsightId !== null).length;
+      if (recognised === 0) toast(cards.length === 1 ? 'Could not recognize the card. Enter it in the Editor.' : 'Could not recognize any of the cards. Enter them in the Editor.');
+      else if (recognised < cards.length) toast(`Recognized ${recognised} of ${cards.length} cards. Fill in the rest in the Editor.`);
+      setScans(cards);
+      setFoundCount(cards.length);
 
       setCaptured(true);
       return true;
     } catch (error) {
       console.error('Error identifying card image:', error);
-      toast('Failed to identify the scanned card.');
+      toast(error instanceof ApiError && error.status === 429
+        ? 'The card recognition service is busy. Try again in a moment.'
+        : 'Failed to identify the scanned cards.');
       return false;
     } finally {
       setScanning(false);
@@ -278,7 +265,7 @@ export function Scanner() {
     <>
       <PageHeader
         title="Card scanner & upload"
-        subtitle="Capture a card to identify its set, printing, condition, and current market value."
+        subtitle="Capture one card or a whole spread of them to identify each one's set, printing, condition, and current market value."
       />
 
       <div className="workspace">
@@ -308,7 +295,7 @@ export function Scanner() {
             ) : null}
             {scanning || captured ? (
               <div className="camera-overlay" role="status">
-                {scanning ? <><span className="scan-line" aria-hidden="true" /><span className="spinner" aria-hidden="true" />Identifying your card…</> : <><Icon name="check-circle" size={26} />Card found. Opening the editor…</>}
+                {scanning ? <><span className="scan-line" aria-hidden="true" /><span className="spinner" aria-hidden="true" />Finding and identifying your cards…</> : <><Icon name="check-circle" size={26} />{foundCount === 1 ? 'Card found.' : `${foundCount} cards found.`} Opening the editor…</>}
               </div>
             ) : null}
             <video
@@ -336,7 +323,7 @@ export function Scanner() {
 
           <div className="capture-foot">
             <span>
-              Align all four corners · Avoid glare · Hold steady
+              Show every card in full · Avoid glare · Hold steady
             </span>
 
             <button
@@ -358,8 +345,8 @@ export function Scanner() {
             <div className="step">
               <div className="step-num">1</div>
               <div>
-                <strong>Frame the card</strong>
-                <span>Place one card inside the guide.</span>
+                <strong>Frame your cards</strong>
+                <span>One card, or several laid flat in a row or grid with a little space between them.</span>
               </div>
             </div>
 
@@ -367,7 +354,7 @@ export function Scanner() {
               <div className="step-num">2</div>
               <div>
                 <strong>Capture it</strong>
-                <span>We read the artwork to find the match.</span>
+                <span>We find each card in the photo and read its artwork to find the match.</span>
               </div>
             </div>
 
@@ -375,7 +362,7 @@ export function Scanner() {
               <div className="step-num">3</div>
               <div>
                 <strong>Review details</strong>
-                <span>Confirm set, grade, and price.</span>
+                <span>Open each card to confirm set, grade, and price.</span>
               </div>
             </div>
           </section>

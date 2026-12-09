@@ -76,7 +76,7 @@ The SQL in `backend/db/init/` only runs on a fresh volume, and `db:reset` wipes 
 - [ ] Map a Postgres deadlock (`40P01`) to a 409 in `offers.service.ts`: two sellers' accepts racing for one card can stop one request with a 500. The data stays correct.
 - [ ] `GET /api/users` lists every user's email to any signed-in user. Decide whether it should exist.
 - [ ] `core/db.ts` creates `users` with `VARCHAR(50)` and `VARCHAR(100)`, but `db/init/01_schema.sql` uses `TEXT`. A Docker-made database accepts longer names than one made by `initDatabase()` alone.
-- [ ] Tests not written: the frontend (no test setup yet), the eBay OAuth and listing calls that talk to eBay, the TCGAPI and CardSight clients, card search SQL, and the scanner's image steps.
+- [ ] Tests not written: the frontend (no test setup yet), the eBay OAuth and listing calls that talk to eBay, the TCGAPI and CardSight clients, card search SQL, and the OpenCV.js step of the scanner (`isolate-card.ts`; finding the cards on a real photo). The scanner's layout, grid and request logic are tested.
 
 ## Loading indicators
 

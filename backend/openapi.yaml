@@ -2018,6 +2018,76 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /api/external/cardsight-identify-cards:
+    post:
+      operationId: identifyCards
+      summary: Identify every card in a photo of one or several cards
+      description: >
+        *Uses API quota:* 1 CardSight request when the photo holds one card or the cards fit in one grid (up to
+        `CARDSIGHT_GRID_MAX`, default 9); one more for each further grid; or one per card when `CARDSIGHT_MULTI_MODE=individual`
+        or CardSight refuses a grid (see `fellBack`). The body is the raw JPEG, not JSON or form data, with the header
+        `Content-Type: image/jpeg`. The limit is 10 MB.
+
+
+        Each card is found in the photo, straightened and put in reading order (top row left to right, then the next row).
+        Two or more cards are laid out on one sheet and sent to CardSight together. Every detection carries a `thumbnail`
+        (the straightened crop) when it is known to belong to that card. When CardSight finds a different number of cards
+        than were put on the sheet, the match between crops and cards cannot be trusted and no thumbnails are returned for
+        that sheet. A card that was cut out but not recognised comes back with `identified: false`, so it can be filled in
+        by hand. Each identified card's `card.id` can be passed to GET /api/market/data as cardsight_id.
+      tags:
+        - Scanner
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: segment
+          in: query
+          schema:
+            type: string
+            enum: [baseball, football, basketball, hockey, mma, soccer, pokemon, mtg, onepiece]
+          example: pokemon
+          description: Only look in this kind of card. Without it, CardSight auto-detects.
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The cards found. detections is empty if none were.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScanResponse'
+        '400':
+          description: The body is empty, or isn't sent as image/jpeg.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: The image is over 10 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: CardSight is rate limiting (about 4 requests a second). Try again in a moment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: CardSight failed (bad API key, API down).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
   /api/docs/openapi.json:
     get:
       operationId: getOpenApi
@@ -3162,7 +3232,7 @@ components:
     # Scanner
     IdentifyResponse:
       type: object
-      description: CardSight AI's response, passed through unchanged.
+      description: CardSight AI's response, passed through unchanged. (POST /api/external/cardsight-identify-cards returns ScanResponse instead.)
       required: [success, requestId]
       properties:
         success:
@@ -3235,6 +3305,62 @@ components:
           description: Milliseconds CardSight took
         error:
           type: string
+
+    ScanResponse:
+      type: object
+      description: >
+        What POST /api/external/cardsight-identify-cards returns: the cards found in a photo, in reading order, with a
+        small picture of each.
+      required: [success, mode, photoCards, requestsUsed, detections, detectedCount, identifiedCount, failedCount, fellBack]
+      properties:
+        success:
+          type: boolean
+        mode:
+          type: string
+          enum: [single, grid, individual]
+          description: >
+            single: one request carried one card (or the whole untouched photo). grid: the cards were laid out on one sheet.
+            individual: one request per card.
+        photoCards:
+          type: integer
+          description: How many cards were cut out of the photo. 0 when none was found and the photo was sent as it was.
+        requestsUsed:
+          type: integer
+          description: CardSight requests this scan cost
+        detections:
+          type: array
+          items:
+            type: object
+            required: [confidence, card, identified]
+            properties:
+              identified:
+                type: boolean
+                description: false when a card was cut out of the photo but CardSight did not recognise it
+              thumbnail:
+                type: string
+                description: The straightened crop of this card as a `data:image/jpeg;base64,...` address. Absent when it is not known which crop belongs to this card.
+              confidence:
+                type: string
+                example: High
+                description: '"None" when identified is false'
+              card:
+                type: object
+                description: The card CardSight matched. Empty when identified is false. Same fields as in IdentifyResponse
+                additionalProperties: true
+              grading:
+                type: object
+                description: Only present when the card is in a graded slab. Same fields as in IdentifyResponse
+                additionalProperties: true
+        detectedCount:
+          type: integer
+        identifiedCount:
+          type: integer
+        failedCount:
+          type: integer
+          description: In individual mode, requests that failed while others worked. Those cards come back with identified false.
+        fellBack:
+          type: boolean
+          description: A grid request was refused (HTTP 402, 403, 413 or 422), so the cards were sent one by one instead
 
     EbayError:
       type: object

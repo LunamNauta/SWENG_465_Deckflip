@@ -364,12 +364,50 @@
 
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .stack { display: flex; flex-direction: column; gap: 16px; }
-.art-frame { height: 400px; background: var(--inset); border-radius: var(--r-md); overflow: hidden; display: grid; place-items: center; }
+.art-frame { position: relative; height: 400px; background: var(--inset); border-radius: var(--r-md); overflow: hidden; display: grid; place-items: center; }
 .art-frame img.is-card { width: 100%; height: 100%; object-fit: contain; animation: fade var(--dur-slow) var(--ease); }
 .art-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
 .spec { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; }
 .spec span { color: var(--muted); flex: none; }
 .spec strong { text-align: right; overflow-wrap: anywhere; }
+
+/* ---------- Editor: the card form and preview, and the list of scanned cards (screens/Editor/) ---------- */
+.card-form { display: flex; flex-direction: column; gap: 20px; }
+.form-section {
+  display: flex; flex-direction: column; gap: 16px; padding: 18px;
+  border: 1px solid var(--line); border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--inset) 50%, transparent);
+}
+.form-section-head h3 { font-size: 15px; font-weight: 700; }
+.form-section-head .hint { margin-top: 4px; }
+
+.card-preview { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.card-preview.is-compact .art-frame { height: 280px; }
+/* The scanned photo, kept as an inset on the catalog image so the match can be checked by eye */
+.scan-chip {
+  position: absolute; right: 10px; bottom: 10px; width: 66px; margin: 0; overflow: hidden;
+  border: 2px solid var(--card); border-radius: 8px; background: var(--card); box-shadow: var(--shadow-2);
+}
+.scan-chip img { display: block; width: 100%; height: auto; }
+.scan-chip figcaption { padding: 3px 0; color: var(--muted); font-size: 10px; font-weight: 700; text-align: center; }
+
+.entry-list-wrap { display: flex; flex-direction: column; gap: 16px; }
+.entry-summary { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.entry-summary strong { font-size: 15px; margin-right: 4px; }
+.entry-list { display: flex; flex-direction: column; gap: 12px; }
+.entry-list > .entry {
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); box-shadow: var(--shadow-1);
+}
+.entry-list > .entry.is-open { border-color: var(--line-strong); }
+.entry-thumb {
+  display: grid; place-items: center; flex: none; width: 40px; height: 56px; border-radius: 6px;
+  background: var(--inset); object-fit: cover; color: var(--muted); font-size: 14px; font-weight: 700;
+}
+.entry-body { display: grid; grid-template-columns: minmax(200px, 260px) minmax(0, 1fr); gap: 22px; align-items: start; padding-top: 6px; }
+.entry-fields { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.entry-foot { display: flex; justify-content: flex-end; }
+.entry-actions { padding-top: 4px; }
+.entry-actions .group { align-items: center; }
 
 .form-actions { margin-top: auto; display: flex; justify-content: space-between; gap: 12px; align-items: center; flex-wrap: wrap; }
 .form-actions .group { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -661,6 +699,8 @@ dialog.photo-adjust { padding: 24px; width: min(440px, calc(100% - 8px)); }
   .gate-market h1 { font-size: 36px; }
   .gate-market { text-align: left; }
   .art-frame { height: 360px; }
+  .entry-body { grid-template-columns: minmax(0, 1fr); }
+  .card-preview.is-compact .art-frame { height: 320px; }
 }
 
 @media (max-width: 899px) {
@@ -691,7 +731,8 @@ dialog.photo-adjust { padding: 24px; width: min(440px, calc(100% - 8px)); }
   .camera-guide { inset: 8% 12%; }
   .capture { padding: 16px; }
   .row-2 { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .art-frame { height: 300px; }
+  .art-frame, .card-preview.is-compact .art-frame { height: 300px; }
+  .form-section { padding: 14px; }
   .gate-bar { padding-inline: calc(16px + var(--safe-left)) calc(16px + var(--safe-right)); }
   .gate-ticker-empty { padding-inline: 16px; }
   .gate-main { padding-inline: calc(16px + var(--safe-left)) calc(16px + var(--safe-right)); padding-top: 20px; }

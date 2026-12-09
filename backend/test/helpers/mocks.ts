@@ -30,6 +30,8 @@ export function test_config(overrides: Record<string, unknown> = {}): Record<str
     tcgapiDevKey: '',
     cardsightAiKey: '',
     cardsightIsolateCard: true,
+    cardsightMultiMode: 'grid',
+    cardsightGridMax: 9,
     stripeSecretKey: 'sk_test_unit',
     stripeWebhookSecret: 'whsec_unit_test_secret',
     platformFeePercent: 0,
