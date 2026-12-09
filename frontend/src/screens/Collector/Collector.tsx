@@ -67,7 +67,8 @@ export function Collector() {
   const [priceStatus, setPriceStatus] = useState<'idle' | 'loading' | 'error'>('idle');
   const [priceError, setPriceError] = useState<string | null>(null);
   const [priceAttempt, setPriceAttempt] = useState(0);
-  const [filterEmpty, setEmptyFilter] = useState(false);
+  // On by default: the list opens on the sets the user has cards from. "Show Empty Sets" brings back the rest
+  const [filterEmpty, setEmptyFilter] = useState(true);
 
   // What you already own
   useEffect(() => {
@@ -363,14 +364,29 @@ export function Collector() {
               </Notice>
             ) : null}
 
+            {/* With empty sets hidden, a user who owns no cards from this game sees nothing. Say so, instead of "no sets" */}
             {setsStatus === 'idle' && visibleSets.length === 0 ? (
-              <EmptyState
-                icon="layers"
-                title={setQuery.trim() ? 'No sets match' : 'No sets yet'}
-                action={setQuery.trim() ? <button className="btn" type="button" onClick={() => setSetQuery('')}>Clear search</button> : undefined}
-              >
-                {setQuery.trim() ? 'Try a different name.' : 'There are no sets for this game to show.'}
-              </EmptyState>
+              setQuery.trim() ? (
+                <EmptyState
+                  icon="layers"
+                  title="No sets match"
+                  action={<button className="btn" type="button" onClick={() => setSetQuery('')}>Clear search</button>}
+                >
+                  Try a different name.
+                </EmptyState>
+              ) : filterEmpty && sets.length > 0 ? (
+                <EmptyState
+                  icon="layers"
+                  title="No sets with your cards yet"
+                  action={<button className="btn" type="button" onClick={() => setEmptyFilter(false)}>Show all sets</button>}
+                >
+                  Sets you own cards from show here. Show all sets to start collecting one.
+                </EmptyState>
+              ) : (
+                <EmptyState icon="layers" title="No sets yet">
+                  There are no sets for this game to show.
+                </EmptyState>
+              )
             ) : null}
 
             {setsStatus === 'idle' && visibleSets.length > 0 ? (

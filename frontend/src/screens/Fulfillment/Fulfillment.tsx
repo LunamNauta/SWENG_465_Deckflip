@@ -9,8 +9,8 @@ export function Fulfillment() {
   return (
     <>
       <PageHeader
-        title="Fulfillment & Shipping"
-        subtitle="Generate physical packaging labels and trigger instant worldwide inventory auto-delisting."
+        title="Fulfillment & shipping"
+        subtitle="Print a shipping label for a sold card, and take it down from the other marketplaces it was listed on."
       />
       {/* Everything below is sample data. Say so up front, so it's seen as planned work, not a feature that doesn't work */}
       <Notice tone="warning" title="Preview: sample data">

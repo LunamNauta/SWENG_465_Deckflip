@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
-import { EmptyState } from './Feedback';
+import { NotificationsPanel } from './NotificationsPanel';
 
 export type ToastKind = 'success' | 'error' | 'info';
 
@@ -190,15 +190,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
       </dialog>
 
       <dialog ref={noticeRef} className="dialog" onClose={() => setNoticeOpen(false)} onClick={closeOnBackdrop} aria-labelledby="notify-title">
-        <div className="dialog-body">
-          <h2 id="notify-title">Notifications</h2>
-          <EmptyState icon="bell" title="You're all caught up">
-            Marketplace and order alerts will show up here when there is something to act on.
-          </EmptyState>
-        </div>
-        <div className="dialog-actions">
-          <button className="btn" type="button" onClick={() => setNoticeOpen(false)}>Close</button>
-        </div>
+        <NotificationsPanel open={noticeOpen} onClose={() => setNoticeOpen(false)} />
       </dialog>
 
       <dialog

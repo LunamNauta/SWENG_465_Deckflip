@@ -271,7 +271,7 @@ export function Editor() {
     return (
       <>
         <PageHeader
-          title="Card Attribute Editor"
+          title="Card attribute editor"
           subtitle="Enter the card's details so we can find the exact card and price it accurately."
         />
         <div className="editor">

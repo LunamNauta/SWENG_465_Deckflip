@@ -186,7 +186,7 @@ export function Pricing() {
   return (
     <>
       <PageHeader
-        title="Pricing & Fee Calculator"
+        title="Pricing & fee calculator"
         subtitle="Determine optimal pricing using live trading data and evaluate real-time payout structures."
       />
       <div className="calc">

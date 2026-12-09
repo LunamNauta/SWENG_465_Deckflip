@@ -159,6 +159,8 @@ dialog::backdrop { background: var(--overlay); -webkit-backdrop-filter: blur(3px
 .dialog-body h2 { font-size: 19px; font-weight: 700; }
 .dialog-body p { color: var(--muted); font-size: 14px; line-height: 1.5; }
 .dialog-body .empty { align-self: stretch; padding: 12px 0 0; }
+/* The bell's list of offers that need you: full width, like the empty state above (the rows are .copy-row) */
+.dialog-body .notify-list { align-self: stretch; }
 .dialog-mark {
   width: 46px;
   height: 46px;

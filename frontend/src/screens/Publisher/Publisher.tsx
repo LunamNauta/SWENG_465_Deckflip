@@ -201,8 +201,8 @@ function MarketplaceLink({ option, best }: { option: MarketplaceOption; best: bo
 }
 
 // One marketplace the card can be published to. When it's on, publishing saves it in the card's sites.
-// hint replaces the line under the name, e.g. to say eBay needs setting up first
-function SiteToggle({ option, on, onToggle, hint }: { option: MarketplaceOption; on: boolean; onToggle: () => void; hint?: string }) {
+// hint replaces the line under the name, e.g. to say eBay needs setting up first. note is added after it
+function SiteToggle({ option, on, onToggle, hint, note }: { option: MarketplaceOption; on: boolean; onToggle: () => void; hint?: string; note?: string }) {
   const { marketplace, payout } = option;
 
   return (
@@ -211,7 +211,7 @@ function SiteToggle({ option, on, onToggle, hint }: { option: MarketplaceOption;
         <span className={`mark sm ${marketplace.markClass}`}><img src={marketplace.logo} alt="" /></span>
         <span>
           <strong>{marketplace.name}</strong>
-          <span>{hint ?? (payout === null ? 'No price yet' : `You keep ${money(payout)}`)}</span>
+          <span>{hint ?? (payout === null ? 'No price yet' : `You keep ${money(payout)}`)}{note ? ` · ${note}` : ''}</span>
         </span>
       </span>
       <span className="check">{on ? <Icon name="check" size={13} /> : null}</span>
@@ -476,7 +476,7 @@ export function Publisher() {
   if (!card) {
     return (
       <>
-        <PageHeader title="Publish a Card" subtitle="Price a card first, then pick where to sell it." />
+        <PageHeader title="Publish a card" subtitle="Price a card first, then pick where to sell it." />
         {liveBanner}
         <section className="panel" aria-busy={loadingDrafts}>
           {loadingDrafts ? (
@@ -509,7 +509,7 @@ export function Publisher() {
   return (
     <>
       <PageHeader
-        title="Publish a Card"
+        title="Publish a card"
         subtitle="Ranked by what you keep after fees, using each marketplace's own price. Pick where to list your card, then publish it."
       />
       {liveBanner}
@@ -576,6 +576,8 @@ export function Publisher() {
           </div>
 
           <h2>List on</h2>
+          {/* Say it before anyone asks: publishing to the others shows them on the card, but nothing is listed there */}
+          <p className="market-reason">Only eBay is connected, so it's the only place your card is listed for real. The others are saved on the card in Deckflip until they're connected.</p>
           {loadingDrafts ? <Skeleton width="100%" height={60} /> : null}
           {!loadingDrafts && !draft ? (
             <Notice tone="warning">This card isn't one of your drafts (it may already be published), so it can't be published from here.</Notice>
@@ -590,6 +592,7 @@ export function Publisher() {
                 option={option}
                 on={chosen.includes(name) && !needsSetup}
                 hint={needsSetup ? ebaySetupHint(ebayStatus) : undefined}
+                note={name === EBAY ? undefined : 'Not connected yet'}
                 onToggle={needsSetup ? () => navigate('/integrations') : () => toggleSite(name)}
               />
             );

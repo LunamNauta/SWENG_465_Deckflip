@@ -60,7 +60,7 @@ export function Analytics() {
     <>
       <PageHeader
         title="Portfolio analytics"
-        subtitle="Market value, sales performance, and profit at a glance."
+        subtitle="Your cards' market value, active listings, and sales at a glance."
       />
       {/* Four smaller tiles in one row. Portfolio value leads: it's the key number, and it used to be only inside the chart */}
       <div className="kpi-row kpi-compact">

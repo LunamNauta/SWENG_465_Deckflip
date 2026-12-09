@@ -1,4 +1,4 @@
-// Inventory screen: the cards the user saved. Click a card to open its price history page.
+// Inventory screen: the cards the user saved. Drafts are published from here, and clicking a card opens its page.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
@@ -190,7 +190,7 @@ export function Inventory() {
     <>
       <PageHeader
         title="Inventory management"
-        subtitle="Click a card to open its price history."
+        subtitle="Every card you've saved. Publish a draft from here, or open a card to see its price history, change its price, or mark it sold."
       />
       <div className="card toolbar">
         <div className="search-row">
