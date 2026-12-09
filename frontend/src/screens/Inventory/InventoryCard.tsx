@@ -1,6 +1,7 @@
 // One saved card: its price front and center with the key numbers, the 7-day chart, and the user's own copy.
 // Opened from Inventory; back arrow returns there.
 import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { formatMove, last7Days, percentChange, shortDate, TrendLine } from '../../components/TrendChart';
@@ -35,12 +36,23 @@ function signedMoney(amount: number): string {
   return `${amount < 0 ? '-' : '+'}${money(Math.abs(amount))}`;
 }
 
+// '$1,250.5' -> 1250.5, rounded to cents. null for anything that isn't a price above $0
+function readAmount(text: string): number | null {
+  const amount = Number(text.replace(/[$,\s]/g, ''));
+  return Number.isFinite(amount) && amount > 0 ? Math.round(amount * 100) / 100 : null;
+}
+
 export function InventoryCard() {
   // The Inventory screen links here with the card's TCGplayer id (/inventory/:id), not a draft id
   const routeParams = useParams();
   const navigate = useNavigate();
-  const { setPage } = useUi();
+  const { setPage, toast } = useUi();
   const id = Number(routeParams.cardId ?? routeParams.draftId);
+  // The form open under "Your copy": a new price for the listing, or what the card sold for. One at a time
+  const [form, setForm] = useState<'price' | 'sold' | null>(null);
+  const [amountText, setAmountText] = useState('');
+  const [amountError, setAmountError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const [card, setCard] = useState<InvCard | null>(null);
   const [trends, setTrends] = useState<CardPriceTrend | null>(null);
@@ -171,6 +183,54 @@ export function InventoryCard() {
       cardsightId: null,
     };
     navigate('/pricing', { state: { card: pricingCard } });
+  }
+
+  // Opens one of the forms, filled in with the card's current price
+  function openForm(which: 'price' | 'sold') {
+    setForm(which);
+    setAmountText(yourPrice === null ? '' : yourPrice.toFixed(2));
+    setAmountError(null);
+  }
+
+  // Edit price keeps the card published at the new price. Mark as sold records the sale at the amount typed, which can
+  // differ from the listing (an accepted offer, say). Both save with the same request the Publisher uses
+  async function submitForm(event: FormEvent) {
+    event.preventDefault();
+    if (!card || form === null) return;
+    const amount = readAmount(amountText);
+    if (amount === null) {
+      setAmountError('Enter a price above $0, like 12.50.');
+      return;
+    }
+    const sold = form === 'sold';
+
+    setSaving(true);
+    try {
+      // The route answers null when the card isn't in the inventory
+      const saved = await apiRequest<Inventory | null>('/api/inventory/me', 'PUT', { 'Content-Type': 'application/json' }, {
+        cardId: id,
+        cardName: card.name,
+        setName: card.setName,
+        cardNumber: card.cardNumber ?? '',
+        printing: card.printing,
+        cardImage: card.image,
+        game: card.game,
+        grade: card.grade,
+        price: amount,
+        cardStatus: sold ? 'sold' : 'published',
+        sites: card.sites,
+      });
+      if (!saved) throw new Error('That card is no longer in your inventory.');
+      setCard({ ...card, value: amount, status: sold ? 'Sold' : card.status });
+      toast(sold ? `${card.name} marked as sold for ${money(amount)}.` : `${card.name} is now listed at ${money(amount)}.`, 'success');
+      setForm(null);
+    }
+    catch (err) {
+      toast(`Could not save: ${errorMessage(err)}`, 'error');
+    }
+    finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -307,6 +367,50 @@ export function InventoryCard() {
                 </div>
               ) : null}
             </div>
+            {/* Only a published card can be repriced or sold here. Drafts are priced and published through Pricing first */}
+            {status === 'Published' && form === null ? (
+              <div className="detail-actions">
+                <button className="btn" type="button" onClick={() => openForm('price')}>
+                  <Icon name="tag" size={16} />Edit price
+                </button>
+                <button className="btn" type="button" onClick={() => openForm('sold')}>
+                  <Icon name="check-circle" size={16} />Mark as sold
+                </button>
+              </div>
+            ) : null}
+            {form !== null ? (
+              <form onSubmit={(event) => void submitForm(event)} noValidate>
+                <div className="field">
+                  <label htmlFor="copy-amount">{form === 'price' ? 'NEW PRICE ($)' : 'SOLD FOR ($)'}</label>
+                  <input
+                    id="copy-amount"
+                    inputMode="decimal"
+                    autoFocus
+                    value={amountText}
+                    aria-invalid={amountError !== null}
+                    aria-describedby="copy-amount-hint"
+                    onChange={(event) => {
+                      setAmountText(event.target.value);
+                      setAmountError(null);
+                    }}
+                  />
+                  {amountError ? <span className="field-error" role="alert">{amountError}</span> : null}
+                  <span className="field-hint" id="copy-amount-hint">
+                    {form === 'sold'
+                      ? 'Filled in with your listed price. Change it if the card sold for a different amount, like an accepted offer.'
+                      : card.sites.includes('eBay')
+                        ? 'Changes the price on Deckflip and your storefront. Your eBay listing keeps its price until you change it on eBay.'
+                        : 'Changes the price on Deckflip and your storefront.'}
+                  </span>
+                </div>
+                <div className="detail-actions">
+                  <button className="btn" type="button" disabled={saving} onClick={() => setForm(null)}>Cancel</button>
+                  <button className={saving ? 'btn btn-primary is-busy' : 'btn btn-primary'} type="submit" disabled={saving}>
+                    {saving ? 'Saving…' : form === 'price' ? 'Save price' : 'Mark as sold'}
+                  </button>
+                </div>
+              </form>
+            ) : null}
           </section>
         </div>
       ) : null}

@@ -41,6 +41,18 @@ export async function db_count_published(userId: number): Promise<number> {
     return rows[0]?.count ?? 0;
 }
 
+// What the user's sold cards sold for, added up. unnest with two arrays pairs each card's status with its price.
+// The price is the "Sold for" amount from the card page. ::float8 so pg hands back a number, not a string. 0 with no sales
+export async function db_sum_sold(userId: number): Promise<number> {
+    const rows = await query<{ total: number }>(
+        `SELECT COALESCE(SUM(s.price), 0)::float8 AS total
+        FROM inventories i CROSS JOIN LATERAL unnest(i.card_status, i.price) AS s(status, price)
+        WHERE i.user_id = $1 AND lower(s.status) = 'sold'`,
+        [userId]
+    );
+    return rows[0]?.total ?? 0;
+}
+
 // One user's inventory, or null if they don't have one yet
 export async function db_get_inventory_by_user_id(userId: number): Promise<Inventory | null> {
     const rows = await query<Inventory>(

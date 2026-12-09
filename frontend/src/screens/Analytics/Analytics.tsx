@@ -87,7 +87,7 @@ export function Analytics() {
           <div className="kpi-label"><span>Sales volume</span><span className="kpi-icon tone-cyan"><Icon name="truck" size={16} /></span></div>
           {summary ? <strong>{money(summary.salesVolume)}</strong> : summaryError ? <strong>—</strong> : <Skeleton width={80} height={26} />}
           <span className="pill pill-cyan">
-            {summaryError ?? (summary == null ? 'Loading…' : summary.salesVolume > 0 ? 'Completed payouts' : 'No completed sales')}
+            {summaryError ?? (summary == null ? 'Loading…' : summary.salesVolume > 0 ? 'Cards marked sold' : 'No sales yet')}
           </span>
         </article>
       </div>
