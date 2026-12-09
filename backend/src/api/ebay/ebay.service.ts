@@ -27,12 +27,15 @@ import {
 import type { BuiltListing, ListingOptions } from '../../integrations/ebay/listing.ts';
 import {
   db_consume_state, db_count_published, db_create_state, db_delete_account, db_end_all_listings,
-  db_find_listable_draft, db_find_user_by_ebay_account, db_get_account, db_get_listing, db_get_listings,
+  db_find_listable_draft, db_find_user_by_ebay_account, db_has_draft_for_card, db_get_account, db_get_listing, db_get_listings,
   db_get_published_for_draft, db_mark_listing_ended, db_mark_listing_failed, db_mark_listing_published,
   db_save_access_token, db_save_account, db_save_settings, db_set_listing_offer, db_start_listing,
 } from './ebay.repo.ts';
 import type { EbayAccount, EbayListing, ListableDraft } from './ebay.repo.ts';
 import type { DeletedAccount } from '../../integrations/ebay/notifications.ts';
+import { db_create_draft } from '../drafts/drafts.repo.ts';
+import { db_get_inventory_by_user_id } from '../inventories/inventories.repo.ts';
+import { draft_from_inventory } from './inventory-draft.ts';
 
 const log = logger('ebay');
 
@@ -394,11 +397,45 @@ export interface ListingPreview {
 }
 
 const NO_DRAFT = 'No draft of this card is waiting to be listed. It may already be live on eBay.';
+const NOT_IN_INVENTORY = "This card isn't a draft in your inventory, so there is nothing to list. It may already be published.";
 
-async function listable_draft(userId: number, tcgplayerId: number, printing: string): Promise<ListableDraft> {
-  const draft = await db_find_listable_draft(userId, tcgplayerId, printing);
-  if (!draft) throw new EbayServiceError(404, 'ebay_no_draft', NO_DRAFT);
-  return draft;
+/*
+ * The draft to list for a card.
+ *
+ * Normally that's the card's draft row. But Search and Collector add cards to the inventory without one, and the Publisher
+ * lists every card the inventory calls a draft, so the two disagree about what a draft is. When the card has no draft row
+ * at all, make one from its inventory card, the way the Editor would have, rather than refusing a card the user can see.
+ * A card that does have a draft row, all of them already live, stays refused: that one really is on eBay.
+ *
+ * @param create false for a preview, which only shows what would be listed and must not save anything. The draft it
+ *               returns then has id 0, which isn't a real row.
+ */
+export async function listable_draft(userId: number, tcgplayerId: number, printing: string, create: boolean): Promise<ListableDraft> {
+  const found = await db_find_listable_draft(userId, tcgplayerId, printing);
+  if (found) return found;
+
+  if (await db_has_draft_for_card(userId, tcgplayerId, printing)) throw new EbayServiceError(404, 'ebay_no_draft', NO_DRAFT);
+
+  const made = draft_from_inventory(await db_get_inventory_by_user_id(userId), userId, tcgplayerId, printing);
+  if (!made) throw new EbayServiceError(404, 'ebay_no_draft', NOT_IN_INVENTORY);
+
+  const saved = create ? await db_create_draft(made) : { ...made, id: 0 };
+  log.info(create ? 'Made a draft from an inventory card to list on eBay' : 'Previewing an inventory card with no draft', { userId, tcgplayerId, printing });
+  return {
+    id: saved.id,
+    tcgplayerId,
+    game: made.game,
+    cardName: made.card_name,
+    setName: made.set_name,
+    cardNumber: made.card_number,
+    printing: made.printing,
+    imageUrl: made.image_url,
+    condition: made.condition,
+    language: made.language,
+    gradingAuthority: made.grading_authority,
+    grade: made.grade,
+    certNumber: made.cert_number,
+  };
 }
 
 function preview_of(draft: ListableDraft, listing: BuiltListing): ListingPreview {
@@ -420,7 +457,7 @@ function preview_of(draft: ListableDraft, listing: BuiltListing): ListingPreview
  * and see anything that would stop the listing before they press publish. Doesn't need an eBay connection.
  */
 export async function preview_listing(userId: number, tcgplayerId: number, printing: string): Promise<ListingPreview> {
-  const draft = await listable_draft(userId, tcgplayerId, printing);
+  const draft = await listable_draft(userId, tcgplayerId, printing, false);
   return preview_of(draft, build_listing(draft));
 }
 
@@ -443,7 +480,7 @@ export interface PublishResult {
   warnings: string[]; // From us and from eBay. The listing is live regardless
 }
 
-// A card being published right now, as 'userId:draftId'. A double click would otherwise send two publishes for one card
+// A card being published right now, as 'userId:tcgplayerId:printing'. A double click would otherwise send two publishes for one card
 const publishing = new Set<string>();
 
 /*
@@ -467,14 +504,22 @@ export async function publish_card(userId: number, input: PublishInput): Promise
   const status = await get_status(userId);
   if (!status.ready) throw new EbayServiceError(409, 'ebay_not_ready', status.missing.join(' '));
 
-  const draft = await listable_draft(userId, input.tcgplayerId, input.printing);
-  const options: ListingOptions = { title: input.title, imageUrls: input.imageUrls };
-  const built = build_listing(draft, options);
-  if (built.problems.length > 0) throw new EbayServiceError(422, 'ebay_card_problem', built.problems.join(' '));
-
-  const lock = `${userId}:${draft.id}`;
+  // Locked by card, before the draft is looked up: a double click on a card with no draft yet would otherwise make two
+  const lock = `${userId}:${input.tcgplayerId}:${input.printing}`;
   if (publishing.has(lock)) throw new EbayServiceError(409, 'ebay_busy', 'This card is already being published.');
   publishing.add(lock);
+
+  let draft: ListableDraft;
+  let built: BuiltListing;
+  try {
+    draft = await listable_draft(userId, input.tcgplayerId, input.printing, true);
+    built = build_listing(draft, { title: input.title, imageUrls: input.imageUrls } satisfies ListingOptions);
+    if (built.problems.length > 0) throw new EbayServiceError(422, 'ebay_card_problem', built.problems.join(' '));
+  }
+  catch (err) {
+    publishing.delete(lock);
+    throw err;
+  }
 
   // Filled in once the record exists, so a failure afterwards can be written onto it. An object, because TypeScript
   // can't see a plain variable change inside the function passed to with_seller

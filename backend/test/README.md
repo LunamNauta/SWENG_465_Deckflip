@@ -23,6 +23,7 @@ Two kinds, both written with Node's built-in test runner (`node:test`). Nothing 
 | `stripe-connect.test.ts` | Exactly what we send Stripe for seller accounts, onboarding, dashboard links and Checkout (the requests we had to fix by hand) |
 | `messages.test.ts` | Chat access, shared chat across counter-offers, rate limit, read marks |
 | `routes.test.ts` | Every route needs sign-in unless it is on a short, explained public list. A new route is protected by default |
+| `ebay-inventory-draft.test.ts` | Making the draft eBay lists from a card that is only in the inventory (Search and Collector add cards without one) |
 | `market.test.ts`, `ebay-*.test.ts`, `tcgcsv-split-name.test.ts` | Portfolio and price math, eBay listing and notification rules, eBay error parsing, card-name parsing |
 | `validation`, `crypto`, `config`, `logger` | The small shared modules |
 
@@ -35,6 +36,7 @@ Two kinds, both written with Node's built-in test runner (`node:test`). Nothing 
 | `payments.test.ts` | Paying with Stripe scripted: one page per offer, paid exactly once, duplicate payment logged, late bank transfers |
 | `users.test.ts` | Sign up, sign in, refresh tokens in the database, with real bcrypt and jsonwebtoken |
 | `messages.test.ts` | The chat across a chain of counters, unread counts, the rate-limit window |
+| `ebay-publish-draft.test.ts` | eBay finds or makes the draft for an inventory card, and still refuses one that is live |
 
 ## Running the integration tests
 

@@ -186,6 +186,7 @@ export interface ListableDraft extends ListingDraft {
  * The draft to list for a card: the user's newest draft of that card and printing that isn't live on eBay yet.
  * Publisher knows a card by its TCGplayer id and printing, not by a draft id, and a user can have two copies of one card.
  * The drafts table, not the inventory, because only it keeps the condition and the grading details eBay needs.
+ * A card that is only in the inventory has no draft yet; ebay.service.ts makes one from the inventory card (inventory-draft.ts).
  *
  * @returns {Promise<ListableDraft | null>} null if there's no such draft, or every copy is already live
  */
@@ -217,6 +218,16 @@ export async function db_find_listable_draft(userId: number, tcgplayerId: number
     grade: row.grade,
     certNumber: row.cert_number,
   };
+}
+
+// Whether the user has any draft row for this card and printing, listed on eBay or not.
+// Used to tell "already live on eBay" apart from "never had a draft" when db_find_listable_draft finds nothing
+export async function db_has_draft_for_card(userId: number, tcgplayerId: number, printing: string): Promise<boolean> {
+  const rows = await query<{ id: number }>(
+    'SELECT id FROM drafts WHERE user_id = $1 AND tcgplayer_id = $2 AND printing = $3 LIMIT 1',
+    [userId, tcgplayerId, printing],
+  );
+  return rows.length > 0;
 }
 
 //-----------
