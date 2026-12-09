@@ -18,6 +18,19 @@
 - [ ] Add a way to edit a draft, not just add or delete one.
 - [ ] Run a Stripe test key through **Create Checkout** and **Send Invoice** in Postman. Their success responses have only been checked by reading the code.
 
+## Payments and messages
+
+Built: sellers connect Stripe (Connect, Express accounts), buyers pay accepted offers on Stripe's page, the webhook records it, and each negotiation has a chat. Not built:
+
+- [ ] **Paid doesn't change inventory.** A paid card isn't marked sold, and an eBay listing of it isn't ended. The seller has to do both, and the Offers card tells them to.
+- [ ] Refunds and disputes. They happen in the Stripe Dashboard and Deckflip doesn't hear about them. Handle `charge.refunded` and `charge.dispute.created` in the webhook, and show them on the offer.
+- [ ] Update a seller's readiness when Stripe says their account changed. It's only checked when they open Integrations or a buyer pays. Stripe sends these as "thin" account events to a separate webhook endpoint.
+- [ ] Sellers outside the US. Stripe can pay out across borders only in some setups (`SELLER_COUNTRY` in `stripe-connect.ts`).
+- [ ] Shipping: tracking numbers, a "shipped" step, and holding the money until delivery.
+- [ ] Email or push when a message arrives. They only show in the sidebar count and on the Offers screen.
+- [ ] Block or report a person in the chat. A declined buyer can still send messages on that offer.
+- [ ] Run the new Payments requests in Postman with a Stripe test key, and pay an offer all the way through. The Stripe calls were written from Stripe's docs and tested only against a fake Stripe, since the backend's packages couldn't be installed where it was built.
+
 ## Inventory
 
 - [ ] Decide what an inventory is. The `inventories` columns planned in commit `f850c18` (`card_id`, `card_name`, `game`, `price`, ...) were never connected to any code, and broke `db:reset`, so the table is back to `cards INTEGER[]`.
@@ -57,8 +70,13 @@ The SQL in `backend/db/init/` only runs on a fresh volume, and `db:reset` wipes 
 
 ## Tests
 
-- [ ] Set up unit tests (`backend` `npm test` is a placeholder). `npm run api:test` covers the endpoints.
-- [ ] Run `npm run typecheck`, `npm run build` and `npm run api:check` on every pull request.
+- [x] Unit and integration tests for the backend (`npm test`, `npm run test:integration`). `npm run api:test` still covers the endpoints end to end.
+- [ ] Run `npm test`, `npm run typecheck`, `npm run build` and `npm run api:check` on every pull request (and `npm run test:integration` too, with a Postgres service).
+- [ ] Fix the two problems the tests found (todo tests in `backend/test/integration/users.test.ts`): sign in picks whichever of `username = $1 OR email = $1` matches first, so a pre-registered email can lock someone out of their username; sign up does not check that an email is an email.
+- [ ] Map a Postgres deadlock (`40P01`) to a 409 in `offers.service.ts`: two sellers' accepts racing for one card can stop one request with a 500. The data stays correct.
+- [ ] `GET /api/users` lists every user's email to any signed-in user. Decide whether it should exist.
+- [ ] `core/db.ts` creates `users` with `VARCHAR(50)` and `VARCHAR(100)`, but `db/init/01_schema.sql` uses `TEXT`. A Docker-made database accepts longer names than one made by `initDatabase()` alone.
+- [ ] Tests not written: the frontend (no test setup yet), the eBay OAuth and listing calls that talk to eBay, the TCGAPI and CardSight clients, card search SQL, and the scanner's image steps.
 
 ## Loading indicators
 

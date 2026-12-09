@@ -228,6 +228,44 @@ export async function initDatabase(): Promise<void> {
     'CREATE INDEX IF NOT EXISTS offers_buyer ON offers (buyer_id, created_at);',
     `CREATE UNIQUE INDEX IF NOT EXISTS offers_one_pending ON offers (buyer_id, seller_id, tcgplayer_id, printing) WHERE status = 'pending';`,
   ];
+  // Paying sellers and the messages about a sale. Same as db/init/06_payments.sql, which explains the columns. Keep the two in sync
+  const createPaymentsQueries = [
+    `CREATE TABLE IF NOT EXISTS payment_accounts (
+      user_id           INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      stripe_account_id TEXT NOT NULL UNIQUE,
+      ready             BOOLEAN NOT NULL DEFAULT false,
+      created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+      updated_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+    );`,
+    `CREATE TABLE IF NOT EXISTS payments (
+      id                       SERIAL PRIMARY KEY,
+      offer_id                 INTEGER NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+      seller_id                INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      buyer_id                 INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      amount_cents             INTEGER NOT NULL CHECK (amount_cents >= 50),
+      fee_cents                INTEGER NOT NULL DEFAULT 0 CHECK (fee_cents >= 0),
+      currency                 TEXT NOT NULL DEFAULT 'usd',
+      status                   TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'expired', 'failed')),
+      stripe_session_id        TEXT UNIQUE,
+      stripe_payment_intent_id TEXT,
+      created_at               TIMESTAMPTZ NOT NULL DEFAULT now(),
+      paid_at                  TIMESTAMPTZ
+    );`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS payments_one_paid ON payments (offer_id) WHERE status = 'paid';`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS payments_one_pending ON payments (offer_id) WHERE status = 'pending';`,
+    'CREATE INDEX IF NOT EXISTS payments_offer ON payments (offer_id);',
+    `CREATE TABLE IF NOT EXISTS order_messages (
+      id         SERIAL PRIMARY KEY,
+      offer_id   INTEGER NOT NULL REFERENCES offers(id) ON DELETE CASCADE,
+      sender_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind       TEXT NOT NULL DEFAULT 'text' CHECK (kind IN ('text', 'address')),
+      body       TEXT NOT NULL CHECK (char_length(body) BETWEEN 1 AND 1500),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      read_at    TIMESTAMPTZ
+    );`,
+    'CREATE INDEX IF NOT EXISTS order_messages_thread ON order_messages (offer_id, id);',
+    'CREATE INDEX IF NOT EXISTS order_messages_sender ON order_messages (sender_id, created_at);',
+  ];
   try {
     await query(createUsersTableQuery);
     await query(createRefreshTokensTableQuery);
@@ -242,6 +280,7 @@ export async function initDatabase(): Promise<void> {
     await query(createEbayListingsIndexQuery);
     await query(createOffersTableQuery);
     for (const indexQuery of createOffersIndexQueries) await query(indexQuery);
+    for (const paymentsQuery of createPaymentsQueries) await query(paymentsQuery);
     log.info('Database tables verified/initialized successfully');
   }
   catch (err) {

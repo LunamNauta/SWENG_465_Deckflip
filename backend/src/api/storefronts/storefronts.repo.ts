@@ -177,3 +177,66 @@ export async function db_get_storefront(username: string): Promise<Storefront | 
     cards,
   };
 }
+
+// One published card in the Sellers page's card search: the card, and whose it is
+export interface CardForSale extends StorefrontCard {
+  seller: string; // Username
+}
+
+// Most results one search sends back, so a search for "a" can't dump everyone's inventory
+export const SEARCH_LIMIT = 60;
+
+// Makes text safe to put inside an ILIKE pattern: % and _ would otherwise match anything, and \ is the escape character
+function like_pattern(term: string): string {
+  return `%${term.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+/*
+ * Published cards, from every seller, that match each of the search words, cheapest first.
+ * A word matches if it's in the card's name, set, collector number, printing or grade. Every word has to match somewhere,
+ * in any order, so "charizard obsidian", "obsidian 125" and "charizard psa 10" all work. A card with no price comes last.
+ * Reads inventories the same way db_get_storefront does, so a card that isn't published (a draft, sold) never shows up.
+ * Only usernames and card details leave this function, never emails.
+ *
+ * @param {string[]} terms The words typed, already trimmed, with nothing empty
+ * @returns {Promise<CardForSale[]>} At most SEARCH_LIMIT cards
+ */
+export async function db_search_cards(terms: string[]): Promise<CardForSale[]> {
+  // $1 is the limit. Each word adds one parameter, used three times
+  const words = terms.map((term, index) => {
+    const param = `$${index + 2}`;
+    return `(c.card_name ILIKE ${param} OR c.set_name ILIKE ${param} OR c.card_number ILIKE ${param}
+             OR c.printing ILIKE ${param} OR c.grade ILIKE ${param})`;
+  });
+
+  const rows = await query<StorefrontCardRow & { seller: string }>(
+    `SELECT u.username AS seller,
+            c.card_id AS "tcgplayerId",
+            c.card_name AS "cardName",
+            c.set_name AS "setName",
+            NULLIF(c.card_number, '') AS "cardNumber",
+            c.printing,
+            NULLIF(c.card_image, '') AS "cardImage",
+            c.game,
+            NULLIF(c.grade, '') AS "condition",
+            c.price,
+            c.sites,
+            EXISTS (
+              SELECT 1 FROM offers o
+              WHERE o.seller_id = i.user_id AND o.tcgplayer_id = c.card_id AND o.printing = c.printing AND o.status = 'accepted'
+            ) AS "offerAccepted"
+     FROM inventories i
+     JOIN users u ON u.id = i.user_id
+     CROSS JOIN LATERAL unnest(i.card_id, i.card_name, i.set_name, i.card_number, i.printing, i.card_image, i.game,
+                               i.grade, i.price, i.card_status, i.sites)
+       WITH ORDINALITY AS c(card_id, card_name, set_name, card_number, printing, card_image, game,
+                            grade, price, status, sites, position)
+     WHERE lower(c.status) = 'published'
+       ${words.length > 0 ? `AND ${words.join(' AND ')}` : ''}
+     ORDER BY c.price ASC NULLS LAST, c.card_name, u.username, c.position DESC
+     LIMIT $1`,
+    [SEARCH_LIMIT, ...terms.map(like_pattern)],
+  );
+
+  return rows.map(({ sites, ...card }) => ({ ...card, marketplaces: distinct_sites([sites]) }));
+}

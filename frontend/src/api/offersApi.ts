@@ -5,8 +5,13 @@ import type { Negotiation, OfferBox, OfferInput } from '../types/offers';
 
 export const OFFERS_CHANGED = 'deckflip-offers';
 
-function changed(negotiation: Negotiation): Negotiation {
+// Tells the sidebar to count again. Also used when a chat is read, since unread messages are part of the count
+export function notifyOffersChanged(): void {
   window.dispatchEvent(new Event(OFFERS_CHANGED));
+}
+
+function changed(negotiation: Negotiation): Negotiation {
+  notifyOffersChanged();
   return negotiation;
 }
 
@@ -15,10 +20,11 @@ export async function listOffers(box: OfferBox): Promise<Negotiation[]> {
   return (await apiRequest<{ offers: Negotiation[] }>(`/api/offers?box=${box}`)).offers;
 }
 
-// How many negotiations are waiting on the user to answer, as the seller or as a buyer whose offer was countered
+// How many negotiations need the user: an offer waiting for their answer (as the seller, or as a buyer whose offer was
+// countered), a payment for them to make, or a chat with a message from the other person they haven't read
 export async function countWaitingOnYou(): Promise<number> {
   const [received, sent] = await Promise.all([listOffers('received'), listOffers('sent')]);
-  return [...received, ...sent].filter((negotiation) => negotiation.yourTurn).length;
+  return [...received, ...sent].filter((negotiation) => negotiation.yourTurn || negotiation.unreadMessages > 0 || negotiation.canPay).length;
 }
 
 export async function makeOffer(input: OfferInput): Promise<Negotiation> {

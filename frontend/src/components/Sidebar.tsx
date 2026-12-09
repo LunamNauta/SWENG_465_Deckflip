@@ -16,7 +16,7 @@ export function Sidebar() {
   const accountOpen = pathname === '/profile' || pathname === '/logout';
   const [waitingOffers, setWaitingOffers] = useState(0);
 
-  // Offers waiting on the user: checked when the sidebar appears, after every offer change in the app, and once a minute
+  // Offers that need the user (an answer to give, or a message to read): checked when the sidebar appears, after every offer change in the app, and once a minute
   // so an answer from the other person shows up without a page change
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +56,7 @@ export function Sidebar() {
               <Icon name={item.icon} />
               <span>{item.label}</span>
               {item.showsWaitingOffers && waitingOffers > 0 ? (
-                <strong className="nav-badge" title={`${waitingOffers} waiting on you`}>{waitingOffers}</strong>
+                <strong className="nav-badge" title={`${waitingOffers} ${waitingOffers === 1 ? 'offer needs' : 'offers need'} you`}>{waitingOffers}</strong>
               ) : null}
             </NavLink>
           );

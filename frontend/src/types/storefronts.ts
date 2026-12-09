@@ -48,3 +48,13 @@ export interface StorefrontCard {
 export interface Storefront extends SellerSummary {
   cards: StorefrontCard[];
 }
+
+// GET /api/storefronts/search/cards?q=: a published card, and the seller who has it
+export interface CardForSale extends StorefrontCard {
+  seller: string; // Username. Their storefront is at /u/<seller>
+}
+
+export interface CardSearchResult {
+  query: string;         // What was searched for, trimmed
+  cards: CardForSale[];  // Cheapest first, at most 60
+}

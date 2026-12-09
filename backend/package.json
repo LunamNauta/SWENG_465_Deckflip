@@ -5,11 +5,13 @@
   "type": "module",
   "scripts": {
     "dev": "node --watch src/server.ts",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
     "cards:import": "node src/scripts/import-cards.ts",
     "api:check": "node src/scripts/check-api-docs.ts",
     "logs": "node src/scripts/view-logs.ts",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --experimental-test-module-mocks --test \"test/unit/*.test.ts\"",
+    "test:integration": "node --env-file-if-exists=.env --experimental-test-module-mocks --test --test-concurrency=1 \"test/integration/*.test.ts\"",
+    "test:all": "npm test && npm run test:integration"
   },
   "keywords": [],
   "author": "",

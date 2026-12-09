@@ -1,0 +1,12 @@
+{
+  // Type checking for the tests, which also reads the server code they import. Run with: npm run typecheck
+  "extends": "../tsconfig.json",
+  "include": ["./**/*.ts", "../src"],
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true,
+    "declaration": false,
+    "declarationMap": false,
+    "sourceMap": false
+  }
+}

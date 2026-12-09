@@ -62,6 +62,8 @@
 
 .sellers-toolbar { display: flex; align-items: center; gap: 12px; }
 .sellers-toolbar .search { flex: 1; min-width: 0; }
+.sellers-toolbar .segmented { align-self: center; flex: none; }
+.card-results .showcase-copy .pill { align-self: flex-start; margin-top: 4px; }
 .sellers-sort { display: flex; align-items: center; gap: 8px; flex: none; color: var(--muted); font-size: 12px; font-weight: 700; }
 .sellers-sort select {
   height: 42px;
@@ -264,6 +266,7 @@
   .sellers-totals dd { font-size: 17px; }
   .sellers-toolbar { flex-direction: column; align-items: stretch; }
   .sellers-toolbar .search { flex: none; }
+  .sellers-toolbar .segmented { align-self: stretch; }
   .sellers-sort select { flex: 1; }
   .showcase-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
 }
@@ -275,7 +278,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--purple);
+  background: var(--fill-b); /* Not --purple: white text on it is 4.2:1 in the dark theme, and a count needs 4.5:1 */
   color: var(--on-accent);
   font-size: 11px;
   font-weight: 800;
@@ -399,7 +402,7 @@
   height: 20px;
   padding: 0 6px;
   border-radius: 999px;
-  background: var(--purple);
+  background: var(--fill-b);
   color: var(--on-accent);
   font-size: 11px;
   font-weight: 800;
@@ -455,6 +458,50 @@
 .negotiation-note { margin: 0; color: var(--muted); font-size: 13px; }
 .negotiation-actions .negotiation-note { margin-right: auto; }
 .counter-form { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--elevated); }
+
+/* Paying for an accepted offer, and the chat on each negotiation */
+.payment-box { padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--elevated); }
+.chat { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.chat-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 8px 4px;
+  background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; font-weight: 700; text-align: left; cursor: pointer;
+  border-radius: 8px;
+}
+.chat-toggle:hover { color: var(--accent); }
+.chat-toggle:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.chat-toggle .tab-count { margin-left: 2px; }
+.chat-chevron { margin-left: auto; transition: transform var(--dur) var(--ease); }
+.chat-toggle[aria-expanded='true'] .chat-chevron { transform: rotate(180deg); }
+.chat-panel { display: flex; flex-direction: column; gap: 12px; }
+.chat-log {
+  display: flex; flex-direction: column; gap: 10px; max-height: 320px; min-height: 96px; overflow-y: auto;
+  padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--inset);
+}
+.chat-log:focus-visible { outline: 2px solid var(--purple); outline-offset: 2px; }
+.chat-empty { margin: auto; max-width: 36ch; color: var(--muted); font-size: 13px; line-height: 1.5; text-align: center; }
+.chat-msg { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; max-width: 88%; }
+.chat-msg.is-mine { align-self: flex-end; align-items: flex-end; }
+.chat-meta { color: var(--muted); font-size: 11px; }
+.chat-meta strong { color: var(--text); font-weight: 700; }
+.chat-bubble {
+  margin: 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--elevated);
+  color: var(--text); font-size: 13px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.chat-msg.is-mine .chat-bubble { border-color: color-mix(in srgb, var(--purple) 45%, transparent); background: color-mix(in srgb, var(--purple) 12%, var(--elevated)); }
+.chat-address { display: flex; flex-direction: column; gap: 6px; }
+.chat-address-label { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.chat-address address { font-style: normal; white-space: pre-wrap; }
+.chat-form { display: flex; flex-direction: column; gap: 10px; }
+.chat-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.4; }
+.address-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.address-grid .address-wide { grid-column: 1 / -1; }
+.mark.payments { background: color-mix(in srgb, var(--purple) 16%, var(--elevated)); color: var(--purple); }
+.payments-body { display: flex; flex-direction: column; gap: 14px; }
+.payments-fee { margin: 0; }
+@media (max-width: 640px) {
+  .address-grid { grid-template-columns: minmax(0, 1fr); }
+  .chat-msg { max-width: 96%; }
+}
 
 @media (max-width: 1100px) {
   /* The sidebar shrinks to icons, so the count sits on the icon's corner */

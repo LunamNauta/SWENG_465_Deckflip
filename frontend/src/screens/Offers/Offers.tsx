@@ -1,12 +1,17 @@
 // Offers screen: offers on your cards (Received) and offers you made on other sellers' cards (Sent).
 // Data flow: GET /api/offers?box=received and ?box=sent -> one card per negotiation, with its back-and-forth
 //   -> Accept, Counter, Decline or Withdraw (POST /api/offers/:id/...) -> the negotiation as it is now replaces the old one
+// Once an offer is accepted the buyer pays on Stripe's page (Pay button -> POST /api/payments/checkout -> Stripe -> back here as
+// ?payment=success&offer=ID), and both sides can chat to agree on anything else (NegotiationChat)
 // The tab is in the address (?box=sent), so the storefront can link straight to Sent
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { answerOffer, counterOffer, listOffers } from '../../api/offersApi';
+import { getCheckoutUrl, syncPayment } from '../../api/paymentsApi';
 import { readSessionUser } from '../../auth/session';
+import { Notice } from '../../components/Feedback';
+import { NegotiationChat } from '../../components/NegotiationChat';
 import { MAX_NOTE_LENGTH } from '../../components/OfferDialog';
 import { PageHeader } from '../../components/PageHeader';
 import { ShareStorefront } from '../../components/ShareStorefront';
@@ -25,12 +30,17 @@ const TABS: { box: OfferBox; label: string }[] = [
   { box: 'sent', label: 'Sent' },
 ];
 
-// steps[0] is the first offer, which never changes, so it names the negotiation even after counters
-const rootId = (negotiation: Negotiation): number => negotiation.steps[0]?.id ?? negotiation.id;
+// How often the lists are loaded again while the page is open, so a payment or an answer from the other person shows up
+const REFRESH_MS = 30_000;
 
-// Waiting on you first, then waiting on them, then finished ones. Newest activity first within each
+// Needs you: an offer to answer, a payment to make, or a message to read. Then waiting on them, then finished ones.
+// Newest activity first within each
+function needsYou(negotiation: Negotiation): boolean {
+  return negotiation.yourTurn || negotiation.unreadMessages > 0 || negotiation.canPay;
+}
+
 function ordered(list: Negotiation[]): Negotiation[] {
-  const rank = (negotiation: Negotiation) => (negotiation.yourTurn ? 0 : negotiation.status === 'pending' ? 1 : 2);
+  const rank = (negotiation: Negotiation) => (needsYou(negotiation) ? 0 : negotiation.status === 'pending' ? 1 : 2);
   return [...list].sort((a, b) => rank(a) - rank(b) || b.updatedAt.localeCompare(a.updatedAt));
 }
 
@@ -46,7 +56,11 @@ function StatusPill({ negotiation }: { negotiation: Negotiation }) {
       ? <span className="pill pill-amber">Waiting on you</span>
       : <span className="pill pill-cyan">Waiting on {other}</span>;
   }
-  if (negotiation.status === 'accepted') return <span className="pill pill-green">Accepted</span>;
+  if (negotiation.status === 'accepted') {
+    return negotiation.payment?.status === 'paid'
+      ? <span className="pill pill-green">Paid</span>
+      : <span className="pill pill-green">Accepted</span>;
+  }
   if (negotiation.status === 'declined') return <span className="pill pill-rose">Declined</span>;
   return <span className="pill">Withdrawn</span>;
 }
@@ -82,6 +96,68 @@ function Steps({ negotiation }: { negotiation: Negotiation }) {
   );
 }
 
+// What happens after an offer is accepted: the buyer pays on Stripe, or the two sort it out in the chat
+function PaymentPanel({ negotiation, onError }: { negotiation: Negotiation; onError: (message: string) => void }) {
+  const [opening, setOpening] = useState(false);
+  const other = negotiation.you === 'seller' ? negotiation.buyer : negotiation.seller;
+  const { payment } = negotiation;
+  const tooSmall = Math.round(negotiation.amount * 100) < 50;
+
+  // Sends the browser to Stripe's payment page. The buyer comes back here as ?payment=success
+  async function pay() {
+    setOpening(true);
+    try {
+      window.location.assign(await getCheckoutUrl(negotiation.id));
+    }
+    catch (err) {
+      onError(errorMessage(err));
+      setOpening(false);
+    }
+  }
+
+  if (payment?.status === 'paid') {
+    return (
+      <Notice tone="success" title={`Paid ${money(negotiation.amount)}`}>
+        {negotiation.you === 'buyer'
+          ? `Your payment went to ${other}. Share your shipping address in Messages if you haven't yet.`
+          : `${other} paid ${money(negotiation.amount)}. Ship the card to the address in Messages. Then remove it from your Inventory and end any eBay listing of it, so it can't be sold twice.`}
+      </Notice>
+    );
+  }
+
+  if (negotiation.you === 'buyer') {
+    if (negotiation.canPay) {
+      return (
+        <div className="payment-box">
+          <div className="negotiation-actions">
+            <button className="btn btn-primary" type="button" disabled={opening} onClick={pay}>
+              {opening ? 'Opening Stripe…' : payment?.status === 'pending' ? `Continue to pay ${money(negotiation.amount)}` : `Pay ${money(negotiation.amount)}`}
+            </button>
+            <span className="negotiation-note">You'll pay by card on Stripe's secure page. {other} is paid directly.</span>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <p className="negotiation-note">
+        {tooSmall
+          ? 'Card payments start at $0.50. Use Messages to agree on another way to pay.'
+          : `${other} hasn't set up card payments. Use Messages to ask how they'd like to be paid.`}
+      </p>
+    );
+  }
+
+  // The seller's side
+  if (payment?.status === 'pending') return <p className="negotiation-note">{other} has opened the payment page and hasn't paid yet.</p>;
+  if (negotiation.sellerAcceptsPayments && !tooSmall) return <p className="negotiation-note">Waiting for {other} to pay. You'll see it here when they do.</p>;
+  return (
+    <p className="negotiation-note">
+      {tooSmall ? 'Card payments start at $0.50. ' : `${other} can't pay by card yet. `}
+      <Link to="/integrations">Set up payments in Integrations</Link>, or use Messages to share how you'd like to be paid.
+    </p>
+  );
+}
+
 function NegotiationCard({ negotiation, onChange }: { negotiation: Negotiation; onChange: (updated: Negotiation) => void }) {
   const { toast } = useUi();
   const [busy, setBusy] = useState<'accept' | 'decline' | 'withdraw' | 'counter' | null>(null);
@@ -93,7 +169,9 @@ function NegotiationCard({ negotiation, onChange }: { negotiation: Negotiation; 
   const other = negotiation.you === 'seller' ? negotiation.buyer : negotiation.seller;
   const dollars = readDollars(amount);
   const sameAmount = dollars !== null && dollars === negotiation.amount;
-  const formId = `counter-${rootId(negotiation)}`;
+  const formId = `counter-${negotiation.rootId}`;
+  // The chat was opened, so its messages are read. The server already knows. This clears the count on screen
+  const markRead = useCallback(() => onChange({ ...negotiation, unreadMessages: 0 }), [negotiation, onChange]);
 
   async function answer(action: 'accept' | 'decline' | 'withdraw', done: string) {
     setBusy(action);
@@ -242,9 +320,9 @@ function NegotiationCard({ negotiation, onChange }: { negotiation: Negotiation; 
 
         {error ? <p className="offer-error" role="alert">{error}</p> : null}
 
-        {negotiation.status === 'accepted' ? (
-          <p className="negotiation-note">Deckflip doesn't take payment or arrange shipping yet, so finish the sale with {other} directly.</p>
-        ) : null}
+        {negotiation.status === 'accepted' ? <PaymentPanel negotiation={negotiation} onError={setError} /> : null}
+
+        <NegotiationChat negotiation={negotiation} onRead={markRead} />
       </div>
     </li>
   );
@@ -276,41 +354,80 @@ function EmptyBox({ box }: { box: OfferBox }) {
 }
 
 export function Offers() {
+  const { toast } = useUi();
   const [params, setParams] = useSearchParams();
   const box: OfferBox = params.get('box') === 'sent' ? 'sent' : 'received';
   const [lists, setLists] = useState<Record<OfferBox, Negotiation[] | null>>({ received: null, sent: null });
   const [error, setError] = useState<string | null>(null);
+  // Stripe sends the buyer back as /offers?box=sent&payment=success&offer=ID (or payment=cancelled). Kept in state so clearing
+  // it from the address doesn't lose it
+  const [returned] = useState(() => ({ payment: params.get('payment'), offerId: Number(params.get('offer')) }));
+  const syncing = useRef<Promise<void> | null>(null);
 
-  // Both boxes at once, so each tab can show how many are waiting on you
+  useEffect(() => {
+    if (returned.payment !== null) setParams({ box }, { replace: true });
+  // Only on the first render: it clears what Stripe added to the address
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Both boxes at once, so each tab can show how many need you
+  const load = useCallback(async () => {
+    const [received, sent] = await Promise.all([listOffers('received'), listOffers('sent')]);
+    setLists({ received, sent });
+    return { received, sent };
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
-    Promise.all([listOffers('received'), listOffers('sent')])
-      .then(([received, sent]) => {
-        if (!cancelled) setLists({ received, sent });
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError(errorMessage(err));
-      });
+    (async () => {
+      // Back from Stripe: ask the backend to check the payment first, so it shows as paid without waiting for Stripe's webhook
+      if (returned.payment === 'success' && Number.isInteger(returned.offerId) && returned.offerId > 0) {
+        // One check only, even though React runs this effect twice while developing
+        syncing.current ??= syncPayment(returned.offerId).catch(() => {
+          // The webhook will still record it. The lists below show whatever is known
+        });
+        await syncing.current;
+      }
+      const loaded = await load();
+      if (cancelled) return;
+      if (returned.payment === 'success') {
+        const paid = loaded.sent.some((negotiation) => negotiation.id === returned.offerId && negotiation.payment?.status === 'paid');
+        toast(paid ? 'Payment received. Thank you! Share your shipping address in Messages.' : 'Payment sent. Stripe is still confirming it, so it will show as paid here shortly.');
+      }
+      else if (returned.payment === 'cancelled') {
+        toast('Payment cancelled. You can pay any time from the offer.');
+      }
+    })().catch((err: unknown) => {
+      if (!cancelled) setError(errorMessage(err));
+    });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [load, returned, toast]);
 
-  function replace(updated: Negotiation) {
+  // Keep it fresh while the page is open, so a payment or an answer from the other person appears without a reload
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (!document.hidden) load().catch(() => {});
+    }, REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [load]);
+
+  const replace = useCallback((updated: Negotiation) => {
     const which: OfferBox = updated.you === 'seller' ? 'received' : 'sent';
     setLists((current) => ({
       ...current,
-      [which]: (current[which] ?? []).map((negotiation) => (rootId(negotiation) === rootId(updated) ? updated : negotiation)),
+      [which]: (current[which] ?? []).map((negotiation) => (negotiation.rootId === updated.rootId ? updated : negotiation)),
     }));
-  }
+  }, []);
 
   const current = lists[box];
   const shown = useMemo(() => (current ? ordered(current) : null), [current]);
-  const waiting = (which: OfferBox) => (lists[which] ?? []).filter((negotiation) => negotiation.yourTurn).length;
+  const waiting = (which: OfferBox) => (lists[which] ?? []).filter(needsYou).length;
 
   return (
     <>
-      <PageHeader title="Offers" subtitle="Answer offers on your cards, and keep track of the offers you've made on other sellers' cards." />
+      <PageHeader title="Offers" subtitle="Answer offers on your cards, pay for accepted ones, and message the other person about payment and shipping." />
 
       <div className="offer-tabs" role="group" aria-label="Which offers">
         {TABS.map((tab) => {
@@ -324,7 +441,7 @@ export function Offers() {
               onClick={() => setParams({ box: tab.box })}
             >
               {tab.label}
-              {count > 0 ? <span className="tab-count" aria-label={`${count} waiting on you`}>{count}</span> : null}
+              {count > 0 ? <span className="tab-count" aria-label={`${count} need you`}>{count}</span> : null}
             </button>
           );
         })}
@@ -338,7 +455,7 @@ export function Offers() {
         <EmptyBox box={box} />
       ) : (
         <ul className="negotiation-list">
-          {shown.map((negotiation) => <NegotiationCard key={rootId(negotiation)} negotiation={negotiation} onChange={replace} />)}
+          {shown.map((negotiation) => <NegotiationCard key={negotiation.rootId} negotiation={negotiation} onChange={replace} />)}
         </ul>
       )}
     </>

@@ -6,10 +6,14 @@
 //   - The person who didn't make the newest offer answers it: accept, decline, or counter with a new amount
 //   - The person who made it can withdraw it while it's still waiting
 //   - Accepting declines every other waiting offer on that card, and no new offers are taken on it after that
+//   - Once accepted, the buyer can pay on Stripe if the seller connected an account (api/payments/), and both can chat (api/messages/)
 //
 // Throws OfferError for anything the user can act on. Anything else is a bug or a database failure (the controller answers 500)
 
 import { logger } from '../../core/logger.ts';
+import { db_unread_by_thread } from '../messages/messages.repo.ts';
+import { db_payments_for_offers, db_ready_sellers } from '../payments/payments.repo.ts';
+import { MIN_CHARGE_CENTS } from '../../integrations/stripe-connect.ts';
 import {
   db_accept_offer, db_close_offer, db_counter_offer, db_create_offer, db_find_published_card, db_find_user_id,
   db_get_offer, db_has_accepted_offer, db_list_offers,
@@ -48,6 +52,7 @@ export interface OfferStep {
 // A buyer and a seller going back and forth on one card, from the first offer to the newest
 export interface Negotiation {
   id: number;             // The newest offer's id: the one accept, decline, counter and withdraw act on
+  rootId: number;         // The first offer's id. Never changes, so the screen keys on it
   status: OfferStatus;    // The newest offer's status. Never 'countered', since a counter is always newer
   you: OfferSide;         // Which side the signed-in user is on
   seller: string;         // Usernames
@@ -64,6 +69,10 @@ export interface Negotiation {
   canWithdraw: boolean;   // You made the newest offer and it's still waiting
   steps: OfferStep[];     // Oldest first
   updatedAt: Date;
+  unreadMessages: number; // Messages in this negotiation's chat that the other person sent and you haven't read
+  sellerAcceptsPayments: boolean; // The seller connected Stripe and can be paid on Deckflip
+  payment: { status: 'pending' | 'paid'; paidAt: Date | null } | null; // pending: the buyer opened Stripe's page and hasn't paid yet
+  canPay: boolean;        // You're the buyer, it's accepted, it isn't paid, and the seller can be paid on Deckflip
 }
 
 // Groups a user's offers into negotiations, newest activity first. Each counter points at the offer it answers,
@@ -89,6 +98,7 @@ function build_negotiations(rows: OfferRow[], side: OfferSide): Negotiation[] {
       const waiting = newest.status === 'pending';
       return {
         id: newest.id,
+        rootId: chain[0]!.id,
         status: newest.status,
         you: side,
         seller: newest.sellerUsername,
@@ -107,14 +117,48 @@ function build_negotiations(rows: OfferRow[], side: OfferSide): Negotiation[] {
           id: step.id, amount: step.amount, note: step.note, madeBy: step.madeBy, status: step.status, createdAt: step.createdAt,
         })),
         updatedAt: newest.respondedAt ?? newest.createdAt,
+        // Filled in by add_extras, which needs the database
+        unreadMessages: 0,
+        sellerAcceptsPayments: false,
+        payment: null,
+        canPay: false,
       };
     })
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 }
 
+// Adds what lives in other tables: unread chat messages, and whether the sale can be paid or was paid.
+// Three queries for the whole list, not three per negotiation
+async function add_extras(userId: number, rows: OfferRow[], negotiations: Negotiation[]): Promise<Negotiation[]> {
+  if (negotiations.length === 0) return negotiations;
+  const sellerOfOffer = new Map(rows.map((row) => [row.id, row.sellerId]));
+  const sellerOf = (negotiation: Negotiation): number => sellerOfOffer.get(negotiation.rootId)!;
+
+  const [unread, payments, ready] = await Promise.all([
+    db_unread_by_thread(userId, negotiations.map((negotiation) => negotiation.rootId)),
+    db_payments_for_offers(negotiations.filter((negotiation) => negotiation.status === 'accepted').map((negotiation) => negotiation.id)),
+    db_ready_sellers([...new Set(negotiations.map(sellerOf))]),
+  ]);
+  const paymentFor = new Map(payments.map((payment) => [payment.offerId, payment]));
+
+  return negotiations.map((negotiation) => {
+    const payment = paymentFor.get(negotiation.id);
+    const sellerAcceptsPayments = ready.has(sellerOf(negotiation));
+    const summary = payment ? { status: payment.status as 'pending' | 'paid', paidAt: payment.paidAt } : null;
+    return {
+      ...negotiation,
+      unreadMessages: unread.get(negotiation.rootId) ?? 0,
+      sellerAcceptsPayments,
+      payment: summary,
+      canPay: negotiation.you === 'buyer' && negotiation.status === 'accepted' && summary?.status !== 'paid'
+        && sellerAcceptsPayments && Math.round(negotiation.amount * 100) >= MIN_CHARGE_CENTS,
+    };
+  });
+}
+
 // The negotiation an offer belongs to, as the user sees it
 async function negotiation_with(userId: number, side: OfferSide, offerId: number): Promise<Negotiation> {
-  const found = build_negotiations(await db_list_offers(userId, side), side)
+  const found = (await list_negotiations(userId, side))
     .find((negotiation) => negotiation.steps.some((step) => step.id === offerId));
   if (!found) throw new Error(`Offer ${offerId} isn't in user ${userId}'s ${side} offers`);
   return found;
@@ -126,7 +170,8 @@ async function negotiation_with(userId: number, side: OfferSide, offerId: number
  * @param {OfferSide} side 'seller' for offers on the user's cards, 'buyer' for offers they made on other people's
  */
 export async function list_negotiations(userId: number, side: OfferSide): Promise<Negotiation[]> {
-  return build_negotiations(await db_list_offers(userId, side), side);
+  const rows = await db_list_offers(userId, side);
+  return await add_extras(userId, rows, build_negotiations(rows, side));
 }
 
 //-----------------

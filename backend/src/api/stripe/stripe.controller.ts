@@ -4,6 +4,7 @@ import Stripe from 'stripe';
 import { config } from '../../core/config.ts';
 import { integration_identifier, stripe_client, verify_stripe_webhook } from '../../integrations/stripe.ts';
 import { logger } from '../../core/logger.ts';
+import { end_checkout_session, settle_checkout_session } from '../payments/payments.service.ts';
 
 const log = logger('stripe');
 
@@ -175,26 +176,40 @@ export async function post_stripe_webhook(req: Request, res: Response): Promise<
     return;
   }
 
-  switch (event.type) {
-    case 'checkout.session.completed':
-    case 'checkout.session.async_payment_succeeded': {
-      const session = event.data.object;
-      if (session.payment_status !== 'unpaid') {
-        log.info(`Checkout paid ${session.id}`);
+  try {
+    switch (event.type) {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
+        const session = event.data.object;
+        if (session.payment_status !== 'unpaid') {
+          log.info(`Checkout paid ${session.id}`);
+        }
+        // A sale between two Deckflip users is recorded here. Sessions from the Pricing screen aren't in payments, so nothing happens for them
+        await settle_checkout_session(session);
+        break;
       }
-      break;
+      case 'checkout.session.async_payment_failed':
+        log.warn(`Checkout payment failed ${event.data.object.id}`);
+        await end_checkout_session(event.data.object.id, 'failed');
+        break;
+      case 'checkout.session.expired':
+        await end_checkout_session(event.data.object.id, 'expired');
+        break;
+      case 'invoice.paid':
+        log.info(`Invoice paid ${event.data.object.id}`);
+        break;
+      case 'invoice.payment_failed':
+        log.warn(`Invoice payment failed ${event.data.object.id}`);
+        break;
+      default:
+        break;
     }
-    case 'checkout.session.async_payment_failed':
-      log.warn(`Checkout payment failed ${event.data.object.id}`);
-      break;
-    case 'invoice.paid':
-      log.info(`Invoice paid ${event.data.object.id}`);
-      break;
-    case 'invoice.payment_failed':
-      log.warn(`Invoice payment failed ${event.data.object.id}`);
-      break;
-    default:
-      break;
+  }
+  catch (err) {
+    // A 500 makes Stripe send the event again later, so a database hiccup doesn't lose a payment
+    log.error(`Failed to handle ${event.type}`, err);
+    res.status(500).json({ error: 'Failed to handle the event.' });
+    return;
   }
 
   res.json({ received: true });

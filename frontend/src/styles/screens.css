@@ -24,7 +24,7 @@
 .dlist-pad { padding: 16px 18px; }
 
 @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-.kpi, .draft, .catalog-hit, .gate-card, .platform, .dlist-row {
+.kpi, .draft, .catalog-hit, .gate-card, .platform-item, .dlist-row {
   animation: rise var(--dur-slow) var(--ease) both;
   animation-delay: calc(var(--i, 0) * 40ms);
 }
@@ -176,12 +176,6 @@
 /* =========================================================
    Platform tiles (Integrations "coming soon")
    ========================================================= */
-.card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.platform { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
-.platform-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.platform h2 { font-size: 18px; font-weight: 600; }
-.platform p { margin-top: 6px; color: var(--muted); font-size: 13px; line-height: 1.45; }
-.platform .btn { margin-top: auto; align-self: flex-start; }
 .mark { width: 44px; height: 44px; border-radius: 12px; overflow: hidden; display: grid; place-items: center; flex: none; background: #fff; }
 .mark img { width: 100%; height: 100%; object-fit: cover; }
 .mark.ebay { background: #e53238; }
@@ -192,8 +186,6 @@
 .mark.sm img { width: 48px; height: 48px; max-width: none; }
 
 .integrations { display: flex; flex-direction: column; gap: 16px; }
-.integrations-soon { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.integrations-soon .platform { min-height: 180px; }
 
 /* =========================================================
    Charts and the card detail page
@@ -465,19 +457,58 @@
 .address span { color: var(--muted); font-size: 13px; }
 .field-label { color: var(--muted); font-size: 12px; font-weight: 600; }
 
+/* Collapsible sections (components/Collapsible.tsx): the Integrations page, and the eBay settings and listings inside it.
+   The body opens by animating its grid row from 0fr to 1fr, which needs no fixed height. While closed it is visibility:hidden,
+   so nothing inside it can be tabbed to or read out, and the delay on that keeps it visible until it has finished closing. */
+.collapse-heading { margin: 0; font: inherit; }
+.collapse-trigger {
+  display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 14px 20px;
+  border: 0; border-radius: inherit; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--dur) var(--ease);
+}
+@media (hover: hover) { .collapse-trigger:hover { background: var(--surface-hover, color-mix(in srgb, var(--purple) 6%, transparent)); } }
+.collapse-lead { display: inline-flex; flex: none; }
+.collapse-title { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.collapse-name { font-size: 17px; font-weight: 600; }
+.collapse-sub { color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; }
+.collapse-meta { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.collapse-chevron { flex: none; color: var(--muted); transition: transform var(--dur) var(--ease); }
+.collapse-item.is-open > .collapse-heading .collapse-chevron { transform: rotate(180deg); }
+.collapse-panel {
+  display: grid; grid-template-rows: 0fr; visibility: hidden;
+  transition: grid-template-rows var(--dur) var(--ease), visibility 0s linear var(--dur);
+}
+/* inherit, not visible: a panel that is open inside one that is closed (eBay's settings, inside eBay) has to stay hidden with it */
+.collapse-panel.is-open { grid-template-rows: 1fr; visibility: inherit; transition: grid-template-rows var(--dur) var(--ease), visibility 0s; }
+.collapse-clip { min-height: 0; overflow: hidden; }
+/* Padding on all sides, so a focus ring on a field at the edge isn't clipped by .collapse-clip */
+.collapse-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 20px 20px; }
+.collapse-body > .btn { align-self: flex-start; }
+
+/* A collapsible inside another one (eBay's settings and listings): a divider instead of its own card */
+.collapse-item.is-nested { border-top: 1px solid var(--line); }
+.collapse-item.is-nested .collapse-trigger { min-height: 52px; padding: 10px 4px; border-radius: 8px; }
+.collapse-item.is-nested .collapse-name { font-size: 14px; font-weight: 700; }
+.collapse-item.is-nested .collapse-body { padding: 4px 4px 18px; }
+
+@media (max-width: 640px) {
+  .collapse-trigger { padding: 12px 14px; gap: 10px; flex-wrap: wrap; }
+  .collapse-title { flex: 1 1 140px; }
+  .collapse-meta { order: 3; flex: 1 0 100%; justify-content: flex-start; }
+  .collapse-body { padding: 4px 14px 16px; }
+  .collapse-item.is-nested .collapse-trigger { padding-inline: 2px; }
+  .collapse-item.is-nested .collapse-body { padding-inline: 2px; }
+}
+
 /* eBay */
-.ebay-panel { padding: 24px; display: flex; flex-direction: column; gap: 18px; box-shadow: var(--shadow-2); }
-.ebay-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
-.ebay-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.ebay-title h2 { font-size: 18px; font-weight: 600; }
-.ebay-title p { margin-top: 4px; color: var(--muted); font-size: 13px; }
-.ebay-pills { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.ebay-panel { box-shadow: var(--shadow-2); }
 .ebay-section { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid var(--line); padding-top: 18px; }
 .ebay-section h3 { font-size: 14px; font-weight: 700; }
 .ebay-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .ebay-address { max-width: 460px; }
 .ebay-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .ebay-secure { display: inline-flex; align-items: center; gap: 6px; }
+.ebay-listings { max-height: 420px; overflow-y: auto; padding-inline: 2px; border-radius: 8px; }
 .ebay-listing-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .ebay-listing-row:last-child { border-bottom: 0; }
 .ebay-listing-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
@@ -624,8 +655,7 @@ dialog.photo-adjust { padding: 24px; width: min(440px, calc(100% - 8px)); }
   .profile-layout, .detail-layout, .split { grid-template-columns: minmax(0, 1fr); }
   .kpi-row.kpi-compact { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .editor, .calc, .publish, .ship, .workspace { grid-template-columns: minmax(0, 1fr); }
-  .ebay-grid, .integrations-soon { grid-template-columns: minmax(0, 1fr); }
-  .integrations-soon { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ebay-grid { grid-template-columns: minmax(0, 1fr); }
   .gate-main { grid-template-columns: minmax(0, 1fr); padding-top: 28px; gap: 28px; }
   .gate-panel { order: -1; max-width: 460px; margin-inline: auto; }
   .gate-market h1 { font-size: 36px; }
@@ -650,7 +680,6 @@ dialog.photo-adjust { padding: 24px; width: min(440px, calc(100% - 8px)); }
   .game-pick { width: auto; height: 84px; }
   .draft-summary { flex-direction: column; align-items: stretch; }
   .draft-summary .btn { width: 100%; }
-  .integrations-soon { grid-template-columns: minmax(0, 1fr); }
   .detail-hero { flex-direction: column; align-items: center; padding: 18px; }
   .detail-art { width: 170px; height: 238px; }
   .detail-info { width: 100%; }
@@ -704,11 +733,8 @@ dialog.photo-adjust { padding: 24px; width: min(440px, calc(100% - 8px)); }
 }
 
 @media (max-width: 560px) {
-  .ebay-head { flex-direction: column; }
-  .ebay-pills { justify-content: flex-start; }
   .ebay-listing-row { flex-direction: column; align-items: stretch; }
   .ebay-listing-actions { justify-content: space-between; }
-  .ebay-panel { padding: 18px; }
   .market-option { flex-wrap: wrap; padding: 14px; }
   .market-option.is-best { padding: 16px; }
   .market-payout { flex-direction: row; align-items: baseline; gap: 8px; width: 100%; justify-content: flex-end; padding-top: 4px; border-top: 1px dashed var(--line); }

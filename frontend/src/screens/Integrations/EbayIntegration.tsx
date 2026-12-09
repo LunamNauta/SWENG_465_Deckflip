@@ -3,6 +3,7 @@
 // Connecting leaves the app: the seller signs in on eBay's own page, and eBay sends the browser back to the backend,
 // which sends it on to /integrations?ebay=connected (read in Integrations.tsx).
 import { useEffect, useState } from 'react';
+import { Collapsible } from '../../components/Collapsible';
 import { useUi } from '../../components/UiContext';
 import { EmptyState, Notice, Skeleton } from '../../components/Feedback';
 import { Icon } from '../../components/Icon';
@@ -62,7 +63,8 @@ function PolicySelect({ id, label, value, list, onChange }: { id: string; label:
   );
 }
 
-export function EbayIntegration() {
+// startOpen: the seller just came back from eBay's sign-in page, so show the result instead of a closed panel
+export function EbayIntegration({ startOpen = false }: { startOpen?: boolean }) {
   const { toast, confirm } = useUi();
   const [status, setStatus] = useState<EbayStatus | null>(null);
   const [statusError, setStatusError] = useState<string | null>(null);
@@ -254,19 +256,18 @@ export function EbayIntegration() {
     }
   }
 
+  const liveCount = listings.filter((listing) => listing.status === 'published').length;
   const noPolicies = policies?.optedIn === true && (policies.fulfillment.length === 0 || policies.payment.length === 0 || policies.returns.length === 0);
 
   return (
-    <article className="card ebay-panel">
-      <div className="ebay-head">
-        <div className="ebay-title">
-          <div className="mark ebay"><img src="/assets/ebay.png" alt="" /></div>
-          <div>
-            <h2>eBay</h2>
-            <p>List your cards on eBay straight from Publisher.</p>
-          </div>
-        </div>
-        <div className="ebay-pills">
+    <Collapsible
+      className="card ebay-panel"
+      defaultOpen={startOpen}
+      title="eBay"
+      subtitle="List your cards on eBay straight from Publisher."
+      lead={<span className="mark ebay"><img src="/assets/ebay.png" alt="" /></span>}
+      meta={
+        <>
           {status === null ? <span className="pill">{statusError ? 'Unavailable' : 'Checking…'}</span> : null}
           {status && !status.configured ? (
             <span className="pill pill-rose"><span className="pill-dot" />Not set up on this server</span>
@@ -277,15 +278,16 @@ export function EbayIntegration() {
               {status.username ? `Connected as ${status.username}` : 'Connected'}
             </span>
           ) : null}
+          {status?.configured && connected && !status.ready ? <span className="pill pill-amber">Finish setup</span> : null}
           {status?.configured && !connected ? <span className="pill">Not connected</span> : null}
           {status?.configured ? (
             <span className={status.environment === 'sandbox' ? 'pill pill-amber' : 'pill pill-cyan'}>
               {status.environment === 'sandbox' ? 'Sandbox (eBay test site)' : 'Live eBay'}
             </span>
           ) : null}
-        </div>
-      </div>
-
+        </>
+      }
+    >
       {status === null && !statusError ? (
         <div className="skeleton-lines" role="status" aria-label="Checking your eBay account">
           <Skeleton width="45%" height={16} /><Skeleton width="80%" height={12} />
@@ -311,8 +313,14 @@ export function EbayIntegration() {
 
       {status && connected ? (
         <>
-          <section className="ebay-section">
-            <h3>Listing settings</h3>
+          <Collapsible
+            className="is-nested"
+            headingLevel={3}
+            title="Listing settings"
+            subtitle="The policies and ship-from address every listing uses."
+            defaultOpen={!status.ready}
+            meta={status.ready ? <span className="pill pill-green"><span className="pill-dot" />Ready to publish</span> : <span className="pill pill-amber">Needs setup</span>}
+          >
             <p className="market-reason">
               Every card you list uses these. Shipping, payment and return policies hold the details Deckflip doesn't ask
               about, such as the carrier and your return window. You make them in eBay Seller Hub.
@@ -391,48 +399,55 @@ export function EbayIntegration() {
               <button className="btn" type="button" disabled={loadingPolicies} onClick={() => setPoliciesVersion((version) => version + 1)}>
                 <Icon name="refresh" size={14} />Refresh policies
               </button>
-              {status.ready ? <span className="pill pill-green"><span className="pill-dot" />Ready to publish</span> : null}
             </div>
             {!status.ready && status.missing.length > 0 ? (
               <Notice tone="warning" title="Finish setup to publish">{status.missing.join(' ')}</Notice>
             ) : null}
-          </section>
+          </Collapsible>
 
-          <section className="ebay-section">
-            <h3>Your eBay listings</h3>
-            <p className="cell-sub">Ended listings are removed from this list 24 hours after they end.</p>
+          <Collapsible
+            className="is-nested"
+            headingLevel={3}
+            title="Your eBay listings"
+            subtitle="Ended listings are removed from this list 24 hours after they end."
+            meta={liveCount > 0 ? <span className="pill pill-green"><span className="pill-dot" />{liveCount} live</span> : <span className="pill">{listings.length === 0 ? 'None yet' : 'None live'}</span>}
+          >
             {listingsError ? <Notice tone="error" title="Could not load your listings">{listingsError}</Notice> : null}
             {!listingsError && listings.length === 0 ? (
               <EmptyState icon="tag" title="Nothing listed yet">
                 Pick eBay in Publisher to list a card.
               </EmptyState>
             ) : null}
-            {listings.map((listing) => {
-              const pill = listingPill(listing.status);
-              return (
-                <div className="ebay-listing-row" key={listing.id}>
-                  <div className="ebay-listing-info">
-                    <strong>{listing.title}</strong>
-                    <span className="cell-sub">
-                      {money(listing.price)} · {listing.environment === 'sandbox' ? 'Sandbox · ' : ''}
-                      {new Date(listing.publishedAt ?? listing.createdAt).toLocaleDateString()}
-                      {listing.status === 'ended' && listing.endedAt ? ` · Ended ${new Date(listing.endedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : ''}
-                    </span>
-                    {listing.lastError && listing.status !== 'published' ? <span className="market-warning">{listing.lastError}</span> : null}
-                  </div>
-                  <div className="ebay-listing-actions">
-                    <span className={pill.className}><span className="pill-dot" />{pill.label}</span>
-                    {listing.url ? <a className="btn btn-sm" href={listing.url} target="_blank" rel="noopener noreferrer" aria-label={`View ${listing.title} on eBay (opens in a new tab)`}>View on eBay<Icon name="external" size={13} /></a> : null}
-                    {listing.status === 'published' ? (
-                      <button className={endingId === listing.id ? 'btn btn-danger btn-sm is-busy' : 'btn btn-danger btn-sm'} type="button" disabled={endingId === listing.id} aria-label={`End listing: ${listing.title}`} onClick={() => endListing(listing)}>
-                        {endingId === listing.id ? 'Ending…' : 'End listing'}
-                      </button>
-                    ) : null}
-                  </div>
-                </div>
-              );
-            })}
-          </section>
+            {listings.length > 0 ? (
+              <div className="ebay-listings" role="region" aria-label="Your eBay listings" tabIndex={0}>
+                {listings.map((listing) => {
+                  const pill = listingPill(listing.status);
+                  return (
+                    <div className="ebay-listing-row" key={listing.id}>
+                      <div className="ebay-listing-info">
+                        <strong>{listing.title}</strong>
+                        <span className="cell-sub">
+                          {money(listing.price)} · {listing.environment === 'sandbox' ? 'Sandbox · ' : ''}
+                          {new Date(listing.publishedAt ?? listing.createdAt).toLocaleDateString()}
+                          {listing.status === 'ended' && listing.endedAt ? ` · Ended ${new Date(listing.endedAt).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : ''}
+                        </span>
+                        {listing.lastError && listing.status !== 'published' ? <span className="market-warning">{listing.lastError}</span> : null}
+                      </div>
+                      <div className="ebay-listing-actions">
+                        <span className={pill.className}><span className="pill-dot" />{pill.label}</span>
+                        {listing.url ? <a className="btn btn-sm" href={listing.url} target="_blank" rel="noopener noreferrer" aria-label={`View ${listing.title} on eBay (opens in a new tab)`}>View on eBay<Icon name="external" size={13} /></a> : null}
+                        {listing.status === 'published' ? (
+                          <button className={endingId === listing.id ? 'btn btn-danger btn-sm is-busy' : 'btn btn-danger btn-sm'} type="button" disabled={endingId === listing.id} aria-label={`End listing: ${listing.title}`} onClick={() => endListing(listing)}>
+                            {endingId === listing.id ? 'Ending…' : 'End listing'}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : null}
+          </Collapsible>
 
           <div className="ebay-actions">
             <button className={busy === 'disconnect' ? 'btn btn-danger is-busy' : 'btn btn-danger'} type="button" disabled={busy !== null} onClick={disconnect}>
@@ -441,6 +456,6 @@ export function EbayIntegration() {
           </div>
         </>
       ) : null}
-    </article>
+    </Collapsible>
   );
 }
