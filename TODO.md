@@ -70,8 +70,13 @@ The SQL in `backend/db/init/` only runs on a fresh volume, and `db:reset` wipes 
 
 ## Tests
 
-- [ ] Set up unit tests (`backend` `npm test` is a placeholder). `npm run api:test` covers the endpoints.
-- [ ] Run `npm run typecheck`, `npm run build` and `npm run api:check` on every pull request.
+- [x] Unit and integration tests for the backend (`npm test`, `npm run test:integration`). `npm run api:test` still covers the endpoints end to end.
+- [ ] Run `npm test`, `npm run typecheck`, `npm run build` and `npm run api:check` on every pull request (and `npm run test:integration` too, with a Postgres service).
+- [ ] Fix the two problems the tests found (todo tests in `backend/test/integration/users.test.ts`): sign in picks whichever of `username = $1 OR email = $1` matches first, so a pre-registered email can lock someone out of their username; sign up does not check that an email is an email.
+- [ ] Map a Postgres deadlock (`40P01`) to a 409 in `offers.service.ts`: two sellers' accepts racing for one card can stop one request with a 500. The data stays correct.
+- [ ] `GET /api/users` lists every user's email to any signed-in user. Decide whether it should exist.
+- [ ] `core/db.ts` creates `users` with `VARCHAR(50)` and `VARCHAR(100)`, but `db/init/01_schema.sql` uses `TEXT`. A Docker-made database accepts longer names than one made by `initDatabase()` alone.
+- [ ] Tests not written: the frontend (no test setup yet), the eBay OAuth and listing calls that talk to eBay, the TCGAPI and CardSight clients, card search SQL, and the scanner's image steps.
 
 ## Loading indicators
 

@@ -69,7 +69,9 @@ The database container keeps running in the background until you stop it or shut
 | `npm run dev` | Run backend (port 5050) and frontend (port 3000) together, with auto-reload |
 | `npm run dev:backend` / `dev:frontend` | Run just one of them |
 | `npm run build` | Build the frontend into `frontend/dist` |
-| `npm run typecheck` | Check the TypeScript in the backend and frontend |
+| `npm run typecheck` | Check the TypeScript in the backend (server and tests) and frontend |
+| `npm test` | Run the backend's unit tests (about 320, a few seconds, no database needed). See [Tests](#tests) |
+| `npm run test:integration` | Run the database tests against a throwaway `deckflip_test` database. Needs `npm run db:up` first |
 | `npm start` | Build, then serve everything from the backend in production mode on port 5050 |
 | `npm run db:up` | Start the database and wait until it's ready |
 | `npm run db:down` | Stop the database. **Data is kept.** |
@@ -80,6 +82,18 @@ The database container keeps running in the background until you stop it or shut
 | `npm run api:check` | Check `openapi.yaml` and the Postman collection match the backend's routes. Needs no server |
 | `npm run api:test` | Run the Postman collection against a running backend. Spends no API quota |
 | `npm run logs` | Print today's backend log. Add `-- --follow` to keep watching, `-- --request <id>` for one request. See [Logs](#logs) |
+
+## Tests
+
+```sh
+npm test                    # unit tests: no database, no network, no Stripe
+npm run db:up               # once, for the next one
+npm run test:integration    # the real SQL, in its own deckflip_test database
+```
+
+The unit tests cover sign-in and sessions, every offer rule, paying (including the Stripe webhook, with hand-signed requests), the chat, which routes need a login, the eBay and market maths, and the exact requests sent to Stripe. The integration tests build the tables from `backend/db/init/` and check the SQL, the unique rules that stop a double payment, and two requests racing.
+
+The integration tests never touch your real database: they use `deckflip_test` (the name must end in `_test`) on the same server. How they work and how to add one: [backend/test/README.md](backend/test/README.md).
 
 ## Trying the API
 
