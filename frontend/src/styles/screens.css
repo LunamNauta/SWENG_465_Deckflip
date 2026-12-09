@@ -568,7 +568,6 @@
 .profile-seller { flex: 1; min-width: 200px; }
 .profile-name-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .profile-name-row h2 { font-size: 23px; font-weight: 700; overflow-wrap: anywhere; }
-.profile-plan { border: 1px solid color-mix(in srgb, var(--purple) 40%, transparent); background: var(--purple-wash); color: var(--accent); border-radius: 999px; padding: 4px 10px; font-size: 11px; font-weight: 600; }
 .profile-seller p { margin-top: 6px; color: var(--muted); font-size: 13px; }
 .profile-layout { display: grid; grid-template-columns: minmax(0, 1fr) 368px; gap: 20px; align-items: start; }
 .profile-info, .profile-settings, .profile-support, .profile-session { padding: 24px; }
@@ -646,7 +645,7 @@ dialog.photo-adjust { padding: 24px; width: min(440px, calc(100% - 8px)); }
 .gate-tick-flat { color: var(--muted); font-weight: 700; }
 @keyframes gate-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 
-.gate-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 420px); gap: 40px; align-items: start; padding: 42px calc(28px + var(--safe-right)) 56px calc(28px + var(--safe-left)); width: 100%; max-width: 1180px; margin: 0 auto; }
+.gate-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 420px); gap: 40px; align-items: start; align-content: start; padding: 42px calc(28px + var(--safe-right)) 56px calc(28px + var(--safe-left)); width: 100%; max-width: 1180px; margin: 0 auto; }
 .gate-kicker { margin-bottom: 12px; color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: 0.14em; }
 .gate-market h1 { font-size: 46px; line-height: 1.05; letter-spacing: -0.03em; max-width: 14ch; }
 .gate-lead { margin: 14px 0 24px; max-width: 52ch; color: var(--muted); font-size: 16px; line-height: 1.5; }
@@ -664,6 +663,9 @@ dialog.photo-adjust { padding: 24px; width: min(440px, calc(100% - 8px)); }
 .gate-center { flex: 1; display: grid; place-items: start center; padding: 24px calc(20px + var(--safe-right)) 48px calc(20px + var(--safe-left)); }
 .gate-panel { padding: 28px; width: 100%; box-shadow: var(--shadow-2); }
 .gate-center .gate-panel { max-width: 440px; }
+/* Sign in: the box reaches down to the bottom of the card grid beside it. align-content: start on .gate-main keeps the
+   row as tall as its content; without it the row fills the screen and the box would stretch to the bottom of the page */
+.gate-main > .gate-panel { align-self: stretch; }
 .gate-eyebrow { color: var(--cyan); font-size: 12px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
 .gate-panel h1, .gate-panel h2 { margin: 6px 0 18px; font-size: 28px; letter-spacing: -0.02em; }
 .gate-error { margin-bottom: 14px; }

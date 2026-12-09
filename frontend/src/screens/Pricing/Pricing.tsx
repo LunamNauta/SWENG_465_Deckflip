@@ -18,6 +18,10 @@ const GAME_LABEL: Record<PricingCard['game'], string> = {
   Magic: 'Magic: The Gathering',
 };
 
+// The fee table only shows marketplaces with real prices and checked fees. CardMarket and Depop are placeholders in
+// util/marketplaces.ts, and CardMarket's $0 fee made it look like the best place to sell
+const FEE_TABLE = MARKETPLACES.filter((row) => row.name === 'eBay' || row.name === 'TCGplayer');
+
 // One row in the market prices panel: a price from one marketplace, and what it measures
 interface PriceSource {
   market: string;
@@ -143,8 +147,8 @@ export function Pricing() {
       if (name === 'eBay') return ebay?.marketPrice ?? null;
       return null;
     };
-    return MARKETPLACES.map((row) => {
-      // TCGplayer and eBay use their live price once it loads. The others use the typed listing price
+    return FEE_TABLE.map((row) => {
+      // Each uses its live price once it loads, or the typed listing price when there's no live price
       const quoted = livePrice(row.name);
       const usesMarketPrice = quoted !== null;
       const price = quoted ?? typedPrice;

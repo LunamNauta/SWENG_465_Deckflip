@@ -3,13 +3,13 @@
 //   TCGplayer: integrations/tcgapi-dev.ts, asked directly (TCGAPI has a 100 requests a day limit)
 //   eBay:      market.service.ts, which checks the saved results before asking CardSight (750 requests a month)
 // Also GET /api/market/trends: daily TCGplayer prices of the user's saved cards, for the Analytics charts.
-//   Data flow: drafts table -> price-history.ts (saved once a day in card_price_days) -> market.service.ts (totals, movers)
+//   Data flow: inventories table -> price-history.ts (saved once a day in card_price_days) -> market.service.ts (totals, movers)
 
 import type { Request, Response } from 'express';
 import { get_tcgPlayer_market_data, TcgapiError } from '../../integrations/tcgapi-dev.ts';
 import type { MarketData } from '../../core/market-data.ts';
 import { is_db_id, is_uuid } from '../../core/validation.ts';
-import { db_get_drafts } from '../drafts/drafts.repo.ts';
+import { db_get_inventory_by_user_id } from '../inventories/inventories.repo.ts';
 import {
   ebay_miss,
   ebay_miss_from_error,
@@ -210,23 +210,47 @@ export async function get_public_movers(_req: Request, res: Response): Promise<v
   }
 }
 
+// One card in the user's inventory, with what the price history needs
+interface OwnedCard {
+  id: number; // Its position in the inventory, so two copies of the same card stay apart
+  tcgplayerId: number;
+  name: string;
+  setName: string;
+  printing: string;
+}
+
+// Every card in the user's inventory. Read from the inventory, not the drafts table: cards added from Search or
+// Collector go straight into the inventory and never get a draft. Empty if the user has no inventory yet
+async function owned_cards(userId: number): Promise<OwnedCard[]> {
+  const inventory = await db_get_inventory_by_user_id(userId);
+  if (!inventory) return [];
+  return inventory.cardId
+    .map((cardId, i) => ({
+      id: i + 1,
+      tcgplayerId: Number(cardId),
+      name: inventory.cardName[i] ?? '',
+      setName: inventory.setName[i] ?? '',
+      printing: inventory.printing[i] ?? '',
+    }))
+    .filter((card) => is_db_id(card.tcgplayerId));
+}
+
 // GET /api/market/trends
 // Daily portfolio value: the sum of every saved card's market price
 // GET /api/market/trends?tcgplayerId=123
 // Daily market price for that one saved card
 export async function get_price_trends(req: Request, res: Response): Promise<void> {
   const userId: number = res.locals.userId;
-  const drafts = await db_get_drafts(userId);
-  const owned = drafts.filter((draft) => draft.tcgplayer_id != null);
+  const owned = await owned_cards(userId);
   const rawId = req.query.tcgplayerId;
 
   if (rawId === undefined) {
     try {
-      const series = await Promise.all(owned.map(async (draft) => ({
-        id: draft.id,
-        name: draft.card_name,
-        setName: draft.set_name,
-        points: await get_price_history(draft.tcgplayer_id!, draft.printing),
+      const series = await Promise.all(owned.map(async (card) => ({
+        id: card.id,
+        name: card.name,
+        setName: card.setName,
+        points: await get_price_history(card.tcgplayerId, card.printing),
       })));
       res.status(200).json({
         portfolio: { points: portfolio_value(series.map((card) => card.points)) },
@@ -245,19 +269,20 @@ export async function get_price_trends(req: Request, res: Response): Promise<voi
     return;
   }
 
-  const selected = owned.find((draft) => draft.tcgplayer_id === tcgplayerId);
-  if (!selected || selected.tcgplayer_id == null) {
+  // If the user owns two copies, this is the first, the same copy the card page shows
+  const selected = owned.find((card) => card.tcgplayerId === tcgplayerId);
+  if (!selected) {
     res.status(404).json({ error: 'That card is not in your inventory.' });
     return;
   }
 
   try {
-    const points = await get_price_history(selected.tcgplayer_id, selected.printing);
+    const points = await get_price_history(selected.tcgplayerId, selected.printing);
     res.status(200).json({
       card: {
-        tcgplayerId: selected.tcgplayer_id,
-        name: selected.card_name,
-        setName: selected.set_name,
+        tcgplayerId: selected.tcgplayerId,
+        name: selected.name,
+        setName: selected.setName,
         printing: selected.printing,
         points,
       },

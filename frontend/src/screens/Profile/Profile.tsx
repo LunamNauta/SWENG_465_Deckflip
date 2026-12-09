@@ -64,7 +64,6 @@ export function Profile() {
           <div className="profile-seller">
             <div className="profile-name-row">
               <h2>{shownName}</h2>
-              <span className="profile-plan">Pro seller</span>
             </div>
             <p>Your seller identity across the Deck Flip workspace.</p>
           </div>
@@ -165,11 +164,6 @@ export function Profile() {
             <button className="setting-row" type="button" onClick={() => toast('Notification settings are not available yet.')}>
               <span><strong>Notifications</strong><span>Choose your workspace alerts</span></span>
               <em>Edit</em>
-              <Icon name="chevron-right" size={14} />
-            </button>
-            <button className="setting-row" type="button" onClick={() => toast('You are on the Pro seller plan.')}>
-              <span><strong>Seller plan</strong><span>Pro seller</span></span>
-              <em>View plan</em>
               <Icon name="chevron-right" size={14} />
             </button>
           </section>

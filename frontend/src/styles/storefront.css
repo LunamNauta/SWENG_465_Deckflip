@@ -24,12 +24,12 @@
 .public-back:hover, .public-back:focus-visible { color: var(--text); }
 .pill-row { display: flex; flex-wrap: wrap; gap: 6px; }
 
-/* Sellers: the hero next to Deckflip-wide totals, then the seller list, then a grid of card art from every seller */
+/* Sellers: the hero, then Deckflip-wide totals on their own row, then the seller list, then a grid of card art from
+   every seller. The totals used to sit beside the hero, where a total like $4,506.68 didn't fit its box on a laptop */
 .sellers-top {
   display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  gap: 28px;
-  align-items: end;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
 }
 .sellers-top .public-hero { display: flex; flex-direction: column; align-items: flex-start; }
 .sellers-top .public-hero .btn { margin-top: 18px; }
@@ -249,7 +249,6 @@
 .share-strip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 @media (max-width: 1100px) {
-  .sellers-top { grid-template-columns: 1fr; align-items: start; }
   .storefront-head { grid-template-columns: auto minmax(0, 1fr); }
   .storefront-head .share-link { grid-column: 1 / -1; }
 }
@@ -261,8 +260,10 @@
   .public-hero h1 { font-size: 28px; }
   .storefront-stats { grid-template-columns: 1fr; }
   .listing-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-  .sellers-totals { gap: 8px; }
+  /* Three across is too narrow for the dollar total on a phone, so it gets its own row under the two counts */
+  .sellers-totals { gap: 8px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sellers-totals > div { padding: 12px; }
+  .sellers-totals > div:last-child { grid-column: 1 / -1; }
   .sellers-totals dd { font-size: 17px; }
   .sellers-toolbar { flex-direction: column; align-items: stretch; }
   .sellers-toolbar .search { flex: none; }
