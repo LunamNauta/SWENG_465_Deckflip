@@ -14,7 +14,8 @@ export type MessageKind = 'text' | 'address';
 export interface ChatMessage {
   id: number;
   mine: boolean;
-  sender: string;
+  sender: string; // Username
+  senderDisplayName: string | null; // What to show instead of the username, or null
   kind: MessageKind;
   body: string;
   createdAt: string;

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router';
 import { AvatarFace } from '../util/avatar';
-import { readSessionUser } from '../auth/session';
+import { nameOf, useSessionUser } from '../auth/session';
 import { Icon } from './Icon';
 import { ADD_CARD, MORE, TABS, isOn } from './nav';
 import { ThemeToggle } from './ThemeToggle';
@@ -12,8 +12,8 @@ export function TabBar() {
   const navigate = useNavigate();
   const [moreOpen, setMoreOpen] = useState(false);
   const sheetRef = useRef<HTMLDialogElement>(null);
-  const account = readSessionUser();
-  const accountName = account?.username ?? 'Seller';
+  const account = useSessionUser();
+  const accountName = nameOf(account);
 
   useEffect(() => {
     const dialog = sheetRef.current;

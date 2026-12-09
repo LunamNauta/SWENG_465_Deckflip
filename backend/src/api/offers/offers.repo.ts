@@ -12,8 +12,10 @@ export interface OfferRow {
   id: number;
   sellerId: number;
   sellerUsername: string;
+  sellerDisplayName: string | null;
   buyerId: number;
   buyerUsername: string;
+  buyerDisplayName: string | null;
   tcgplayerId: number;
   printing: string;
   cardName: string;
@@ -47,8 +49,8 @@ export interface NewOffer {
 
 const SELECT_OFFERS = `
   SELECT o.id,
-         o.seller_id AS "sellerId", s.username AS "sellerUsername",
-         o.buyer_id AS "buyerId", b.username AS "buyerUsername",
+         o.seller_id AS "sellerId", s.username AS "sellerUsername", s.display_name AS "sellerDisplayName",
+         o.buyer_id AS "buyerId", b.username AS "buyerUsername", b.display_name AS "buyerDisplayName",
          o.tcgplayer_id AS "tcgplayerId", o.printing, o.card_name AS "cardName", o.card_image AS "cardImage",
          o.asking_price AS "askingPrice", o.amount, o.note, o.made_by AS "madeBy", o.status, o.parent_id AS "parentId",
          o.created_at AS "createdAt", o.responded_at AS "respondedAt"

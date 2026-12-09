@@ -14,13 +14,15 @@ const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 export const MAX_NOTE_LENGTH = 500; // The backend's limit
 
 interface Props {
-  seller: string;
+  seller: string;     // Username, which identifies the seller to the backend
+  sellerName?: string; // What to call them on screen (their display name). Defaults to the username
   card: StorefrontCard | null;
   onClose: () => void;
   onSent: (negotiation: Negotiation) => void;
 }
 
-export function OfferDialog({ seller, card, onClose, onSent }: Props) {
+export function OfferDialog({ seller, sellerName, card, onClose, onSent }: Props) {
+  const sellerLabel = sellerName ?? seller;
   const ref = useRef<HTMLDialogElement>(null);
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
@@ -75,7 +77,7 @@ export function OfferDialog({ seller, card, onClose, onSent }: Props) {
             <div>
               <h2 id="offer-title">Make an offer</h2>
               <p className="offer-card-name">{card.cardName}</p>
-              <p className="offer-card-sub">{card.printing} · {card.condition ?? 'Condition not given'} · sold by {seller}</p>
+              <p className="offer-card-sub">{card.printing} · {card.condition ?? 'Condition not given'} · sold by {sellerLabel}</p>
               <p className="offer-asking">
                 {card.price !== null ? <>Asking <strong>{money(card.price)}</strong></> : 'No asking price. Offer what you think is fair.'}
               </p>
@@ -104,7 +106,7 @@ export function OfferDialog({ seller, card, onClose, onSent }: Props) {
           {comparison ? <p className="offer-compare">{comparison}</p> : null}
 
           <label className="offer-field" htmlFor="offer-note">
-            <span>Note for {seller} <span className="offer-optional">(optional)</span></span>
+            <span>Note for {sellerLabel} <span className="offer-optional">(optional)</span></span>
             <textarea
               id="offer-note"
               maxLength={MAX_NOTE_LENGTH}

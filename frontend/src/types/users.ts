@@ -3,8 +3,10 @@
 // A user, without their password hash
 export interface User {
   id: number;
-  username: string;
+  username: string; // The sign-in name and storefront address. Can't be changed
   email: string;
+  displayName: string | null; // What the app shows for this person. null = show the username
+  avatarUrl: string | null; // The profile picture's address on the backend, or null without one
   created_at?: string; // Only sign up sends this
 }
 
@@ -25,4 +27,17 @@ export interface VerifyResponse {
     iat: number; // When the token was issued (seconds since 1970)
     exp: number; // When the token expires (seconds since 1970)
   };
+}
+
+// PUT /api/users/me. Send only what changes. An empty displayName clears it
+export interface ProfileChange {
+  displayName?: string | null;
+  email?: string;
+}
+
+// PUT /api/users/me/password
+export interface PasswordChange {
+  currentPassword: string;
+  newPassword: string;
+  remember: boolean; // Whether this device stays signed in for 30 days (true) or 12 hours (false)
 }

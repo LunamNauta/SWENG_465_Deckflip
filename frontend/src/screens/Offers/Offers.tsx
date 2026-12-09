@@ -22,6 +22,7 @@ import { errorMessage } from '../../util/errorHelpers';
 import { money } from '../../util/formatHelpers';
 import { compareToAsking, readDollars } from '../../util/offerAmounts';
 import { storefrontPath } from '../../util/storefronts';
+import { buyerName, otherName, sellerName } from '../../util/names';
 
 const PLACEHOLDER_IMAGE = '/assets/tcg-icon.svg';
 
@@ -50,7 +51,7 @@ function when(iso: string): string {
 }
 
 function StatusPill({ negotiation }: { negotiation: Negotiation }) {
-  const other = negotiation.you === 'seller' ? negotiation.buyer : negotiation.seller;
+  const other = otherName(negotiation);
   if (negotiation.status === 'pending') {
     return negotiation.yourTurn
       ? <span className="pill pill-amber">Waiting on you</span>
@@ -67,7 +68,7 @@ function StatusPill({ negotiation }: { negotiation: Negotiation }) {
 
 // The back-and-forth, oldest first, ending with how it closed
 function Steps({ negotiation }: { negotiation: Negotiation }) {
-  const name = (side: OfferStep['madeBy']) => (side === negotiation.you ? 'You' : side === 'buyer' ? negotiation.buyer : negotiation.seller);
+  const name = (side: OfferStep['madeBy']) => (side === negotiation.you ? 'You' : side === 'buyer' ? buyerName(negotiation) : sellerName(negotiation));
   const newest = negotiation.steps[negotiation.steps.length - 1];
   // Accepting and declining are done by whoever didn't make the newest offer. Withdrawing is done by whoever did
   const closer = newest ? (negotiation.status === 'withdrawn' ? newest.madeBy : newest.madeBy === 'buyer' ? 'seller' : 'buyer') : null;
@@ -99,7 +100,7 @@ function Steps({ negotiation }: { negotiation: Negotiation }) {
 // What happens after an offer is accepted: the buyer pays on Stripe, or the two sort it out in the chat
 function PaymentPanel({ negotiation, onError }: { negotiation: Negotiation; onError: (message: string) => void }) {
   const [opening, setOpening] = useState(false);
-  const other = negotiation.you === 'seller' ? negotiation.buyer : negotiation.seller;
+  const other = otherName(negotiation);
   const { payment } = negotiation;
   const tooSmall = Math.round(negotiation.amount * 100) < 50;
 
@@ -166,7 +167,7 @@ function NegotiationCard({ negotiation, onChange }: { negotiation: Negotiation; 
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const other = negotiation.you === 'seller' ? negotiation.buyer : negotiation.seller;
+  const other = otherName(negotiation);
   const dollars = readDollars(amount);
   const sameAmount = dollars !== null && dollars === negotiation.amount;
   const formId = `counter-${negotiation.rootId}`;
@@ -231,8 +232,8 @@ function NegotiationCard({ negotiation, onChange }: { negotiation: Negotiation; 
             <p className="cell-sub">
               {negotiation.card.printing} ·{' '}
               {negotiation.you === 'seller'
-                ? <>Buyer <strong>{negotiation.buyer}</strong></>
-                : <>Seller <Link to={storefrontPath(negotiation.seller)}>{negotiation.seller}</Link></>}
+                ? <>Buyer <strong>{buyerName(negotiation)}</strong></>
+                : <>Seller <Link to={storefrontPath(negotiation.seller)}>{sellerName(negotiation)}</Link></>}
             </p>
           </div>
           <StatusPill negotiation={negotiation} />

@@ -31,6 +31,9 @@ mock_src('api/users/users.repo.ts', {
   db_save_refresh_token: async (user_id: number, hash: string, expires: Date) => { db.tokens.set(hash, { user_id, expires_at: expires.toISOString() }); },
   db_find_refresh_token: async (hash: string) => db.tokens.get(hash) ?? null,
   db_delete_refresh_token: async (hash: string) => { db.tokens.delete(hash); },
+  // The profile functions are tested in profile.test.ts. Here they only have to exist
+  db_get_user_with_hash: async () => null, db_update_profile: async () => null, db_set_password: async () => undefined,
+  db_set_avatar: async () => null, db_clear_avatar: async () => null, db_get_avatar: async () => null,
 });
 
 const { requireAuth } = await import('../../src/core/auth.middleware.ts');
@@ -109,7 +112,7 @@ describe('sign up (POST /api/users)', () => {
 
     assert.equal(res.statusCode, 201);
     const session = res.body as { token: string; refreshToken: string; user: Record<string, unknown> };
-    assert.deepEqual(session.user, { id: 1, username: 'mark', email: 'mark@example.com' });
+    assert.deepEqual(session.user, { id: 1, username: 'mark', email: 'mark@example.com', displayName: null, avatarUrl: null });
     assert.equal(typeof session.refreshToken, 'string');
     assert.equal((jwt.verify(session.token, SECRET) as { id: number }).id, 1);
   });

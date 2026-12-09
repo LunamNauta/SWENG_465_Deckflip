@@ -4,15 +4,15 @@ import { useEffect, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 import { countWaitingOnYou, OFFERS_CHANGED } from '../api/offersApi';
 import { AvatarFace } from '../util/avatar';
-import { readSessionUser } from '../auth/session';
+import { nameOf, useSessionUser } from '../auth/session';
 import { Brand } from './Brand';
 import { Icon } from './Icon';
 import { NAV, isOn } from './nav';
 
 export function Sidebar() {
   const { pathname } = useLocation();
-  const account = readSessionUser();
-  const accountName = account?.username ?? 'Seller';
+  const account = useSessionUser();
+  const accountName = nameOf(account);
   const accountOpen = pathname === '/profile' || pathname === '/logout';
   const [waitingOffers, setWaitingOffers] = useState(0);
 
@@ -71,6 +71,7 @@ export function Sidebar() {
         <AvatarFace userId={account?.id} name={accountName} className="account-initials" />
         <div className="account-copy">
           <p className="account-name">{accountName}</p>
+          <p className="account-plan">Pro seller</p>
         </div>
         <Icon name="chevron-right" size={16} className="more" />
       </NavLink>

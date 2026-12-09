@@ -29,7 +29,8 @@ export class MessageError extends Error {
 export interface ChatMessage {
   id: number;
   mine: boolean;
-  sender: string;
+  sender: string; // Username
+  senderDisplayName: string | null; // What to show instead of the username, or null to show the username
   kind: MessageKind;
   body: string;
   createdAt: Date;
@@ -52,7 +53,7 @@ export async function list_messages(userId: number, offerId: number): Promise<Ch
   await db_mark_read(thread.rootId, userId);
   const rows = await db_list_messages(thread.rootId);
   return rows.map((row) => ({
-    id: row.id, mine: row.senderId === userId, sender: row.sender, kind: row.kind, body: row.body, createdAt: row.createdAt,
+    id: row.id, mine: row.senderId === userId, sender: row.sender, senderDisplayName: row.senderDisplayName, kind: row.kind, body: row.body, createdAt: row.createdAt,
   }));
 }
 

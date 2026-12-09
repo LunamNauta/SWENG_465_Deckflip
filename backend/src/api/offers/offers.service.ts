@@ -57,6 +57,8 @@ export interface Negotiation {
   you: OfferSide;         // Which side the signed-in user is on
   seller: string;         // Usernames
   buyer: string;
+  sellerDisplayName: string | null; // What to show instead of the username, or null to show the username
+  buyerDisplayName: string | null;
   card: {
     tcgplayerId: number;
     printing: string;
@@ -103,6 +105,8 @@ function build_negotiations(rows: OfferRow[], side: OfferSide): Negotiation[] {
         you: side,
         seller: newest.sellerUsername,
         buyer: newest.buyerUsername,
+        sellerDisplayName: newest.sellerDisplayName,
+        buyerDisplayName: newest.buyerDisplayName,
         card: {
           tcgplayerId: newest.tcgplayerId,
           printing: newest.printing,

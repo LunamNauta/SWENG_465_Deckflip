@@ -10,6 +10,7 @@ import type { Negotiation } from '../types/offers';
 import type { ChatMessage, MessageKind } from '../types/payments';
 import { errorMessage } from '../util/errorHelpers';
 import { Icon } from './Icon';
+import { otherName, shownName } from '../util/names';
 
 export const MAX_MESSAGE_LENGTH = 1500; // The backend's limit (messages.service.ts)
 const POLL_MS = 8000;
@@ -54,7 +55,7 @@ export function NegotiationChat({ negotiation, onRead }: Props) {
   const logRef = useRef<HTMLDivElement>(null);
   const lastCount = useRef(0);
 
-  const other = negotiation.you === 'seller' ? negotiation.buyer : negotiation.seller;
+  const other = otherName(negotiation);
   const offerId = negotiation.id;
   const unread = negotiation.unreadMessages;
 
@@ -160,7 +161,7 @@ export function NegotiationChat({ negotiation, onRead }: Props) {
             {messages?.map((message) => (
               <div key={message.id} className={message.mine ? 'chat-msg is-mine' : 'chat-msg'}>
                 <span className="chat-meta">
-                  <strong>{message.mine ? 'You' : message.sender}</strong>
+                  <strong>{message.mine ? 'You' : shownName(message.sender, message.senderDisplayName)}</strong>
                   {' '}<time dateTime={message.createdAt}>{when(message.createdAt)}</time>
                 </span>
                 {message.kind === 'address' ? (

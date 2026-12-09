@@ -8,7 +8,9 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { ApiError, apiRequest } from '../../api/apiHelper';
 import { listOffers, OFFERS_CHANGED } from '../../api/offersApi';
 import { useAuth } from '../../auth/AuthContext';
-import { initials, readSessionUser } from '../../auth/session';
+import { readSessionUser } from '../../auth/session';
+import { PublicAvatar } from '../../util/avatar';
+import { sellerName, shownName } from '../../util/names';
 import { OfferDialog } from '../../components/OfferDialog';
 import { ShareStorefront } from '../../components/ShareStorefront';
 import { useUi } from '../../components/UiContext';
@@ -132,11 +134,15 @@ export function Storefront() {
   const [offering, setOffering] = useState<StorefrontCard | null>(null); // The card the offer dialog is open for
   const viewer = readSessionUser();
 
+  // What to call the seller on screen: their display name once the storefront has loaded, else the username from the address
+  const loadedShop = load.state === 'ready' ? load.shop : null;
+  const sellerLabel = loadedShop ? shownName(loadedShop.username, loadedShop.displayName) : username;
+
   // This screen has no PageHeader, so it names itself for the browser tab and the phone's top bar
   useEffect(() => {
-    document.title = `${username} · Deck Flip`;
+    document.title = `${sellerLabel} · Deck Flip`;
     setPage('Storefront');
-  }, [username, setPage]);
+  }, [sellerLabel, setPage]);
 
   useEffect(() => {
     let cancelled = false;
@@ -193,7 +199,7 @@ export function Storefront() {
   function offerSent(negotiation: Negotiation) {
     setOffering(null);
     setMine((current) => new Map(current).set(cardKey(negotiation.card.tcgplayerId, negotiation.card.printing), negotiation));
-    toast(`Offer of ${money(negotiation.amount)} sent to ${negotiation.seller}.`);
+    toast(`Offer of ${money(negotiation.amount)} sent to ${sellerName(negotiation)}.`);
   }
 
   const back = <Link className="public-back" to="/sellers">← All sellers</Link>;
@@ -221,10 +227,10 @@ export function Storefront() {
     <>
       {back}
       <section className="card storefront-head">
-        <span className="account-initials storefront-initials" aria-hidden="true">{initials(shop.username)}</span>
+        <PublicAvatar avatarUrl={shop.avatarUrl} name={sellerLabel} className="account-initials storefront-initials" />
         <div className="storefront-title">
           <p className="gate-kicker">{isMine ? 'YOUR STOREFRONT' : 'STOREFRONT'}</p>
-          <h1>{shop.username}</h1>
+          <h1>{sellerLabel}</h1>
           <p className="cell-sub">Member since {memberSince(shop.memberSince)}</p>
         </div>
         <ShareStorefront username={shop.username} label="Copy link" />
@@ -249,7 +255,7 @@ export function Storefront() {
           <p className="public-note">
             {isMine
               ? "You haven't published any cards yet. Publish one from Drafts or the Scanner and it shows up here."
-              : `${shop.username} hasn't published any cards yet.`}
+              : `${sellerLabel} hasn't published any cards yet.`}
           </p>
         </section>
       ) : (
@@ -261,7 +267,7 @@ export function Storefront() {
               offerArea={(
                 <OfferArea
                   card={card}
-                  seller={shop.username}
+                  seller={sellerLabel}
                   isMine={isMine}
                   mine={mine.get(cardKey(card.tcgplayerId, card.printing))}
                   onOffer={() => startOffer(card)}
@@ -272,7 +278,7 @@ export function Storefront() {
         </ul>
       )}
 
-      <OfferDialog seller={shop.username} card={offering} onClose={() => setOffering(null)} onSent={offerSent} />
+      <OfferDialog seller={shop.username} sellerName={sellerLabel} card={offering} onClose={() => setOffering(null)} onSent={offerSent} />
     </>
   );
 }

@@ -33,6 +33,17 @@ async function rejection(promise: Promise<unknown>): Promise<{ status: number; m
   assert.fail('expected the call to be rejected');
 }
 
+describe('display names', () => {
+  it('come with the negotiation, next to the usernames that identify each side', async () => {
+    store.displayNames = { [SELLER.id]: 'Charizard Cove' };
+    const negotiation = await service.make_offer(BUYER.id, input(40));
+    assert.equal(negotiation.seller, 'seller');
+    assert.equal(negotiation.sellerDisplayName, 'Charizard Cove');
+    assert.equal(negotiation.buyer, 'buyer');
+    assert.equal(negotiation.buyerDisplayName, null, 'no display name set, so the screens show the username');
+  });
+});
+
 describe('making an offer', () => {
   it('opens a negotiation where it is the seller\'s turn', async () => {
     const negotiation = await service.make_offer(BUYER.id, input(40, { note: 'Can pick up Saturday' }));

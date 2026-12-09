@@ -5,7 +5,8 @@ import type { SyntheticEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { apiRequest } from '../../api/apiHelper';
 import { useAuth } from '../../auth/AuthContext';
-import { initials } from '../../auth/session';
+import { PublicAvatar } from '../../util/avatar';
+import { shownName } from '../../util/names';
 import { useUi } from '../../components/UiContext';
 import type { CardForSale, CardSearchResult, PreviewCard, SellerList, SellerPreview } from '../../types/storefronts';
 import { largeImage } from '../../util/cardImage';
@@ -19,7 +20,7 @@ const SHOWCASE_SIZE = 12;
 
 type Sort = 'cards' | 'value' | 'newest' | 'name';
 
-// What the search box looks for: a seller by username, or a card that sellers have for sale
+// What the search box looks for: a seller by name, or a card that sellers have for sale
 type Mode = 'sellers' | 'cards';
 type CardSort = 'price-low' | 'price-high' | 'name';
 
@@ -36,25 +37,25 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: 'cards', label: 'Most cards' },
   { value: 'value', label: 'Highest listed value' },
   { value: 'newest', label: 'Newest members' },
-  { value: 'name', label: 'Username, A to Z' },
+  { value: 'name', label: 'Name, A to Z' },
 ];
 
 function sortSellers(sellers: SellerPreview[], sort: Sort): SellerPreview[] {
   const sorted = [...sellers];
   if (sort === 'value') sorted.sort((a, b) => b.totalValue - a.totalValue);
   if (sort === 'newest') sorted.sort((a, b) => b.memberSince.localeCompare(a.memberSince));
-  if (sort === 'name') sorted.sort((a, b) => a.username.localeCompare(b.username));
+  if (sort === 'name') sorted.sort((a, b) => shownName(a.username, a.displayName).localeCompare(shownName(b.username, b.displayName)));
   return sorted; // 'cards' is the order the backend already sends
 }
 
 // Cards for the "For sale on Deckflip" grid: each seller's newest card first, then each one's second newest, and so on,
 // so one seller with a big binder doesn't fill the whole grid
-function showcase(sellers: SellerPreview[]): { card: PreviewCard; seller: string }[] {
-  const picked: { card: PreviewCard; seller: string }[] = [];
+function showcase(sellers: SellerPreview[]): { card: PreviewCard; seller: string; label: string }[] {
+  const picked: { card: PreviewCard; seller: string; label: string }[] = [];
   for (let round = 0; round < BINDER_POCKETS; round += 1) {
     for (const seller of sellers) {
       const card = seller.previewCards[round];
-      if (card && picked.length < SHOWCASE_SIZE) picked.push({ card, seller: seller.username });
+      if (card && picked.length < SHOWCASE_SIZE) picked.push({ card, seller: seller.username, label: shownName(seller.username, seller.displayName) });
     }
   }
   return picked;
@@ -102,9 +103,9 @@ function SellerCard({ seller }: { seller: SellerPreview }) {
     <Link className="seller-card" to={storefrontPath(seller.username)}>
       <Binder cards={seller.previewCards} />
       <div className="seller-top">
-        <span className="account-initials seller-initials" aria-hidden="true">{initials(seller.username)}</span>
+        <PublicAvatar avatarUrl={seller.avatarUrl} name={shownName(seller.username, seller.displayName)} className="account-initials seller-initials" />
         <div className="seller-who">
-          <p className="seller-name">{seller.username}</p>
+          <p className="seller-name">{shownName(seller.username, seller.displayName)}</p>
           <p className="cell-sub">Member since {memberSince(seller.memberSince)}</p>
         </div>
       </div>
@@ -194,7 +195,7 @@ export function Sellers() {
   // Few enough sellers to filter and sort here instead of asking the backend
   const typed = query.trim().toLowerCase();
   const shown = useMemo(
-    () => sortSellers((sellers ?? []).filter((seller) => seller.username.toLowerCase().includes(typed)), sort),
+    () => sortSellers((sellers ?? []).filter((seller) => `${seller.username} ${seller.displayName ?? ''}`.toLowerCase().includes(typed)), sort),
     [sellers, typed, sort],
   );
   const featured = useMemo(() => showcase(sellers ?? []), [sellers]);
@@ -213,7 +214,7 @@ export function Sellers() {
   if (error) message = `Couldn't load sellers: ${error}`;
   else if (sellers === null) message = 'Loading sellers…';
   else if (sellers.length === 0) message = 'No one has published a card yet. Sellers show up here once they publish their first one.';
-  else if (shown.length === 0) message = `No seller's username contains "${query.trim()}".`;
+  else if (shown.length === 0) message = `No seller's name contains "${query.trim()}".`;
 
   // What to say under the search box in card mode
   let cardMessage: string | null = null;
@@ -273,12 +274,12 @@ export function Sellers() {
           </div>
           <label className="search">
             <img src="/assets/search.svg" alt="" width={17} height={17} />
-            <span className="sr-only">{mode === 'sellers' ? 'Find a seller by username' : 'Search cards for sale'}</span>
+            <span className="sr-only">{mode === 'sellers' ? 'Find a seller by name' : 'Search cards for sale'}</span>
             <input
               id="seller-search"
               type="search"
               autoComplete="off"
-              placeholder={mode === 'sellers' ? 'Find a seller by username' : 'Search cards for sale, e.g. charizard obsidian'}
+              placeholder={mode === 'sellers' ? 'Find a seller by name' : 'Search cards for sale, e.g. charizard obsidian'}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -315,7 +316,7 @@ export function Sellers() {
                         </span>
                         <span className="showcase-foot">
                           {card.price !== null ? <strong>{money(card.price)}</strong> : <span className="showcase-no-price">No price set</span>}
-                          <span className="showcase-seller">from {card.seller}</span>
+                          <span className="showcase-seller">from {shownName(card.seller, card.sellerDisplayName)}</span>
                         </span>
                         {card.offerAccepted ? <span className="pill pill-amber">Offer accepted</span> : null}
                       </span>
@@ -345,7 +346,7 @@ export function Sellers() {
             <p>The newest cards from each seller. Open one to see the rest of that seller's storefront.</p>
           </div>
           <ul className="showcase-grid">
-            {featured.map(({ card, seller }, index) => (
+            {featured.map(({ card, seller, label }, index) => (
               <li key={`${seller}-${card.tcgplayerId}-${index}`}>
                 <Link className="showcase-link" to={storefrontPath(seller)}>
                   <img className="showcase-image" src={cardImage(card)} alt={`${card.cardName} card`} loading="lazy" onError={showPlaceholder} />
@@ -354,7 +355,7 @@ export function Sellers() {
                     <span className="showcase-meta">{card.printing}</span>
                     <span className="showcase-foot">
                       {card.price !== null ? <strong>{money(card.price)}</strong> : <span className="showcase-no-price">No price set</span>}
-                      <span className="showcase-seller">from {seller}</span>
+                      <span className="showcase-seller">from {label}</span>
                     </span>
                   </span>
                 </Link>

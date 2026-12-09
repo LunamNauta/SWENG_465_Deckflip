@@ -9,7 +9,7 @@ const logs = await quiet_app();
 
 const SELLER = 1, BUYER = 2, STRANGER = 3;
 
-interface Row { id: number; rootId: number; senderId: number; sender: string; kind: 'text' | 'address'; body: string; createdAt: Date; readAt: Date | null; ageSeconds: number }
+interface Row { id: number; rootId: number; senderId: number; sender: string; senderDisplayName: string | null; kind: 'text' | 'address'; body: string; createdAt: Date; readAt: Date | null; ageSeconds: number }
 const store = { rows: [] as Row[], nextId: 1, nextRecent: null as number | null, dbDown: false };
 // Offers 10 -> 11 -> 12 are one negotiation (12 counters 11 counters 10). Offer 20 is someone else's
 const threads: Record<number, { rootId: number; sellerId: number; buyerId: number }> = {
@@ -19,18 +19,19 @@ const threads: Record<number, { rootId: number; sellerId: number; buyerId: numbe
   20: { rootId: 20, sellerId: 8, buyerId: 9 },
 };
 const names: Record<number, string> = { [SELLER]: 'seller', [BUYER]: 'buyer', [STRANGER]: 'stranger' };
+const displayNames: Record<number, string> = { [SELLER]: 'Charizard Cove' }; // The buyer and stranger have none
 
 mock_src('api/messages/messages.repo.ts', {
   db_find_thread: async (offerId: number) => {
     if (store.dbDown) throw new Error('connection refused');
     return threads[offerId] ?? null;
   },
-  db_list_messages: async (rootId: number) => store.rows.filter((r) => r.rootId === rootId).map(({ id, senderId, sender, kind, body, createdAt }) => ({ id, senderId, sender, kind, body, createdAt })),
+  db_list_messages: async (rootId: number) => store.rows.filter((r) => r.rootId === rootId).map(({ id, senderId, sender, senderDisplayName, kind, body, createdAt }) => ({ id, senderId, sender, senderDisplayName, kind, body, createdAt })),
   db_mark_read: async (rootId: number, userId: number) => {
     for (const row of store.rows) if (row.rootId === rootId && row.senderId !== userId && !row.readAt) row.readAt = new Date();
   },
   db_add_message: async (rootId: number, senderId: number, kind: 'text' | 'address', body: string) => {
-    const row: Row = { id: store.nextId++, rootId, senderId, sender: names[senderId] ?? 'x', kind, body, createdAt: new Date(), readAt: null, ageSeconds: 0 };
+    const row: Row = { id: store.nextId++, rootId, senderId, sender: names[senderId] ?? 'x', senderDisplayName: displayNames[senderId] ?? null, kind, body, createdAt: new Date(), readAt: null, ageSeconds: 0 };
     store.rows.push(row);
     return row.id;
   },
@@ -59,9 +60,15 @@ describe('send_message', () => {
   it('stores the message and returns the whole chat as the sender sees it', async () => {
     const chat = await service.send_message(BUYER, 10, 'text', 'Hi, I paid by Venmo');
     assert.equal(chat.length, 1);
-    assert.deepEqual({ ...chat[0], createdAt: undefined }, { id: 1, mine: true, sender: 'buyer', kind: 'text', body: 'Hi, I paid by Venmo', createdAt: undefined });
+    assert.deepEqual({ ...chat[0], createdAt: undefined }, { id: 1, mine: true, sender: 'buyer', senderDisplayName: null, kind: 'text', body: 'Hi, I paid by Venmo', createdAt: undefined });
     const asSeller = await service.list_messages(SELLER, 10);
     assert.equal(asSeller[0]!.mine, false, 'the other person sees it as theirs-not');
+  });
+
+  it("carries the sender's display name next to their username", async () => {
+    const chat = await service.send_message(SELLER, 10, 'text', 'Shipped it');
+    assert.equal(chat[0]!.sender, 'seller');
+    assert.equal(chat[0]!.senderDisplayName, 'Charizard Cove');
   });
 
   it('trims the text, and refuses an empty or blank message (400)', async () => {

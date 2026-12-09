@@ -23,6 +23,7 @@ Two kinds, both written with Node's built-in test runner (`node:test`). Nothing 
 | `stripe-connect.test.ts` | Exactly what we send Stripe for seller accounts, onboarding, dashboard links and Checkout (the requests we had to fix by hand) |
 | `messages.test.ts` | Chat access, shared chat across counter-offers, rate limit, read marks |
 | `routes.test.ts` | Every route needs sign-in unless it is on a short, explained public list. A new route is protected by default |
+| `profile.test.ts` | The signed-in user's account: display name, email, picture, and the password change (current password required, wrong guesses limited, other devices signed out) |
 | `ebay-inventory-draft.test.ts` | Making the draft eBay lists from a card that is only in the inventory (Search and Collector add cards without one) |
 | `market.test.ts`, `ebay-*.test.ts`, `tcgcsv-split-name.test.ts` | Portfolio and price math, eBay listing and notification rules, eBay error parsing, card-name parsing |
 | `validation`, `crypto`, `config`, `logger` | The small shared modules |
@@ -36,6 +37,8 @@ Two kinds, both written with Node's built-in test runner (`node:test`). Nothing 
 | `payments.test.ts` | Paying with Stripe scripted: one page per offer, paid exactly once, duplicate payment logged, late bank transfers |
 | `users.test.ts` | Sign up, sign in, refresh tokens in the database, with real bcrypt and jsonwebtoken |
 | `messages.test.ts` | The chat across a chain of counters, unread counts, the rate-limit window |
+| `profile.test.ts` | The same account changes against the real SQL and over real HTTP: unique emails, picture bytes and size limit, other sessions revoked, older databases getting the new columns |
+| `display-names.test.ts` | A display name and picture reach the Sellers page, storefront, card search, offers and chat; the username still identifies the person |
 | `ebay-publish-draft.test.ts` | eBay finds or makes the draft for an inventory card, and still refuses one that is live |
 
 ## Running the integration tests

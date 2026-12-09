@@ -9,6 +9,7 @@ export interface MessageRow {
   id: number;
   senderId: number;
   sender: string; // Username
+  senderDisplayName: string | null;
   kind: MessageKind;
   body: string;
   createdAt: Date;
@@ -41,7 +42,7 @@ export async function db_find_thread(offerId: number): Promise<Thread | null> {
 // A chat's messages, oldest first
 export async function db_list_messages(rootId: number): Promise<MessageRow[]> {
   return await query<MessageRow>(
-    `SELECT m.id, m.sender_id AS "senderId", u.username AS sender, m.kind, m.body, m.created_at AS "createdAt"
+    `SELECT m.id, m.sender_id AS "senderId", u.username AS sender, u.display_name AS "senderDisplayName", m.kind, m.body, m.created_at AS "createdAt"
      FROM order_messages m JOIN users u ON u.id = m.sender_id
      WHERE m.offer_id = $1
      ORDER BY m.id`,

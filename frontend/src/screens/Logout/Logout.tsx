@@ -4,13 +4,13 @@ import { PageHeader } from '../../components/PageHeader';
 import { Icon } from '../../components/Icon';
 import { useAuth } from '../../auth/AuthContext';
 import { AvatarFace } from '../../util/avatar';
-import { readSessionUser } from '../../auth/session';
+import { nameOf, useSessionUser } from '../../auth/session';
 
 export function Logout() {
   const navigate = useNavigate();
   const { logout } = useAuth();
-  const account = readSessionUser();
-  const name = account?.username ?? 'Seller';
+  const account = useSessionUser();
+  const name = nameOf(account);
 
   return (
     <>
@@ -29,6 +29,7 @@ export function Logout() {
             <AvatarFace userId={account?.id} name={name} className="profile-avatar sm" />
             <div>
               <strong>{name}</strong>
+              <span>Pro seller</span>
             </div>
             <em>Current account</em>
           </div>

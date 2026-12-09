@@ -50,6 +50,7 @@ const PUBLIC: Record<string, string> = {
   'POST /api/users/login': 'sign in',
   'POST /api/users/refresh': 'trades a refresh token for an access token, so the access token may be gone',
   'POST /api/users/logout': 'revokes the refresh token it is given',
+  'GET /api/users/:id/avatar': 'a profile picture is an <img> source, which cannot send the sign-in token',
   'GET /api/storefronts': 'public storefronts',
   'GET /api/storefronts/search/cards': 'public storefronts',
   'GET /api/storefronts/:username': 'public storefronts',

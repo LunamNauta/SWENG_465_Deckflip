@@ -4,7 +4,7 @@
 import { mock_src } from './mocks.ts';
 
 export interface StoredOffer {
-  id: number; sellerId: number; sellerUsername: string; buyerId: number; buyerUsername: string;
+  id: number; sellerId: number; sellerUsername: string; sellerDisplayName: string | null; buyerId: number; buyerUsername: string; buyerDisplayName: string | null;
   tcgplayerId: number; printing: string; cardName: string; cardImage: string | null; askingPrice: number | null;
   amount: number; note: string | null; madeBy: 'buyer' | 'seller';
   status: 'pending' | 'accepted' | 'declined' | 'countered' | 'withdrawn';
@@ -25,6 +25,7 @@ export const store = {
   readySellers: new Set<number>(),
   payments: [] as { offerId: number; status: string; paidAt: Date | null }[],
   unread: new Map<number, number>(),
+  displayNames: {} as Record<number, string>, // A user id's display name. A user without one shows their username
 };
 
 export function reset_store(): void {
@@ -35,6 +36,7 @@ export function reset_store(): void {
   store.readySellers = new Set();
   store.payments = [];
   store.unread = new Map();
+  store.displayNames = {};
 }
 
 const tick = (): Date => new Date((store.clock += 1000));
@@ -62,7 +64,8 @@ export function mock_offers_data(): void {
       }
       const created = tick();
       const offer: StoredOffer = {
-        id: store.nextId++, sellerId: input.sellerId, sellerUsername: name_of(input.sellerId), buyerId: input.buyerId, buyerUsername: name_of(input.buyerId),
+        id: store.nextId++, sellerId: input.sellerId, sellerUsername: name_of(input.sellerId), sellerDisplayName: store.displayNames[input.sellerId] ?? null,
+        buyerId: input.buyerId, buyerUsername: name_of(input.buyerId), buyerDisplayName: store.displayNames[input.buyerId] ?? null,
         tcgplayerId: input.tcgplayerId, printing: input.printing, cardName: input.card.cardName, cardImage: input.card.cardImage, askingPrice: input.card.price,
         amount: input.amount, note: input.note, madeBy: 'buyer', status: 'pending', parentId: null, createdAt: created, respondedAt: null,
       };

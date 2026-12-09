@@ -4,7 +4,9 @@ import type { Game } from './drafts';
 
 // GET /api/storefronts: one seller on the Sellers page
 export interface SellerSummary {
-  username: string;
+  username: string;       // Their address (/u/<username>). Never changes
+  displayName: string | null; // What to show for them instead of the username, or null to show the username
+  avatarUrl: string | null;   // Their profile picture's address on the backend, or null
   memberSince: string;    // ISO date, when they signed up
   cardCount: number;      // Published cards
   totalValue: number;     // USD, the sum of those cards' prices. A card with no price counts as 0
@@ -52,6 +54,7 @@ export interface Storefront extends SellerSummary {
 // GET /api/storefronts/search/cards?q=: a published card, and the seller who has it
 export interface CardForSale extends StorefrontCard {
   seller: string; // Username. Their storefront is at /u/<seller>
+  sellerDisplayName: string | null; // What to show for them instead of the username, or null
 }
 
 export interface CardSearchResult {

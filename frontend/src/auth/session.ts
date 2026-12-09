@@ -1,11 +1,17 @@
 // Where the browser keeps the signed-in session (the tokens from POST /api/users/login, see users.controller.ts).
 //   "Stay signed in" checked:   localStorage, kept after the browser closes
 //   "Stay signed in" unchecked: sessionStorage, cleared when the tab closes
-// Keys: authToken (15 minute access token), refreshToken, user ({ id, username, email })
+// Keys: authToken (15 minute access token), refreshToken, user ({ id, username, email, displayName, avatarUrl })
+// The 'deckflip-session-user' event fires whenever the saved user changes, so every screen showing it can update (useSessionUser)
+import { useEffect, useState } from 'react';
+
 export interface SessionUser {
   id: number;
   username: string;
   email: string;
+  // Sessions saved before profiles existed have neither
+  displayName?: string | null;
+  avatarUrl?: string | null;
 }
 
 export interface SessionTokens {
@@ -17,6 +23,7 @@ export interface SessionTokens {
 const ACCESS_KEY = 'authToken';
 const REFRESH_KEY = 'refreshToken';
 const USER_KEY = 'user';
+const USER_EVENT = 'deckflip-session-user';
 
 function readStored(key: string): { value: string; remember: boolean } | null {
   const sessionValue = sessionStorage.getItem(key);
@@ -62,6 +69,32 @@ export function saveSession(session: SessionTokens, remember: boolean) {
   store.setItem(ACCESS_KEY, session.token);
   store.setItem(REFRESH_KEY, session.refreshToken);
   store.setItem(USER_KEY, JSON.stringify(session.user));
+  window.dispatchEvent(new Event(USER_EVENT));
+}
+
+// Replace the saved user (after a profile change), in the same place the session is kept, so it lasts as long as the session.
+// Does nothing when nobody is signed in
+export function updateSessionUser(user: SessionUser): void {
+  const store = readStored(USER_KEY)?.remember ? localStorage : sessionStorage;
+  if (!readStored(USER_KEY)) return;
+  store.setItem(USER_KEY, JSON.stringify(user));
+  window.dispatchEvent(new Event(USER_EVENT));
+}
+
+// The signed-in user, kept up to date: re-renders when saveSession or updateSessionUser changes it
+export function useSessionUser(): SessionUser | null {
+  const [user, setUser] = useState(readSessionUser);
+  useEffect(() => {
+    const sync = () => setUser(readSessionUser());
+    window.addEventListener(USER_EVENT, sync);
+    return () => window.removeEventListener(USER_EVENT, sync);
+  }, []);
+  return user;
+}
+
+// The name to show for someone: their display name, else their username
+export function nameOf(user: SessionUser | null): string {
+  return user?.displayName?.trim() || user?.username || 'Seller';
 }
 
 export function clearSession() {
@@ -70,6 +103,7 @@ export function clearSession() {
     store.removeItem(REFRESH_KEY);
     store.removeItem(USER_KEY);
   }
+  window.dispatchEvent(new Event(USER_EVENT));
 }
 
 export function initials(name: string) {

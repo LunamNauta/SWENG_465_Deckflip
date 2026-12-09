@@ -7,7 +7,11 @@ CREATE TABLE users (
   username      TEXT NOT NULL UNIQUE,
   email         TEXT NOT NULL UNIQUE,
   password_hash TEXT,  -- nullable until auth is implemented
-  created_at    TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  display_name  TEXT,  -- What the app shows for this person. Null = show the username (the sign-in name and storefront address)
+  avatar        BYTEA, -- The profile picture's image file (a small JPEG, PNG or WebP). Null = no picture
+  avatar_type   TEXT,  -- Its content type, e.g. 'image/jpeg'
+  avatar_updated_at TIMESTAMPTZ -- Changes with the picture, so the browser's cached copy is replaced
 );
 
 -- One row per signed-in device. The raw token stays in the browser; only its hash is stored.

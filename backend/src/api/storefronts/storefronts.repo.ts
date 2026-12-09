@@ -1,12 +1,20 @@
 // SQL for the public storefronts: what anyone, signed in or not, can see about a seller and the cards they've published.
-// Reads the users and inventories tables. Only usernames, sign-up dates and published cards leave this file, never emails,
-// drafts, or anything else a seller hasn't put up for sale
+// Reads the users and inventories tables. Only usernames, display names, profile picture addresses, sign-up dates and published
+// cards leave this file, never emails, drafts, or anything else a seller hasn't put up for sale
 import { query } from '../../core/db.ts';
 import type { Game } from '../../core/games.ts';
 
+// The address of a user's profile picture, or null without one, written in SQL so it matches users.controller.ts's public_user.
+// The number after ?v= changes with the picture, so the browser's cached copy is never stale
+const avatar_url_sql = (user: string): string =>
+  `CASE WHEN ${user}.avatar IS NULL THEN NULL
+        ELSE '/api/users/' || ${user}.id || '/avatar?v=' || round(EXTRACT(EPOCH FROM ${user}.avatar_updated_at) * 1000)::bigint END`;
+
 // One seller on the Sellers page
 export interface SellerSummary {
-  username: string;
+  username: string;       // Their address (/u/<username>). Never changes
+  displayName: string | null; // What to show for them instead, or null to show the username
+  avatarUrl: string | null;   // Their profile picture, or null
   memberSince: Date;      // When they signed up (users.created_at)
   cardCount: number;      // Published cards
   totalValue: number;     // Sum of those cards' prices in USD. A card with no price counts as $0
@@ -33,6 +41,8 @@ export interface SellerPreview extends SellerSummary {
 // What the seller query sends back, before the sites are read and the cards cut down
 interface SellerRow {
   username: string;
+  displayName: string | null;
+  avatarUrl: string | null;
   memberSince: Date;
   cardCount: number;
   totalValue: number;
@@ -70,6 +80,8 @@ function distinct_sites(texts: (string | null)[]): string[] {
 export async function db_list_sellers(): Promise<SellerPreview[]> {
   const rows = await query<SellerRow>(
     `SELECT u.username,
+            u.display_name AS "displayName",
+            ${avatar_url_sql('u')} AS "avatarUrl",
             u.created_at AS "memberSince",
             COUNT(*)::int AS "cardCount",
             COALESCE(SUM(c.price), 0) AS "totalValue",
@@ -131,8 +143,9 @@ interface StorefrontCardRow extends Omit<StorefrontCard, 'marketplaces'> {
  * @returns {Promise<Storefront | null>} null if no user has that username. A user with nothing published gets cards: []
  */
 export async function db_get_storefront(username: string): Promise<Storefront | null> {
-  const users = await query<{ id: number; username: string; memberSince: Date }>(
-    'SELECT id, username, created_at AS "memberSince" FROM users WHERE username = $1',
+  const users = await query<{ id: number; username: string; displayName: string | null; avatarUrl: string | null; memberSince: Date }>(
+    `SELECT u.id, u.username, u.display_name AS "displayName", ${avatar_url_sql('u')} AS "avatarUrl", u.created_at AS "memberSince"
+     FROM users u WHERE u.username = $1`,
     [username],
   );
   const user = users[0];
@@ -170,6 +183,8 @@ export async function db_get_storefront(username: string): Promise<Storefront | 
 
   return {
     username: user.username,
+    displayName: user.displayName,
+    avatarUrl: user.avatarUrl,
     memberSince: user.memberSince,
     cardCount: cards.length,
     totalValue: totalCents / 100,
@@ -181,6 +196,7 @@ export async function db_get_storefront(username: string): Promise<Storefront | 
 // One published card in the Sellers page's card search: the card, and whose it is
 export interface CardForSale extends StorefrontCard {
   seller: string; // Username
+  sellerDisplayName: string | null; // What to show for them instead, or null to show the username
 }
 
 // Most results one search sends back, so a search for "a" can't dump everyone's inventory
@@ -196,7 +212,7 @@ function like_pattern(term: string): string {
  * A word matches if it's in the card's name, set, collector number, printing or grade. Every word has to match somewhere,
  * in any order, so "charizard obsidian", "obsidian 125" and "charizard psa 10" all work. A card with no price comes last.
  * Reads inventories the same way db_get_storefront does, so a card that isn't published (a draft, sold) never shows up.
- * Only usernames and card details leave this function, never emails.
+ * Only usernames, display names and card details leave this function, never emails.
  *
  * @param {string[]} terms The words typed, already trimmed, with nothing empty
  * @returns {Promise<CardForSale[]>} At most SEARCH_LIMIT cards
@@ -209,8 +225,9 @@ export async function db_search_cards(terms: string[]): Promise<CardForSale[]> {
              OR c.printing ILIKE ${param} OR c.grade ILIKE ${param})`;
   });
 
-  const rows = await query<StorefrontCardRow & { seller: string }>(
+  const rows = await query<StorefrontCardRow & { seller: string; sellerDisplayName: string | null }>(
     `SELECT u.username AS seller,
+            u.display_name AS "sellerDisplayName",
             c.card_id AS "tcgplayerId",
             c.card_name AS "cardName",
             c.set_name AS "setName",

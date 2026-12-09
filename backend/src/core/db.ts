@@ -104,6 +104,13 @@ export async function initDatabase(): Promise<void> {
       created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
     );
   `;
+  // Profile details, added after users was created, so databases made before them get the columns too. Same as db/init/01_schema.sql
+  const addUserProfileQueries = [
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT',
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar BYTEA',
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_type TEXT',
+    'ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_updated_at TIMESTAMPTZ',
+  ];
   const createRefreshTokensTableQuery = `
     CREATE TABLE IF NOT EXISTS refresh_tokens (
       id SERIAL PRIMARY KEY,
@@ -268,6 +275,7 @@ export async function initDatabase(): Promise<void> {
   ];
   try {
     await query(createUsersTableQuery);
+    for (const profileQuery of addUserProfileQueries) await query(profileQuery);
     await query(createRefreshTokensTableQuery);
     await query(createMarketDataCacheTableQuery);
     await query(addDraftCardsightIdQuery);

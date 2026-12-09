@@ -33,7 +33,7 @@ describe('sign up', () => {
     const res = await sign_up();
     assert.equal(res.statusCode, 201);
     const session = res.body as Session;
-    assert.deepEqual(session.user, { id: 1, username: 'alice', email: 'alice@example.com' });
+    assert.deepEqual(session.user, { id: 1, username: 'alice', email: 'alice@example.com', displayName: null, avatarUrl: null });
     assert.ok(!JSON.stringify(res.body).includes('password'));
 
     const [row] = await db.query<{ password_hash: string }>('SELECT password_hash FROM users');

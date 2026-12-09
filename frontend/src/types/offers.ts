@@ -24,6 +24,8 @@ export interface Negotiation {
   you: OfferSide;
   seller: string;       // Usernames
   buyer: string;
+  sellerDisplayName: string | null; // What to show instead of the username. null: show the username (util/names.ts)
+  buyerDisplayName: string | null;
   card: {
     tcgplayerId: number;
     printing: string;

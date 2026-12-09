@@ -7,13 +7,19 @@
 import { createHash, randomBytes } from 'node:crypto';
 import type { Request, Response } from 'express';
 import {
+  db_clear_avatar,
   db_create_user,
   db_delete_refresh_token,
   db_find_refresh_token,
+  db_get_avatar,
   db_get_user_by_id,
+  db_get_user_with_hash,
   db_get_user_by_username,
   db_get_users,
   db_save_refresh_token,
+  db_set_avatar,
+  db_set_password,
+  db_update_profile,
 } from './users.repo.ts';
 import type { User } from './users.repo.ts';
 import jwt from 'jsonwebtoken';
@@ -31,8 +37,16 @@ const ACCESS_TOKEN_TTL = '15m';
 const REMEMBER_REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
 const SESSION_REFRESH_MS = 12 * 60 * 60 * 1000;
 
-function public_user(user: User) {
-  return { id: user.id, username: user.username, email: user.email };
+// What the browser keeps about the signed-in user. displayName is null until they set one (show the username then).
+// avatarUrl is null without a picture; its ?v= changes with the picture, so a new one is never hidden by the browser's cache
+export function public_user(user: User) {
+  return {
+    id: user.id,
+    username: user.username,
+    email: user.email,
+    displayName: user.display_name ?? null,
+    avatarUrl: user.avatar_version == null ? null : `/api/users/${user.id}/avatar?v=${Math.round(user.avatar_version)}`,
+  };
 }
 
 function hash_refresh_token(token: string) {
@@ -204,4 +218,246 @@ export async function post_users_logout(req: Request, res: Response): Promise<vo
   }
 
   res.status(200).json({ message: 'Signed out.' });
+}
+
+//------------------------------
+// The signed-in user's own account
+//------------------------------
+
+const MAX_DISPLAY_NAME = 50;
+const MAX_EMAIL = 100;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// A new password has to be at least this long. bcrypt only reads the first 72 bytes, so a longer one is refused
+// instead of being quietly cut short
+export const MIN_PASSWORD_LENGTH = 8;
+const MAX_PASSWORD_BYTES = 72;
+
+// The largest picture the server keeps. The Profile screen sends a 256 pixel square JPEG, about 20 KB
+export const MAX_AVATAR_BYTES = 512 * 1024;
+
+// GET /api/users/me - The signed-in user, as the browser keeps it. Lets another device's changes show up
+export async function get_users_me(_req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId;
+  try {
+    const user = await db_get_user_by_id(userId);
+    if (!user) {
+      res.status(404).json({ error: 'That account no longer exists.' });
+      return;
+    }
+    res.status(200).json(public_user(user));
+  }
+  catch (err) {
+    log.error('Failed to get the signed-in user', err);
+    res.status(500).json({ error: 'Failed to get your account.' });
+  }
+}
+
+// PUT /api/users/me - Change the display name and/or email. Send only what changes. An empty displayName clears it
+export async function put_users_me(req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId;
+  const { displayName, email } = req.body as { displayName?: unknown; email?: unknown };
+  const change: { displayName?: string | null; email?: string } = {};
+
+  if (displayName !== undefined) {
+    if (displayName !== null && typeof displayName !== 'string') {
+      res.status(400).json({ error: 'Display name must be text.' });
+      return;
+    }
+    const name = (displayName ?? '').trim();
+    if (name.length > MAX_DISPLAY_NAME) {
+      res.status(400).json({ error: `Display name can be at most ${MAX_DISPLAY_NAME} characters.` });
+      return;
+    }
+    change.displayName = name === '' ? null : name;
+  }
+
+  if (email !== undefined) {
+    const address = typeof email === 'string' ? email.trim() : '';
+    if (!EMAIL_SHAPE.test(address) || address.length > MAX_EMAIL) {
+      res.status(400).json({ error: 'Enter a valid email address.' });
+      return;
+    }
+    change.email = address;
+  }
+
+  if (change.displayName === undefined && change.email === undefined) {
+    res.status(400).json({ error: 'Send a displayName or an email to change.' });
+    return;
+  }
+
+  try {
+    const user = await db_update_profile(userId, change);
+    if (!user) {
+      // Either the email is another account's username, or the account is gone
+      const exists = await db_get_user_by_id(userId);
+      res.status(exists ? 409 : 404).json({ error: exists ? 'That email is already used by another account.' : 'That account no longer exists.' });
+      return;
+    }
+    res.status(200).json(public_user(user));
+  }
+  catch (err) {
+    // 23505 is Postgres's unique violation: another account has this email
+    if ((err as { code?: string }).code === '23505') {
+      res.status(409).json({ error: 'That email is already used by another account.' });
+      return;
+    }
+    log.error('Failed to update the profile', err);
+    res.status(500).json({ error: 'Failed to save your profile.' });
+  }
+}
+
+// Wrong "current password" guesses, per user, so a stolen access token can't be used to guess the password.
+// Kept in memory: it resets when the server restarts, which is fine for a brake on guessing
+const MAX_PASSWORD_GUESSES = 5;
+const PASSWORD_GUESS_WINDOW_MS = 15 * 60 * 1000;
+const passwordGuesses = new Map<number, number[]>();
+
+function recent_guesses(userId: number): number[] {
+  const recent = (passwordGuesses.get(userId) ?? []).filter((time) => Date.now() - time < PASSWORD_GUESS_WINDOW_MS);
+  passwordGuesses.set(userId, recent);
+  return recent;
+}
+
+// For the tests: forget every guess
+export function reset_password_guesses(): void {
+  passwordGuesses.clear();
+}
+
+// PUT /api/users/me/password - Change the password. The current one is required.
+// Every other device is signed out (all refresh tokens are deleted); this device gets a new session in the response,
+// kept for 30 days if remember is true, else 12 hours. Other devices' access tokens still work until they expire, at most 15 minutes
+export async function put_users_me_password(req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId;
+  const { currentPassword, newPassword, remember } = req.body as { currentPassword?: unknown; newPassword?: unknown; remember?: unknown };
+
+  if (typeof currentPassword !== 'string' || currentPassword === '') {
+    res.status(400).json({ error: 'Enter your current password.' });
+    return;
+  }
+  if (typeof newPassword !== 'string' || newPassword.length < MIN_PASSWORD_LENGTH) {
+    res.status(400).json({ error: `The new password must be at least ${MIN_PASSWORD_LENGTH} characters.` });
+    return;
+  }
+  if (Buffer.byteLength(newPassword) > MAX_PASSWORD_BYTES) {
+    res.status(400).json({ error: `The new password can be at most ${MAX_PASSWORD_BYTES} bytes long.` });
+    return;
+  }
+  if (newPassword === currentPassword) {
+    res.status(400).json({ error: 'The new password must be different from the current one.' });
+    return;
+  }
+
+  if (recent_guesses(userId).length >= MAX_PASSWORD_GUESSES) {
+    res.status(429).json({ error: 'Too many wrong passwords. Try again in 15 minutes.' });
+    return;
+  }
+
+  try {
+    const user = await db_get_user_with_hash(userId);
+    if (!user?.password_hash) {
+      res.status(404).json({ error: 'That account no longer exists.' });
+      return;
+    }
+
+    // Not a 401: the frontend takes a 401 to mean the sign-in expired. This is a wrong answer, not an expired session
+    if (!(await bcrypt.compare(currentPassword, user.password_hash))) {
+      recent_guesses(userId).push(Date.now());
+      res.status(403).json({ error: 'Your current password is incorrect.' });
+      return;
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+    await db_set_password(userId, passwordHash);
+    passwordGuesses.delete(userId);
+
+    const session = await issue_session(user, refresh_expiry(remember === true));
+    log.info('Changed a password', { userId });
+    res.status(200).json({ message: 'Password changed. Your other devices were signed out.', ...session });
+  }
+  catch (err) {
+    log.error('Failed to change the password', err);
+    res.status(500).json({ error: 'Failed to change your password.' });
+  }
+}
+
+// The image types a profile picture can be, and the first bytes of each. A file's own claim of its type isn't trusted:
+// the bytes are checked, because the picture is served back to other people's browsers
+function image_type(bytes: Buffer): string | null {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.length > 8 && bytes.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return 'image/png';
+  if (bytes.length > 12 && bytes.subarray(0, 4).toString('latin1') === 'RIFF' && bytes.subarray(8, 12).toString('latin1') === 'WEBP') return 'image/webp';
+  return null;
+}
+
+// PUT /api/users/me/avatar - Save the profile picture. The body is the image file itself (JPEG, PNG or WebP), at most 512 KB
+export async function put_users_me_avatar(req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId;
+  const body: unknown = req.body;
+
+  if (!Buffer.isBuffer(body) || body.length === 0) {
+    res.status(400).json({ error: 'Send the picture as the request body, with a Content-Type of image/jpeg, image/png or image/webp.' });
+    return;
+  }
+  const type = image_type(body);
+  if (!type) {
+    res.status(400).json({ error: 'That is not a JPEG, PNG or WebP image.' });
+    return;
+  }
+
+  try {
+    const user = await db_set_avatar(userId, body, type);
+    if (!user) {
+      res.status(404).json({ error: 'That account no longer exists.' });
+      return;
+    }
+    res.status(200).json(public_user(user));
+  }
+  catch (err) {
+    log.error('Failed to save the profile picture', err);
+    res.status(500).json({ error: 'Failed to save your profile picture.' });
+  }
+}
+
+// DELETE /api/users/me/avatar - Remove the profile picture
+export async function delete_users_me_avatar(_req: Request, res: Response): Promise<void> {
+  const userId: number = res.locals.userId;
+  try {
+    const user = await db_clear_avatar(userId);
+    if (!user) {
+      res.status(404).json({ error: 'That account no longer exists.' });
+      return;
+    }
+    res.status(200).json(public_user(user));
+  }
+  catch (err) {
+    log.error('Failed to remove the profile picture', err);
+    res.status(500).json({ error: 'Failed to remove your profile picture.' });
+  }
+}
+
+// GET /api/users/:id/avatar - A user's profile picture, as an image. Public, like a storefront: it's an <img> source, and
+// the browser can't send the sign-in token with one. The ?v= on the address changes with the picture, so it can be cached for good
+export async function get_users_avatar(req: Request, res: Response): Promise<void> {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1 || id > 2147483647) {
+    res.status(404).json({ error: 'No such picture.' });
+    return;
+  }
+
+  try {
+    const avatar = await db_get_avatar(id);
+    if (!avatar) {
+      res.status(404).json({ error: 'No such picture.' });
+      return;
+    }
+    res.set('Content-Type', avatar.contentType);
+    res.set('Cache-Control', 'public, max-age=31536000, immutable');
+    res.set('X-Content-Type-Options', 'nosniff');
+    res.status(200).send(avatar.image);
+  }
+  catch (err) {
+    log.error('Failed to read a profile picture', err);
+    res.status(500).json({ error: 'Failed to read the picture.' });
+  }
 }
