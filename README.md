@@ -102,7 +102,7 @@ Most endpoints need a sign-in. The backend runs on **http://localhost:5050** (`n
 
 ### Swagger
 
-Open **http://localhost:5050/api/docs** to read every endpoint and try them in the browser.
+Open **http://localhost:5050/api/Docs** (capital D) to read every endpoint and try them in the browser.
 
 1. Run `POST /api/users` (sign up) or `POST /api/users/login`, and copy `token` from the response.
 2. Click **Authorize** at the top of the page and paste the token in, without the word Bearer.
@@ -117,7 +117,7 @@ Access tokens last 15 minutes. Swagger reads `backend/openapi.yaml`, so restart 
 
 Run the whole collection with the Collection Runner, or with `npm run api:test` while the backend and database are running. Every request has tests. **Error Examples** shows what the failures look like. Each run adds a `postman_...` user to your local database.
 
-Some requests spend something, and say so in their name: TCGAPI allows 100 requests a day, CardSight 750 a month, and Stripe requests create real objects in the account of `STRIPE_SECRET_KEY` (so use a test key). `api:test` skips all of those. You can also import `http://localhost:5050/api/docs/openapi.json` for a plain copy with no tests.
+Some requests spend something, and say so in their name: TCGAPI allows 100 requests a day, CardSight 750 a month, and Stripe requests create real objects in the account of `STRIPE_SECRET_KEY` (so use a test key). `api:test` skips all of those. You can also import `http://localhost:5050/api/Docs/openapi.json` for a plain copy with no tests.
 
 ### Changing an endpoint
 
@@ -360,7 +360,7 @@ core/                 support code every resource uses
   logged-fetch.ts       logged_fetch(): fetch() with a log line, used by every integration
   crypto.ts             encrypt_text / decrypt_text for secrets kept in the database (eBay tokens)
   auth.middleware.ts    requireAuth: checks 'Authorization: Bearer <token>', sets res.locals.userId
-  openapi.ts            Swagger UI at /api/docs and the spec at /api/docs/openapi.json, from backend/openapi.yaml
+  openapi.ts            Swagger UI at /api/Docs and the spec at /api/Docs/openapi.json, from backend/openapi.yaml
   request-origin.ts     The public address a request came to, so the API docs point at the server serving them
   games.ts              GAMES list and Game type ('Pokemon' | 'Magic')
   validation.ts         is_db_id, is_uuid, is_filled, query_text for checking req.query / req.body

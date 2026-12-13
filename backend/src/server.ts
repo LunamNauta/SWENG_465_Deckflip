@@ -79,7 +79,7 @@ register_payments_api(app);     // /api/payments/*    seller Stripe accounts, pa
 register_analytics_api(app);    // /api/analytics/*    Analytics screen totals
 register_stripe_api(app);       // /api/stripe/*       checkout and invoices (webhook is above)
 register_scanner_api(app);      // /api/external/cardsight-identify-card   card scanning
-register_openapi(app);          // /api/docs           Swagger UI, /api/docs/openapi.json for Postman
+register_openapi(app);          // /api/Docs           Swagger UI, /api/Docs/openapi.json for Postman
 
 // An /api URL no route matched. JSON, so API clients never get an HTML page back
 app.use('/api', (_req: Request, res: Response) => {

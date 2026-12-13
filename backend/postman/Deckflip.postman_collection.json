@@ -3741,17 +3741,17 @@
               "type": "noauth"
             },
             "url": {
-              "raw": "{{baseUrl}}/api/docs/openapi.json",
+              "raw": "{{baseUrl}}/api/Docs/openapi.json",
               "host": [
                 "{{baseUrl}}"
               ],
               "path": [
                 "api",
-                "docs",
+                "Docs",
                 "openapi.json"
               ]
             },
-            "description": "The API description. Swagger UI is at /api/docs: open that one in a browser."
+            "description": "The API description. Swagger UI is at /api/Docs: open that one in a browser."
           }
         }
       ]

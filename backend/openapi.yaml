@@ -17,8 +17,8 @@ info:
     **Limited APIs:** requests marked *Uses API quota* spend requests on a limited outside API. TCGAPI allows 100 a day,
     CardSight 750 a month.
 servers:
-  # Relative: Swagger UI at /api/docs sends requests to the server the page came from (localhost:5050 in development,
-  # the real address once deployed). /api/docs/openapi.json swaps in the full address for Postman
+  # Relative: Swagger UI at /api/Docs sends requests to the server the page came from (localhost:5050 in development,
+  # the real address once deployed). /api/Docs/openapi.json swaps in the full address for Postman
   - url: /
     description: This server
 
@@ -2530,11 +2530,11 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
-  /api/docs/openapi.json:
+  /api/Docs/openapi.json:
     get:
       operationId: getOpenApi
       summary: Get this API description as JSON
-      description: Postman can import this URL. The Swagger UI page is at /api/docs.
+      description: Postman can import this URL. The Swagger UI page is at /api/Docs (capital D).
       tags:
         - Docs
       security: []
