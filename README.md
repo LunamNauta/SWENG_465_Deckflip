@@ -107,7 +107,7 @@ Open **http://localhost:5050/api/docs** to read every endpoint and try them in t
 1. Run `POST /api/users` (sign up) or `POST /api/users/login`, and copy `token` from the response.
 2. Click **Authorize** at the top of the page and paste the token in, without the word Bearer.
 
-Access tokens last 15 minutes. Swagger reads `backend/openapi.yaml`, so restart the backend after editing it. Use port 5050 here and not the Vite port (3000): the page sends its requests to 5050, and the browser blocks that from another port.
+Access tokens last 15 minutes. Swagger reads `backend/openapi.yaml`, so restart the backend after editing it. The page sends "Try it out" requests to whatever address it was opened from (localhost:5050 in development, your real address once deployed), so open it on the backend's own port, 5050, and not the Vite port (3000).
 
 ### Postman
 
@@ -361,6 +361,7 @@ core/                 support code every resource uses
   crypto.ts             encrypt_text / decrypt_text for secrets kept in the database (eBay tokens)
   auth.middleware.ts    requireAuth: checks 'Authorization: Bearer <token>', sets res.locals.userId
   openapi.ts            Swagger UI at /api/docs and the spec at /api/docs/openapi.json, from backend/openapi.yaml
+  request-origin.ts     The public address a request came to, so the API docs point at the server serving them
   games.ts              GAMES list and Game type ('Pokemon' | 'Magic')
   validation.ts         is_db_id, is_uuid, is_filled, query_text for checking req.query / req.body
   market-data.ts        MarketData, the one shape every marketplace's prices are turned into

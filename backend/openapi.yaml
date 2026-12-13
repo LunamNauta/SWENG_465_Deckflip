@@ -17,12 +17,10 @@ info:
     **Limited APIs:** requests marked *Uses API quota* spend requests on a limited outside API. TCGAPI allows 100 a day,
     CardSight 750 a month.
 servers:
+  # Relative: Swagger UI at /api/docs sends requests to the server the page came from (localhost:5050 in development,
+  # the real address once deployed). /api/docs/openapi.json swaps in the full address for Postman
   - url: /
-    description: The server showing these docs (works on the live site and locally)
-  - url: https://deckflip.shop
-    description: Live server
-  - url: http://localhost:5050
-    description: Local backend (npm run dev)
+    description: This server
 
 tags:
   - name: Health
@@ -1622,8 +1620,8 @@ paths:
       operationId: getPriceTrends
       summary: Get price trends for the user's saved cards
       description: >
-        *Uses API quota.* Without tcgplayerId, returns the daily value of every card in the user's inventory and the cards that moved
-        most. With tcgplayerId, returns the daily prices of that one inventory card. TCGAPI is asked at most once a day per card
+        *Uses API quota.* Without tcgplayerId, returns the daily value of all the user's drafts and the cards that moved
+        most. With tcgplayerId, returns the daily prices of that one draft. TCGAPI is asked at most once a day per card
         and printing (1-2 requests). Everything else comes from saved prices.
       tags:
         - Market
@@ -1636,7 +1634,7 @@ paths:
             type: integer
             minimum: 1
           example: 42382
-          description: Get one saved card instead of the whole portfolio. It has to be in the user's inventory.
+          description: Get one saved card instead of the whole portfolio. It has to be one of the user's drafts.
       responses:
         '200':
           description: PortfolioTrend without tcgplayerId, CardPriceTrend with it.
@@ -1651,7 +1649,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
-          description: That card isn't in the user's inventory.
+          description: That card isn't one of the user's drafts.
           content:
             application/json:
               schema:
