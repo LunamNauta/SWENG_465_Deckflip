@@ -1325,8 +1325,8 @@ paths:
       operationId: createInventory
       summary: Create the logged-in user's inventory with one card
       description: >
-        The app uses PUT /api/inventory/add instead, which also creates the inventory when the user has none. This route
-        doesn't check for an existing inventory, so calling it again gives the user a second one.
+        Each user has one inventory, so a second call answers 409. The app uses PUT /api/inventory/add instead, which
+        also creates the inventory when the user has none.
       tags:
         - Inventory
       security:
@@ -1348,6 +1348,12 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: The user already has an inventory. Add cards with PUT /api/inventory/add.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/ServerError'
 

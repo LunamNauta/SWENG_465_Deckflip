@@ -1737,7 +1737,7 @@
                 "inventory"
               ]
             },
-            "description": "Makes the inventory with one card. Sign Up makes a new user every run, so this starts empty. The app uses Add Card instead, which also creates the inventory. Calling this again gives the user a second inventory."
+            "description": "Makes the inventory with one card. Sign Up makes a new user every run, so this starts empty. A second call answers 409 (see Error Examples > Create Inventory Twice). The app uses Add Card instead, which also creates the inventory."
           }
         },
         {
@@ -4217,6 +4217,50 @@
               ]
             },
             "description": "A wrong current password is refused with 403 (not 401, which would mean the sign-in token is bad). Five of these in 15 minutes lock the endpoint for 15 minutes."
+          }
+        },
+        {
+          "name": "Create Inventory Twice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardId\": {{tcgplayerId}},\n  \"cardName\": \"{{cardName}}\",\n  \"setName\": \"{{setName}}\",\n  \"cardNumber\": \"004/102\",\n  \"printing\": \"{{printing}}\",\n  \"cardImage\": \"https://tcgplayer-cdn.tcgplayer.com/product/{{tcgplayerId}}_400w.jpg\",\n  \"game\": \"{{game}}\",\n  \"grade\": \"Near Mint\",\n  \"price\": null,\n  \"cardStatus\": \"draft\",\n  \"sites\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory"
+              ]
+            },
+            "description": "The user already has an inventory from Inventory > Create My Inventory, and each user has one."
           }
         }
       ]

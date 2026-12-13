@@ -25,6 +25,7 @@ Two kinds, both written with Node's built-in test runner (`node:test`). Nothing 
 | `routes.test.ts` | Every route needs sign-in unless it is on a short, explained public list. A new route is protected by default |
 | `profile.test.ts` | The signed-in user's account: display name, email, picture, and the password change (current password required, wrong guesses limited, other devices signed out) |
 | `ebay-inventory-draft.test.ts` | Making the draft eBay lists from a card that is only in the inventory (Search and Collector add cards without one) |
+| `inventories.test.ts` | Creating an inventory: one per user, so a second `POST /api/inventory` answers 409 and makes nothing |
 | `market.test.ts`, `ebay-*.test.ts`, `tcgcsv-split-name.test.ts` | Portfolio and price math, eBay listing and notification rules, eBay error parsing, card-name parsing |
 | `validation`, `crypto`, `config`, `logger` | The small shared modules |
 

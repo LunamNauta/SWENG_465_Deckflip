@@ -16,6 +16,7 @@ import { logger } from '../../core/logger.ts';
 const log = logger('inventories');
 
 const NO_INVENTORY = 'You have no inventory yet. Create one with POST /api/inventory.';
+const HAS_INVENTORY = 'You already have an inventory. Add cards with PUT /api/inventory/add.';
 
 // The card fields that POST, PUT add and PUT me all take in the request body
 interface CardBody {
@@ -80,7 +81,8 @@ export async function get_user_inventory(_req: Request, res: Response): Promise<
   }
 }
 
-// POST /api/inventory - Create the logged-in user's inventory with one card. A user has one inventory
+// POST /api/inventory - Create the logged-in user's inventory with one card. A user has one inventory, so a second call
+// answers 409
 export async function post_inventories(req: Request, res: Response): Promise<void> {
   const userId: number = res.locals.userId; // Set by requireAuth
 
@@ -95,6 +97,11 @@ export async function post_inventories(req: Request, res: Response): Promise<voi
   }
 
   try {
+    // A second inventory would split the user's cards between two rows, so refuse instead of making one
+    if (await db_get_inventory_by_user_id(userId) !== null) {
+      res.status(409).json({ error: HAS_INVENTORY });
+      return;
+    }
     const newInventory = await db_create_inventory(
       userId, [card.cardId], [card.cardName], [card.setName], [card.cardNumber], [card.printing], [card.cardImage],
       [card.game], [card.grade], [card.price], [card.cardStatus], [card.sites],
