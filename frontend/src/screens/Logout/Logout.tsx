@@ -29,7 +29,6 @@ export function Logout() {
             <AvatarFace userId={account?.id} name={name} className="profile-avatar sm" />
             <div>
               <strong>{name}</strong>
-              <span>Pro seller</span>
             </div>
             <em>Current account</em>
           </div>

@@ -86,6 +86,10 @@
     {
       "key": "userId",
       "value": ""
+    },
+    {
+      "key": "inventoryPosition",
+      "value": ""
     }
   ],
   "item": [
@@ -475,6 +479,17 @@
           },
           "event": [
             {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Nothing to send until a file is picked under Body > binary. The collection runner (npm run api:test) never has one",
+                  "const file = pm.request.body && pm.request.body.file;",
+                  "if (!file || !file.src) pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
@@ -809,6 +824,177 @@
               ]
             },
             "description": "Exact cards. Saves the first one's tcgplayerId and printing for Add Draft and Get Market Data. Send at least one of name, set, or q (the card number)."
+          }
+        },
+        {
+          "name": "Search Card Catalog (uses TCGAPI quota)",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Has cards and sets', () => {",
+                  "  pm.expect(body.cards).to.be.an('array');",
+                  "  pm.expect(body.sets).to.be.an('array');",
+                  "});",
+                  "pm.test('Found the card (run npm run cards:import if not)', () => pm.expect(body.cards.map((card) => card.cardName)).to.include(pm.collectionVariables.get('cardName')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/catalog?game={{game}}&q={{cardName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "catalog"
+              ],
+              "query": [
+                {
+                  "key": "game",
+                  "value": "{{game}}"
+                },
+                {
+                  "key": "q",
+                  "value": "{{cardName}}"
+                }
+              ]
+            },
+            "description": "The Search page. Up to 30 cards matching q, each with its TCGplayer prices. Leave q out for a few popular cards."
+          }
+        },
+        {
+          "name": "List Sets For Game",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the set (run npm run cards:import if not)', () => pm.expect(pm.response.json()).to.include(pm.collectionVariables.get('setName')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/set-list?game={{game}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "set-list"
+              ],
+              "query": [
+                {
+                  "key": "game",
+                  "value": "{{game}}"
+                }
+              ]
+            },
+            "description": "Every set for the game, newest first. The Search page's set filter."
+          }
+        },
+        {
+          "name": "Get Set Progress",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const sets = pm.response.json();",
+                  "pm.test('Has the set', () => pm.expect(sets.map((set) => set.setName)).to.include(pm.collectionVariables.get('setName')));",
+                  "pm.test('No set has more owned than it has cards', () => sets.forEach((set) => pm.expect(set.owned).to.be.at.most(set.total)));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/set-progress?game={{game}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "set-progress"
+              ],
+              "query": [
+                {
+                  "key": "game",
+                  "value": "{{game}}"
+                }
+              ]
+            },
+            "description": "The Collector page. Every set, with how many of its cards the user owns."
+          }
+        },
+        {
+          "name": "List Cards In Set",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const cards = pm.response.json();",
+                  "pm.test('Every card is in the set', () => cards.forEach((card) => pm.expect(card.setName).to.eql(pm.collectionVariables.get('setName'))));",
+                  "pm.test('Has the card', () => pm.expect(cards.map((card) => card.tcgplayerId)).to.include(Number(pm.collectionVariables.get('tcgplayerId'))));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/cards/in-set?game={{game}}&set={{setName}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "cards",
+                "in-set"
+              ],
+              "query": [
+                {
+                  "key": "game",
+                  "value": "{{game}}"
+                },
+                {
+                  "key": "set",
+                  "value": "{{setName}}"
+                }
+              ]
+            },
+            "description": "The Collector page's checklist. Every card in one set, in number order. No prices."
           }
         }
       ]
@@ -1366,7 +1552,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"location\": {\n    \"postalCode\": \"16501\",\n    \"country\": \"US\"\n  }\n}",
+              "raw": "{\n  \"location\": {\n    \"postalCode\": \"16501\",\n    \"country\": \"US\",\n    \"city\": \"Erie\",\n    \"stateOrProvince\": \"PA\"\n  }\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1517,7 +1703,9 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const cardId = Number(pm.collectionVariables.get('tcgplayerId'));",
+                  "pm.test('Has the card', () => pm.expect(pm.response.json().cardId).to.eql([cardId]));"
                 ]
               }
             }
@@ -1532,7 +1720,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"cards\": [\n    100,\n    300\n  ]\n}",
+              "raw": "{\n  \"cardId\": {{tcgplayerId}},\n  \"cardName\": \"{{cardName}}\",\n  \"setName\": \"{{setName}}\",\n  \"cardNumber\": \"004/102\",\n  \"printing\": \"{{printing}}\",\n  \"cardImage\": \"https://tcgplayer-cdn.tcgplayer.com/product/{{tcgplayerId}}_400w.jpg\",\n  \"game\": \"{{game}}\",\n  \"grade\": \"Near Mint\",\n  \"price\": null,\n  \"cardStatus\": \"draft\",\n  \"sites\": []\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1549,7 +1737,7 @@
                 "inventory"
               ]
             },
-            "description": "Each user has one inventory, so sending this twice returns 409."
+            "description": "Makes the inventory with one card. Sign Up makes a new user every run, so this starts empty. The app uses Add Card instead, which also creates the inventory. Calling this again gives the user a second inventory."
           }
         },
         {
@@ -1561,7 +1749,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Has the starting cards', () => pm.expect(pm.response.json().cards).to.eql([100, 300]));"
+                  "const cardId = Number(pm.collectionVariables.get('tcgplayerId'));",
+                  "pm.test('Has the card', () => pm.expect(pm.response.json().cardId).to.include(cardId));"
                 ]
               }
             }
@@ -1589,8 +1778,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Card was added', () => pm.expect(pm.response.json().cards).to.include(500));"
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const cardId = Number(pm.collectionVariables.get('tcgplayerId'));",
+                  "const ids = pm.response.json().cardId;",
+                  "// The new copy is last. Remove Card takes it out again by its place in the list (1-based)",
+                  "pm.collectionVariables.set('inventoryPosition', ids.length);",
+                  "pm.test('Has two copies of the card', () => pm.expect(ids.filter((id) => id === cardId)).to.have.lengthOf(2));"
                 ]
               }
             }
@@ -1605,7 +1798,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"card\": 500\n}",
+              "raw": "{\n  \"cardId\": {{tcgplayerId}},\n  \"cardName\": \"{{cardName}}\",\n  \"setName\": \"{{setName}}\",\n  \"cardNumber\": \"004/102\",\n  \"printing\": \"{{printing}}\",\n  \"cardImage\": \"https://tcgplayer-cdn.tcgplayer.com/product/{{tcgplayerId}}_400w.jpg\",\n  \"game\": \"{{game}}\",\n  \"grade\": \"Near Mint\",\n  \"price\": null,\n  \"cardStatus\": \"draft\",\n  \"sites\": []\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1622,7 +1815,61 @@
                 "inventory",
                 "add"
               ]
+            },
+            "description": "Adds the card to the end of the inventory, so the user now has two copies of it."
+          }
+        },
+        {
+          "name": "Update Card",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const cardId = Number(pm.collectionVariables.get('tcgplayerId'));",
+                  "const body = pm.response.json();",
+                  "// With two copies, the first one is changed",
+                  "const i = body.cardId.indexOf(cardId);",
+                  "pm.test('Card is published at the new price', () => {",
+                  "  pm.expect(body.status[i]).to.eql('published');",
+                  "  pm.expect(body.value[i]).to.eql(412.5);",
+                  "  pm.expect(body.sites[i]).to.eql(['eBay']);",
+                  "});"
+                ]
+              }
             }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardId\": {{tcgplayerId}},\n  \"cardName\": \"{{cardName}}\",\n  \"setName\": \"{{setName}}\",\n  \"cardNumber\": \"004/102\",\n  \"printing\": \"{{printing}}\",\n  \"cardImage\": \"https://tcgplayer-cdn.tcgplayer.com/product/{{tcgplayerId}}_400w.jpg\",\n  \"game\": \"{{game}}\",\n  \"grade\": \"Near Mint\",\n  \"price\": 412.5,\n  \"cardStatus\": \"published\",\n  \"sites\": [\"eBay\"]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/inventory/me",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "inventory",
+                "me"
+              ]
+            },
+            "description": "Publishes the card at $412.50. Every field is replaced, so send the whole card. With two copies, the first one changes."
           }
         },
         {
@@ -1634,7 +1881,8 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test('Status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('Card was removed', () => pm.expect(pm.response.json().cardId).to.not.include(500));"
+                  "const cardId = Number(pm.collectionVariables.get('tcgplayerId'));",
+                  "pm.test('One copy is left', () => pm.expect(pm.response.json().cardId.filter((id) => id === cardId)).to.have.lengthOf(1));"
                 ]
               }
             }
@@ -1649,7 +1897,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"cardId\": 500,\n  \"position\": 1,\n  \"printing\": \"Normal\"\n}",
+              "raw": "{\n  \"cardId\": {{tcgplayerId}},\n  \"position\": {{inventoryPosition}}\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -1666,7 +1914,8 @@
                 "inventory",
                 "remove"
               ]
-            }
+            },
+            "description": "Removes the copy Add Card made, by its place in the list (position, 1-based). Add \"printing\" to also delete the card's unpublished draft."
           }
         },
         {
@@ -1948,15 +2197,25 @@
           }
         },
         {
-          "name": "Recommend Marketplace (not built yet)",
+          "name": "Recommend Price (uses TCGAPI and CardSight quota)",
           "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// npm run api:test sets skipQuota, so automated runs don't spend limited API requests or create Stripe objects",
+                  "if (pm.globals.get('skipQuota') === 'true') pm.execution.skipRequest();"
+                ]
+              }
+            },
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 501', () => pm.response.to.have.status(501));",
-                  "pm.test('Body is a JSON error', () => pm.expect(pm.response.json().error).to.be.a('string'));"
+                  "pm.test('Status is one the docs list', () => pm.expect(pm.response.code).to.be.oneOf([200, 404, 502]));",
+                  "if (pm.response.code === 200) pm.test('Has a price', () => pm.expect(pm.response.json().price).to.be.a('number'));"
                 ]
               }
             }
@@ -1964,7 +2223,7 @@
           "request": {
             "method": "GET",
             "url": {
-              "raw": "{{baseUrl}}/api/market/recommend?card_name={{cardName}}&game_name=pokemon",
+              "raw": "{{baseUrl}}/api/market/recommend?tcgplayer_id={{tcgplayerId}}&printing={{printing}}&card_name={{cardName}}&game_name=pokemon&set_name={{setName}}&card_number=4/102",
               "host": [
                 "{{baseUrl}}"
               ],
@@ -1975,16 +2234,32 @@
               ],
               "query": [
                 {
+                  "key": "tcgplayer_id",
+                  "value": "{{tcgplayerId}}"
+                },
+                {
+                  "key": "printing",
+                  "value": "{{printing}}"
+                },
+                {
                   "key": "card_name",
                   "value": "{{cardName}}"
                 },
                 {
                   "key": "game_name",
                   "value": "pokemon"
+                },
+                {
+                  "key": "set_name",
+                  "value": "{{setName}}"
+                },
+                {
+                  "key": "card_number",
+                  "value": "4/102"
                 }
               ]
             },
-            "description": "Always returns 501 for now."
+            "description": "The Pricing page's recommended listing price: the average of the card's TCGplayer and eBay prices, or whichever one there is. Each marketplace's answer is saved for a day."
           }
         }
       ]
@@ -2602,7 +2877,7 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test('Status is 201', () => pm.response.to.have.status(201));"
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));"
                 ]
               }
             }

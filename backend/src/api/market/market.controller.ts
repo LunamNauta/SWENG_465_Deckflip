@@ -25,7 +25,8 @@ import type { float } from '@techstark/opencv-js';
 
 const log = logger('market');
 
-// GET /api/market/recommend?card_name=...&game_name=... - Where to sell a card for the best net payout. Not built yet
+// GET /api/market/recommend?tcgplayer_id=...&printing=...&card_name=...&game_name=...[&set_name=...][&card_number=...][&cardsight_id=...]
+// A listing price for the card: the average of its TCGplayer and eBay prices, or whichever one there is
 export async function get_market_recommend(req: Request, res: Response): Promise<void> {
   const { tcgplayer_id, printing, card_name, game_name, set_name, card_number, cardsight_id } = req.query;
 

@@ -26,13 +26,13 @@ tags:
   - name: Users
     description: Accounts and sign-in sessions
   - name: Cards
-    description: Search the card catalog, for the Editor's name, set and number fields
+    description: The card catalog. Searched by the Editor's name, set and number fields, the Search page, and the Collector page
   - name: Drafts
     description: Cards a user saved from the Editor
   - name: eBay
     description: Connect a seller's eBay account and list their cards on it
   - name: Inventory
-    description: Lists of card ids a user owns. No screen uses these yet
+    description: The cards a user owns. One list per field, so card i is index i of every list
   - name: Market
     description: TCGplayer and eBay prices, and price trends
   - name: Storefronts
@@ -587,6 +587,141 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/CardVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/cards/catalog:
+    get:
+      operationId: searchCardCatalog
+      summary: Search the card catalog, with prices
+      description: >
+        The Search page. With q (2 or more characters), up to 30 cards that match it by name, card number, set code, or
+        set name, plus up to 40 matching sets for the set filter. Without q, the two newest printings of a few popular
+        cards. Each card has its TCGplayer prices, one per printing, from cached TCGAPI searches. If those can't be
+        loaded, livePrices is false and every card's prices list is empty.
+      tags:
+        - Cards
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Game'
+        - name: q
+          in: query
+          schema:
+            type: string
+          example: charizard
+          description: What the user typed. Leave it out, or send fewer than 2 characters, for the popular cards.
+        - name: set
+          in: query
+          schema:
+            type: string
+          example: Base Set
+          description: Only cards in this exact set. Doesn't narrow the sets list.
+      responses:
+        '200':
+          description: Matching cards, and the sets they come from.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CatalogResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/cards/set-list:
+    get:
+      operationId: listGameSets
+      summary: List every set for a game
+      description: Every set name for the game, newest first. The Search page's set filter shows this list.
+      tags:
+        - Cards
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Game'
+      responses:
+        '200':
+          description: Set names, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: string
+                example: ['SV08: Surging Sparks', Base Set]
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/cards/set-progress:
+    get:
+      operationId: getSetProgress
+      summary: How much of each set the logged-in user owns
+      description: >
+        The Collector page. Every set for the game, newest first, with how many cards it has and how many of those are
+        in the user's inventory. A card owned more than once counts once. owned is 0 for every set if the user has no
+        inventory yet.
+      tags:
+        - Cards
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Game'
+      responses:
+        '200':
+          description: One entry per set, newest first.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SetProgress'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/cards/in-set:
+    get:
+      operationId: listSetCards
+      summary: List every card in one set
+      description: >
+        The Collector page's checklist. Every card in the set, in collector-number order. No prices, since pricing a
+        whole set would use up the daily TCGplayer search limit.
+      tags:
+        - Cards
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Game'
+        - name: set
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Base Set
+          description: The exact set name, as GET /api/cards/set-progress gives it.
+      responses:
+        '200':
+          description: Every card in the set. Empty if no set has that name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/SetCard'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -1188,8 +1323,10 @@ paths:
           $ref: '#/components/responses/ServerError'
     post:
       operationId: createInventory
-      summary: Create the logged-in user's inventory
-      description: Each user has one inventory, so a second call returns 409.
+      summary: Create the logged-in user's inventory with one card
+      description: >
+        The app uses PUT /api/inventory/add instead, which also creates the inventory when the user has none. This route
+        doesn't check for an existing inventory, so calling it again gives the user a second one.
       tags:
         - Inventory
       security:
@@ -1199,7 +1336,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/InventoryInput'
+              $ref: '#/components/schemas/InventoryCardInput'
       responses:
         '201':
           description: Inventory created.
@@ -1211,12 +1348,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '409':
-          description: The user already has an inventory.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Error'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -1241,11 +1372,14 @@ paths:
           $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/ServerError'
-
-  /api/inventory/add:
     put:
-      operationId: addToInventory
-      summary: Add one card to the logged-in user's inventory
+      operationId: updateInventoryCard
+      summary: Change one card in the logged-in user's inventory
+      description: >
+        Publishing a draft, changing a card's price, and marking it sold all use this. Every field of the card is
+        replaced with the body, so send the whole card back, not only what changed. The card is found by cardId: if the
+        user owns that card more than once, the first copy is the one changed. Answers 201 with null if the user has no
+        card with that cardId.
       tags:
         - Inventory
       security:
@@ -1257,7 +1391,38 @@ paths:
             schema:
               $ref: '#/components/schemas/InventoryCardInput'
       responses:
-        '200':
+        '201':
+          description: The updated inventory, or null if the user has no card with that cardId.
+          content:
+            application/json:
+              schema:
+                nullable: true
+                allOf:
+                  - $ref: '#/components/schemas/Inventory'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/ServerError'
+
+  /api/inventory/add:
+    put:
+      operationId: addToInventory
+      summary: Add one card to the logged-in user's inventory
+      description: Adds the card to the end of the inventory, and creates the inventory first if the user has none.
+      tags:
+        - Inventory
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InventoryCardInput'
+      responses:
+        '201':
           description: The updated inventory.
           content:
             application/json:
@@ -1267,8 +1432,6 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '404':
-          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/ServerError'
 
@@ -1500,31 +1663,84 @@ paths:
 
   /api/market/recommend:
     get:
-      operationId: recommendMarketplace
-      summary: Recommend where to sell a card (not built yet)
-      description: Always returns 501 for now. It will rank marketplaces by net payout.
+      operationId: recommendPrice
+      summary: Recommend a listing price for a card
+      description: >
+        The Pricing page. Gets the card's TCGplayer market price, then its eBay price from recent auction sales, counting
+        only sales within 20% of TCGplayer's price so another printing's sales are left out. Without a TCGplayer price,
+        eBay isn't asked. The recommended price is the average of the two, or whichever one there is. Both marketplaces'
+        data comes back too, so Pricing can show where the price came from. Each marketplace's answer is saved for a
+        day, so asking again for the same card doesn't use more TCGAPI or CardSight requests.
       tags:
         - Market
       security:
         - bearerAuth: []
       parameters:
+        - name: tcgplayer_id
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+          example: 42382
+          description: The card's TCGplayer product id.
+        - name: printing
+          in: query
+          required: true
+          schema:
+            type: string
+          example: Holofoil
         - name: card_name
           in: query
+          required: true
           schema:
             type: string
           example: Charizard
-          description: Not read yet.
+          description: For the eBay search.
         - name: game_name
           in: query
+          required: true
           schema:
             type: string
           example: pokemon
-          description: Not read yet.
+          description: For the eBay search. pokemon or magic.
+        - name: set_name
+          in: query
+          schema:
+            type: string
+          example: Base Set
+          description: Narrows the eBay search.
+        - name: card_number
+          in: query
+          schema:
+            type: string
+          example: 4/102
+          description: Narrows the eBay search.
+        - name: cardsight_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+          description: A scanned card's CardSight id, which skips eBay's card search.
       responses:
+        '200':
+          description: The recommended price, and what each marketplace said.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PriceRecommendation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
-        '501':
-          description: Not implemented yet.
+        '404':
+          description: Neither TCGplayer nor eBay has a price for the card.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Both TCGplayer and eBay failed.
           content:
             application/json:
               schema:
@@ -2670,6 +2886,89 @@ components:
           type: string
           description: TCGplayer's product name as is
           example: Charizard
+    SetCard:
+      description: One card in a set, for the Collector page's checklist. A CardVersion plus its game.
+      allOf:
+        - $ref: '#/components/schemas/CardVersion'
+        - type: object
+          required: [game]
+          properties:
+            game:
+              $ref: '#/components/schemas/Game'
+    SetProgress:
+      type: object
+      description: One set on the Collector page.
+      required: [setName, total, owned]
+      properties:
+        setName:
+          type: string
+          example: Base Set
+        total:
+          type: integer
+          description: How many cards the set has
+          example: 102
+        owned:
+          type: integer
+          description: How many of those are in the user's inventory. A card owned twice counts once
+          example: 7
+    CatalogPrice:
+      type: object
+      description: A card's TCGplayer price for one printing.
+      required: [printing, marketPrice, lowPrice, priceAsOf]
+      properties:
+        printing:
+          type: string
+          example: Holofoil
+        marketPrice:
+          type: number
+          nullable: true
+          description: USD
+          example: 412.5
+        lowPrice:
+          type: number
+          nullable: true
+          description: The lowest current listing, in USD
+          example: 380
+        priceAsOf:
+          type: string
+          nullable: true
+          description: The day TCGplayer last updated the market price
+          example: '2026-12-12'
+    CatalogCard:
+      description: One card in the Search page's results. A SetCard plus its prices.
+      allOf:
+        - $ref: '#/components/schemas/SetCard'
+        - type: object
+          required: [prices]
+          properties:
+            prices:
+              type: array
+              description: One per printing. Empty when TCGplayer has no price for the card, or prices couldn't be loaded
+              items:
+                $ref: '#/components/schemas/CatalogPrice'
+    CatalogResult:
+      type: object
+      required: [cards, sets, livePrices, popular]
+      properties:
+        cards:
+          type: array
+          description: Up to 30 matching cards, or the popular cards when q is left out
+          items:
+            $ref: '#/components/schemas/CatalogCard'
+        sets:
+          type: array
+          description: Up to 40 sets that match q (or that have the popular cards), for the set filter
+          items:
+            type: string
+          example: [Base Set, Base Set 2]
+        livePrices:
+          type: boolean
+          description: False when TCGplayer prices couldn't be loaded. The cards are still listed, with no prices
+          example: true
+        popular:
+          type: boolean
+          description: True when q was left out or shorter than 2 characters, so these are the popular cards
+          example: false
 
     # Drafts
     DraftInput:
@@ -2772,40 +3071,128 @@ components:
     # Inventory
     Inventory:
       type: object
-      required: [id, userId, cards]
+      description: >
+        The cards a user owns. Every field except id and userId is a list with one entry per card, so card i is index i
+        of every list. The same card can be in the inventory more than once.
+      required: [userId, cardId, cardName, setName, cardNumber, printing, cardImage, game, grade, value, status, sites]
       properties:
         id:
           type: integer
-          example: 1
+          description: Left out of the answers to PUT /api/inventory/add and PUT /api/inventory/me
+          example: 3
         userId:
           type: integer
-          example: 3
-        cards:
+          example: 9
+        cardId:
           type: array
-          description: Card ids. The same id can appear more than once
+          description: TCGplayer product ids
           items:
             type: integer
-          example: [100, 300]
-    InventoryInput:
-      type: object
-      required: [cards]
-      properties:
-        cards:
+          example: [42382, 164231]
+        cardName:
           type: array
-          description: The card ids to start with. Can be empty
           items:
-            type: integer
-            minimum: 1
-          example: [100, 300]
+            type: string
+          example: [Charizard, Rayquaza C]
+        setName:
+          type: array
+          items:
+            type: string
+          example: [Base Set, Miscellaneous Cards & Products]
+        cardNumber:
+          type: array
+          items:
+            type: string
+          example: [4/102, 008/147]
+        printing:
+          type: array
+          items:
+            type: string
+          example: [Holofoil, Holofoil]
+        cardImage:
+          type: array
+          items:
+            type: string
+          example: ['https://tcgplayer-cdn.tcgplayer.com/product/42382_400w.jpg', 'https://tcgplayer-cdn.tcgplayer.com/product/164231_400w.jpg']
+        game:
+          type: array
+          items:
+            type: string
+          example: [Pokemon, Pokemon]
+        grade:
+          type: array
+          items:
+            type: string
+          example: [Near Mint, PSA 9]
+        value:
+          type: array
+          description: Each card's price in USD, the listing price or what it sold for. Null until the card is priced
+          items:
+            type: number
+            nullable: true
+          example: [412.5, 402]
+        status:
+          type: array
+          description: draft, published, or sold. Cards saved from the Editor say Draft
+          items:
+            type: string
+          example: [published, sold]
+        sites:
+          type: array
+          description: The marketplaces each card is listed on
+          items:
+            type: array
+            items:
+              type: string
+          example: [[eBay], [TCGplayer]]
     InventoryCardInput:
       type: object
-      required: [card]
+      description: One whole card, as POST /api/inventory, PUT /api/inventory/add, and PUT /api/inventory/me take it.
+      required: [cardId, cardName, setName, cardNumber, printing, cardImage, game, grade, price, cardStatus, sites]
       properties:
-        card:
+        cardId:
           type: integer
-          minimum: 1
-          description: A card id
-          example: 500
+          description: The TCGplayer product id. For PUT /api/inventory/me, which card to change
+          example: 42382
+        cardName:
+          type: string
+          example: Charizard
+        setName:
+          type: string
+          example: Base Set
+        cardNumber:
+          type: string
+          example: 4/102
+        printing:
+          type: string
+          example: Holofoil
+        cardImage:
+          type: string
+          description: The card's picture URL
+          example: https://tcgplayer-cdn.tcgplayer.com/product/42382_400w.jpg
+        game:
+          type: string
+          description: Pokemon or Magic
+          example: Pokemon
+        grade:
+          type: string
+          description: The card's condition, or the grading company and grade
+          example: Near Mint
+        price:
+          type: number
+          nullable: true
+          description: In USD. The listing price, or what it sold for once it's sold. Null until the card is priced
+          example: 412.5
+        cardStatus:
+          type: string
+          description: draft, published, or sold
+          example: published
+        sites:
+          type: array
+          description: The marketplaces the card is listed on. Empty until it's listed
+          items:
+            type: string
+          example: [eBay]
 
     # Market
     MarketData:
@@ -2883,6 +3270,42 @@ components:
               nullable: true
               description: TCGplayer's id for this exact card
               example: 226395
+    EbayMiss:
+      type: object
+      description: Why a card has no eBay price, so Pricing and Publisher can say why.
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          enum: [no_tcgplayer_price, no_match, no_sales, no_sales_near_price, not_authorized, rate_limited, error]
+          example: no_sales
+        message:
+          type: string
+          description: The sentence Pricing and Publisher show
+          example: No eBay auction sales of this card in the last 90 days.
+    PriceRecommendation:
+      type: object
+      required: [price, tcgplayer, ebay, ebayMiss]
+      properties:
+        price:
+          type: number
+          description: The recommended listing price in USD
+          example: 405.25
+        tcgplayer:
+          description: TCGplayer's data for the card. Null if it has none, or the lookup failed
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/MarketData'
+        ebay:
+          description: eBay's data for the card. Null if there's no usable eBay price (ebayMiss says why)
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/MarketData'
+        ebayMiss:
+          description: Why there's no eBay price. Null when there is one
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/EbayMiss'
     PricePoint:
       type: object
       description: One day of a card's TCGplayer market price
@@ -3773,8 +4196,13 @@ components:
           type: string
         location:
           type: object
+          description: >
+            Where the cards ship from. City and state are required because a listing shows them ("Located in: Erie,
+            PA"), and eBay refused to publish a location with only a postal code.
           required:
             - postalCode
+            - city
+            - stateOrProvince
           properties:
             postalCode:
               type: string
@@ -3785,8 +4213,12 @@ components:
               description: Two-letter country code.
             city:
               type: string
+              maxLength: 64
+              example: Erie
             stateOrProvince:
               type: string
+              maxLength: 64
+              example: PA
 
     EbayPreview:
       type: object

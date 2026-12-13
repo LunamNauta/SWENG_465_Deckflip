@@ -6,7 +6,7 @@ export function register_market_api(app: Express): void {
   // Logged-in routes use requireAuth, which checks Authorization: Bearer <access token>.
   // GET /api/market/movers is public so the sign-in page can show it.
 
-  // GET /api/market/recommend - Recommend where to sell a card based on net payout
+  // GET /api/market/recommend - Recommend a listing price for a card, from its TCGplayer and eBay prices
   app.get('/api/market/recommend', requireAuth, get_market_recommend);
 
   // GET /api/market/data - Get all market data (prices, listings, card details) for a card from one marketplace

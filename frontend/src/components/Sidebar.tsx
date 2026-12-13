@@ -71,7 +71,6 @@ export function Sidebar() {
         <AvatarFace userId={account?.id} name={accountName} className="account-initials" />
         <div className="account-copy">
           <p className="account-name">{accountName}</p>
-          <p className="account-plan">Pro seller</p>
         </div>
         <Icon name="chevron-right" size={16} className="more" />
       </NavLink>
